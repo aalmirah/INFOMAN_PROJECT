@@ -1742,7 +1742,7 @@
 }
 
 .customer-dialog {
-  width: min(100%, 34rem);
+  width: min(100%, 32.5rem);
   max-height: min(90vh, 48rem);
   overflow-y: auto;
   padding: var(--space-6);
@@ -1752,9 +1752,52 @@
   box-shadow: var(--shadow-lg);
 }
 
+.customer-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
 .customer-dialog h2 {
-  margin: 0 0 var(--space-5);
+  margin: 0;
   color: var(--color-text-primary);
+  font-size: 1.375rem;
+  line-height: 1.5rem;
+}
+
+.customer-dialog-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.customer-dialog-close {
+  display: grid;
+  flex: 0 0 2.5rem;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.customer-dialog-close:hover:not(:disabled) {
+  background: var(--color-secondary-50);
+}
+
+.customer-dialog-close:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-primary-600);
+  outline-offset: 2px;
 }
 
 .customer-dialog form {
@@ -1764,10 +1807,10 @@
 
 .customer-form-field {
   display: grid;
-  gap: var(--space-1);
-  color: var(--color-text-secondary);
+  gap: var(--space-2);
+  color: var(--color-text-primary);
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .customer-form-field input,
@@ -1777,10 +1820,10 @@
   min-height: var(--touch-target-min);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
-  font: inherit;
+  font: var(--font-body);
 }
 
 .customer-form-field input:focus,
@@ -1797,20 +1840,26 @@
 
 .customer-dialog-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin-top: var(--space-2);
 }
 
 .customer-dialog-actions button {
   min-height: var(--touch-target-min);
+  border-radius: var(--radius-md);
+  font: var(--font-button);
+}
+
+.customer-dialog-actions .button-primary {
+  flex: 1 1 auto;
+  border: 0;
 }
 
 .customer-dialog-cancel {
-  padding: var(--space-2) var(--space-4);
+  flex: 0 0 6.25rem;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-surface);
+  background: var(--color-secondary-50);
   color: var(--color-text-primary);
   cursor: pointer;
 }

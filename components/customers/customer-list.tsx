@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type PaymentTerm = "COD" | "30D" | "45D";
 type CustomerStatus = "all" | "active" | "inactive";
@@ -16,7 +16,7 @@ type CustomerInput = {
   custno: string;
   custname: string;
   address: string;
-  payterm: PaymentTerm;
+  payterm: string;
 };
 type CustomerPermissions = {
   canAdd: boolean;
@@ -37,10 +37,11 @@ const EMPTY_CUSTOMER: CustomerInput = {
   custno: "",
   custname: "",
   address: "",
-  payterm: "COD",
+  payterm: "",
 };
 
-const CUSTOMER_MUTATIONS_ENABLED = false;
+const CUSTOMER_CREATE_EDIT_ENABLED = true;
+const CUSTOMER_DELETE_RESTORE_ENABLED = false;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -54,6 +55,10 @@ function isCustomerPermissions(value: unknown): value is CustomerPermissions {
     typeof value.showAdminColumns === "boolean";
 }
 
+function isPaymentTerm(value: unknown): value is PaymentTerm {
+  return value === "COD" || value === "30D" || value === "45D";
+}
+
 function isCustomer(value: unknown, adminColumns: boolean): value is Customer {
   if (!isRecord(value)) return false;
   const validStamp = !("stamp" in value) ||
@@ -64,10 +69,7 @@ function isCustomer(value: unknown, adminColumns: boolean): value is Customer {
   return typeof value.custno === "string" &&
     (typeof value.custname === "string" || value.custname === null) &&
     (typeof value.address === "string" || value.address === null) &&
-    (value.payterm === null ||
-      value.payterm === "COD" ||
-      value.payterm === "30D" ||
-      value.payterm === "45D") &&
+    (value.payterm === null || isPaymentTerm(value.payterm)) &&
     validStamp &&
     validDeletionState &&
     (adminColumns
@@ -124,9 +126,11 @@ export default function CustomerList() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [dialog, setDialog] = useState<CustomerDialog | null>(null);
   const [form, setForm] = useState<CustomerInput>(EMPTY_CUSTOMER);
   const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
   const [busyCustomer, setBusyCustomer] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -178,38 +182,51 @@ export default function CustomerList() {
   }, [search, status, refreshKey]);
 
   function openAddDialog() {
-    if (!CUSTOMER_MUTATIONS_ENABLED) return;
+    if (!CUSTOMER_CREATE_EDIT_ENABLED || !permissions?.canAdd) return;
     setForm(EMPTY_CUSTOMER);
     setActionError(null);
+    setActionSuccess(null);
     setDialog({ mode: "add" });
   }
 
   function openEditDialog(customer: Customer) {
-    if (!CUSTOMER_MUTATIONS_ENABLED) return;
+    if (!CUSTOMER_CREATE_EDIT_ENABLED || !permissions?.canEdit) return;
     setForm({
       custno: customer.custno,
       custname: customer.custname ?? "",
       address: customer.address ?? "",
-      payterm: customer.payterm ?? "COD",
+      payterm: customer.payterm ?? "",
     });
     setActionError(null);
+    setActionSuccess(null);
     setDialog({ mode: "edit", customer });
   }
 
   async function submitCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!CUSTOMER_MUTATIONS_ENABLED || !dialog) return;
+    const hasPermission = dialog?.mode === "add"
+      ? permissions?.canAdd
+      : permissions?.canEdit;
+    if (!CUSTOMER_CREATE_EDIT_ENABLED || !dialog || !hasPermission || savingRef.current) return;
 
+    const payterm = form.payterm.trim();
+    if (!isPaymentTerm(payterm)) {
+      setActionError("Payment Terms must be COD, 30D, or 45D.");
+      return;
+    }
+
+    savingRef.current = true;
     setIsSaving(true);
     setActionError(null);
+    setActionSuccess(null);
     try {
       const response = await fetch("/api/customers", {
         method: dialog.mode === "add" ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           dialog.mode === "add"
-            ? form
-            : { action: "edit", ...form },
+            ? { ...form, payterm }
+            : { action: "edit", ...form, payterm },
         ),
       });
       const payload = await readJsonResponse(response);
@@ -223,6 +240,9 @@ export default function CustomerList() {
       }
 
       setDialog(null);
+      setActionSuccess(dialog.mode === "add"
+        ? "Customer added successfully."
+        : "Customer updated successfully.");
       setRefreshKey((current) => current + 1);
     } catch (saveError) {
       setActionError(
@@ -231,12 +251,13 @@ export default function CustomerList() {
           : "Could not save customer. Please try again.",
       );
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   }
 
   async function changeDeletedState(customer: Customer, action: "delete" | "restore") {
-    if (!CUSTOMER_MUTATIONS_ENABLED) return;
+    if (!CUSTOMER_DELETE_RESTORE_ENABLED || !permissions?.canDelete) return;
     const message = action === "delete"
       ? `Delete ${customer.custname ?? customer.custno}?`
       : `Restore ${customer.custname ?? customer.custno}?`;
@@ -307,7 +328,7 @@ export default function CustomerList() {
           {permissions?.canAdd && (
             <button
               className="button button-primary customer-add-button"
-              disabled={!CUSTOMER_MUTATIONS_ENABLED}
+              disabled={!CUSTOMER_CREATE_EDIT_ENABLED}
               onClick={openAddDialog}
               type="button"
             >
@@ -318,6 +339,7 @@ export default function CustomerList() {
       </div>
 
       {actionError && !dialog && <p className="um-error" role="alert">{actionError}</p>}
+      {actionSuccess && !dialog && <p role="status">{actionSuccess}</p>}
       {isLoading ? (
         <p role="status">Loading customers...</p>
       ) : error ? (
@@ -374,7 +396,7 @@ export default function CustomerList() {
                           {!isDeleted && permissions?.canEdit && (
                             <button
                               className="customer-action-button"
-                              disabled={!CUSTOMER_MUTATIONS_ENABLED || busyCustomer === customer.custno}
+                              disabled={!CUSTOMER_CREATE_EDIT_ENABLED || busyCustomer === customer.custno}
                               onClick={() => openEditDialog(customer)}
                               type="button"
                             >
@@ -384,7 +406,7 @@ export default function CustomerList() {
                           {permissions?.canDelete && (
                             <button
                               className="customer-action-button"
-                              disabled={!CUSTOMER_MUTATIONS_ENABLED || busyCustomer === customer.custno}
+                              disabled={!CUSTOMER_DELETE_RESTORE_ENABLED || busyCustomer === customer.custno}
                               onClick={() => void changeDeletedState(customer, isDeleted ? "restore" : "delete")}
                               type="button"
                             >
@@ -414,26 +436,46 @@ export default function CustomerList() {
             className="customer-dialog"
             role="dialog"
           >
-            <h2 id="customer-dialog-title">
-              {dialog.mode === "add" ? "Add Customer" : "Edit Customer"}
-            </h2>
+            <div className="customer-dialog-header">
+              <div>
+                <h2 id="customer-dialog-title">
+                  {dialog.mode === "add" ? "Add Customer" : "Edit Customer"}
+                </h2>
+                <p className="customer-dialog-subtitle">
+                  {dialog.mode === "add"
+                    ? "Enter new customer details"
+                    : "Update customer details"}
+                </p>
+              </div>
+              <button
+                aria-label="Close customer form"
+                className="customer-dialog-close"
+                disabled={isSaving}
+                onClick={() => setDialog(null)}
+                type="button"
+              >
+                ×
+              </button>
+            </div>
             <form onSubmit={(event) => void submitCustomer(event)}>
               <label className="customer-form-field">
-                <span>Customer number</span>
+                <span>Customer No.</span>
                 <input
                   autoComplete="off"
                   disabled={dialog.mode === "edit"}
                   maxLength={5}
                   onChange={(event) => setForm((current) => ({ ...current, custno: event.target.value }))}
+                  placeholder="e.g. C0001"
                   required
                   value={form.custno}
                 />
               </label>
               <label className="customer-form-field">
-                <span>Customer name</span>
+                <span>Customer Name</span>
                 <input
                   maxLength={20}
                   onChange={(event) => setForm((current) => ({ ...current, custname: event.target.value }))}
+                  placeholder="Company or person name"
                   required
                   value={form.custname}
                 />
@@ -443,28 +485,35 @@ export default function CustomerList() {
                 <input
                   maxLength={50}
                   onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))}
+                  placeholder="Full address"
                   required
                   value={form.address}
                 />
               </label>
               <label className="customer-form-field">
-                <span>Payment terms</span>
-                <select
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    if (value === "COD" || value === "30D" || value === "45D") {
-                      setForm((current) => ({ ...current, payterm: value }));
-                    }
-                  }}
+                <span>Payment Terms</span>
+                <input
+                  maxLength={3}
+                  onChange={(event) => setForm((current) => ({ ...current, payterm: event.target.value }))}
+                  placeholder="e.g. COD, 30D, 45D"
+                  required
+                  type="text"
                   value={form.payterm}
-                >
-                  <option value="COD">COD</option>
-                  <option value="30D">30D</option>
-                  <option value="45D">45D</option>
-                </select>
+                />
               </label>
               {actionError && <p className="um-error" role="alert">{actionError}</p>}
               <div className="customer-dialog-actions">
+                <button
+                  className="button button-primary"
+                  disabled={!CUSTOMER_CREATE_EDIT_ENABLED || isSaving}
+                  type="submit"
+                >
+                  {isSaving
+                    ? "Saving..."
+                    : dialog.mode === "add"
+                      ? "Save Customer"
+                      : "Update Customer"}
+                </button>
                 <button
                   className="customer-dialog-cancel"
                   disabled={isSaving}
@@ -472,13 +521,6 @@ export default function CustomerList() {
                   type="button"
                 >
                   Cancel
-                </button>
-                <button
-                  className="button button-primary"
-                  disabled={!CUSTOMER_MUTATIONS_ENABLED || isSaving}
-                  type="submit"
-                >
-                  {isSaving ? "Saving..." : dialog.mode === "add" ? "Add Customer" : "Save Changes"}
                 </button>
               </div>
             </form>
