@@ -60,7 +60,7 @@ function parseCustomerInput(value: Record<string, unknown>): CustomerInput | nul
     typeof value.custno !== "string" ||
     typeof value.custname !== "string" ||
     typeof value.address !== "string" ||
-    !isPaymentTerm(value.payterm)
+    typeof value.payterm !== "string"
   ) {
     return null;
   }
@@ -68,18 +68,20 @@ function parseCustomerInput(value: Record<string, unknown>): CustomerInput | nul
   const custno = value.custno.trim();
   const custname = value.custname.trim();
   const address = value.address.trim();
+  const payterm = value.payterm.trim();
   if (
     !custno ||
     custno.length > 5 ||
     !custname ||
     custname.length > 20 ||
     !address ||
-    address.length > 50
+    address.length > 50 ||
+    !isPaymentTerm(payterm)
   ) {
     return null;
   }
 
-  return { custno, custname, address, payterm: value.payterm };
+  return { custno, custname, address, payterm };
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -219,7 +221,7 @@ export async function POST(request: Request): Promise<Response> {
   const customer = parseCustomerInput(body);
   if (!customer) {
     return errorResponse(
-      "Enter a customer number (up to 5 characters), name (up to 20), address (up to 50), and valid payment terms.",
+      "Enter a customer number (up to 5 characters), name (up to 20), and address (up to 50). Payment Terms must be COD, 30D, or 45D.",
       400,
     );
   }
@@ -285,6 +287,7 @@ export async function PATCH(request: Request): Promise<Response> {
   const custno = body.custno.trim();
 
   let update: Record<string, unknown>;
+  let customerToEdit: CustomerInput | null = null;
   if (action === "edit") {
     if (
       Object.keys(body).length !== 5 ||
@@ -297,10 +300,11 @@ export async function PATCH(request: Request): Promise<Response> {
     const customer = parseCustomerInput(body);
     if (!customer) {
       return errorResponse(
-        "Enter a customer name (up to 20 characters), address (up to 50), and valid payment terms.",
+        "Enter a customer name (up to 20 characters), address (up to 50). Payment Terms must be COD, 30D, or 45D.",
         400,
       );
     }
+    customerToEdit = customer;
     update = {
       custname: customer.custname,
       address: customer.address,
@@ -314,21 +318,40 @@ export async function PATCH(request: Request): Promise<Response> {
   }
 
   try {
-    const expectedDeletedState = action === "restore";
-    const { data, error } = await getSupabaseAdminClient()
-      .from("customer")
-      .update(update)
-      .eq("custno", custno)
-      .eq("is_deleted", expectedDeletedState)
-      .select("custno")
-      .maybeSingle();
+    const supabase = getSupabaseAdminClient();
+    if (action === "edit" && customerToEdit) {
+      const { data, error } = await supabase.rpc("edit_customer_with_actor", {
+        p_custno: custno,
+        p_custname: customerToEdit.custname,
+        p_address: customerToEdit.address,
+        p_payterm: customerToEdit.payterm,
+        p_actor_name: authorization.actor.name,
+      });
 
-    if (error) {
-      console.error(`Customer ${action} failed.`, { code: error.code });
-      return errorResponse(`Could not ${action} customer. Please try again.`, 502);
-    }
-    if (!data) {
-      return errorResponse("Customer not found or no longer in that state.", 404);
+      if (error) {
+        console.error("Customer edit failed.", { code: error.code });
+        return errorResponse("Could not edit customer. Please try again.", 502);
+      }
+      if (data !== true) {
+        return errorResponse("Customer not found or no longer in that state.", 404);
+      }
+    } else {
+      const expectedDeletedState = action === "restore";
+      const { data, error } = await supabase
+        .from("customer")
+        .update(update)
+        .eq("custno", custno)
+        .eq("is_deleted", expectedDeletedState)
+        .select("custno")
+        .maybeSingle();
+
+      if (error) {
+        console.error(`Customer ${action} failed.`, { code: error.code });
+        return errorResponse(`Could not ${action} customer. Please try again.`, 502);
+      }
+      if (!data) {
+        return errorResponse("Customer not found or no longer in that state.", 404);
+      }
     }
 
     return Response.json({ success: true }, { headers: NO_STORE });

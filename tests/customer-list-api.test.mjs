@@ -25,6 +25,7 @@ function setup({
   countError = false,
   grantedRights = [],
   role = "user",
+  actorName = "Rich",
 } = {}) {
   const rows = fixtures.map((customer) => ({ ...customer }));
   const calls = {
@@ -37,11 +38,12 @@ function setup({
     ordered: null,
     operation: null,
     inserted: null,
+    rpc: null,
   };
   const rights = role === "superadmin"
     ? Object.keys(rightAliases)
     : grantedRights;
-  const actor = { role };
+  const actor = { role, name: actorName };
   const denial = {
     allowed: false,
     status: deniedStatus,
@@ -223,7 +225,28 @@ function setup({
         };
       }
       if (name === "@/lib/supabase/admin") {
-        return { getSupabaseAdminClient: () => ({ from }) };
+        return {
+          getSupabaseAdminClient: () => ({
+            from,
+            async rpc(functionName, args) {
+              calls.rpc = { functionName, args };
+              if (functionName !== "edit_customer_with_actor") {
+                throw new Error(`Unexpected RPC: ${functionName}`);
+              }
+              const customer = rows.find((row) =>
+                row.custno === args.p_custno && !row.is_deleted,
+              );
+              if (!customer) return { data: false, error: null };
+              Object.assign(customer, {
+                custname: args.p_custname,
+                address: args.p_address,
+                payterm: args.p_payterm,
+              });
+              customer.stamp = `EDIT ${args.p_actor_name} 2026-11-29 01:52 PM`;
+              return { data: true, error: null };
+            },
+          }),
+        };
       }
       throw new Error(`Unexpected dependency: ${name}`);
     },
@@ -400,20 +423,24 @@ test("adds customers only with the add right and validates payment terms", async
     custno: "C0005",
     custname: "New Customer",
     address: "Main Street",
-    payterm: "COD",
+    payterm: " COD ",
   }));
   assert.equal(response.status, 201);
   assert.equal(allowed.rows.length, 5);
   assert.equal(allowed.calls.inserted.custno, "C0005");
+  assert.equal(allowed.calls.inserted.payterm, "COD");
 
-  const invalid = setup({ grantedRights: ["CUSTOMER_ADD"] });
-  const invalidResponse = await invalid.POST(mutationRequest("POST", {
-    custno: "C0005",
-    custname: "New Customer",
-    address: "Main Street",
-    payterm: "60D",
-  }));
-  assert.equal(invalidResponse.status, 400);
+  for (const payterm of ["60D", "Net 30", "Prepaid", ""]) {
+    const invalid = setup({ grantedRights: ["CUSTOMER_ADD"] });
+    const invalidResponse = await invalid.POST(mutationRequest("POST", {
+      custno: "C0005",
+      custname: "New Customer",
+      address: "Main Street",
+      payterm,
+    }));
+    assert.equal(invalidResponse.status, 400);
+    assert.equal(invalid.calls.table, null);
+  }
 });
 
 test("soft-deletes and restores customers through the authorized delete right", async () => {
@@ -441,7 +468,7 @@ test("soft-deletes and restores customers through the authorized delete right", 
   assert.equal(rejected.status, 400);
 });
 
-test("edits active customer details only with the edit right", async () => {
+test("edits active customer details with the authorized server actor in the audit stamp", async () => {
   const denied = setup({ role: "admin" });
   const deniedResponse = await denied.PATCH(mutationRequest("PATCH", {
     action: "edit",
@@ -459,9 +486,19 @@ test("edits active customer details only with the edit right", async () => {
     custno: "C0001",
     custname: "Updated Name",
     address: "Updated Address",
-    payterm: "45D",
+    payterm: " 45D ",
   }));
   assert.equal(response.status, 200);
+  assert.deepEqual(JSON.parse(JSON.stringify(allowed.calls.rpc)), {
+    functionName: "edit_customer_with_actor",
+    args: {
+      p_custno: "C0001",
+      p_custname: "Updated Name",
+      p_address: "Updated Address",
+      p_payterm: "45D",
+      p_actor_name: "Rich",
+    },
+  });
   assert.deepEqual(
     allowed.rows.find((customer) => customer.custno === "C0001"),
     {
@@ -469,10 +506,33 @@ test("edits active customer details only with the edit right", async () => {
       custname: "Updated Name",
       address: "Updated Address",
       payterm: "45D",
-      stamp: "Edited",
+      stamp: "EDIT Rich 2026-11-29 01:52 PM",
       is_deleted: false,
     },
   );
+
+  const spoofed = setup({ role: "admin", grantedRights: ["CUSTOMER_EDIT"] });
+  const spoofedResponse = await spoofed.PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    custno: "C0001",
+    custname: "Updated Name",
+    address: "Updated Address",
+    payterm: "45D",
+    actor_name: "Forged Client Name",
+  }));
+  assert.equal(spoofedResponse.status, 400);
+  assert.equal(spoofed.calls.rpc, null);
+
+  const unsupportedTerm = setup({ role: "admin", grantedRights: ["CUSTOMER_EDIT"] });
+  const unsupportedTermResponse = await unsupportedTerm.PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    custno: "C0001",
+    custname: "Updated Name",
+    address: "Updated Address",
+    payterm: "Prepaid",
+  }));
+  assert.equal(unsupportedTermResponse.status, 400);
+  assert.equal(unsupportedTerm.calls.rpc, null);
 });
 
 test("does not return misleading zero counts when status-count queries fail", async () => {
@@ -492,10 +552,13 @@ test("denies customer restoration to regular users even if a delete right is gra
   assert.equal(app.calls.operation, null);
 });
 
-test("rejects unknown payment terms and reports query failures", async () => {
+test("rejects unsupported payment term filters and reports query failures", async () => {
   const invalid = setup();
-  assert.equal((await get(invalid.GET, { payterm: "60D" })).status, 400);
-  assert.equal(invalid.calls.table, null);
+  for (const payterm of ["60D", "Net 30", "Prepaid"]) {
+    const response = await get(invalid.GET, { payterm });
+    assert.equal(response.status, 400);
+    assert.equal(invalid.calls.table, null);
+  }
 
   const failed = setup({ queryError: true });
   const response = await get(failed.GET);
