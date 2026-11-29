@@ -114,11 +114,22 @@ pages and API handlers must independently call `authorizeModule` or
 `authorizeRight` as appropriate, returning 401/403 for denied API requests.
 
 Business module landing pages show the current account's active permission
-assignments; module operations and reports are not yet implemented. System
+assignments. The Customers module provides a server-authorized list searchable
+by customer number, name, and address. Admins and Superadmins can filter all,
+active, and inactive customers, with status counts from the `customer` table's
+`is_deleted` field; regular Users can view active customers only. Add, Edit,
+Soft Delete, and Restore controls are visible when permitted but are temporarily
+disabled pending their assigned tasks. The `stamp` field is written by the
+existing database triggers; confirm
+that the deployment supplies `app.username` if stamps must identify the
+individual application user. The list does not depend on the
+`v_active_customers` view from PR #101, which was open and unmerged when this
+feature was implemented; the view's deployment status in Supabase was not
+verified. Other module operations and reports are not yet implemented. System
 Settings is restricted to Superadmins and links to the existing User Management
 page; other settings controls are not implemented. User Management remains
-available to eligible Admins and Superadmins. Admins and Superadmins can see
-all four counts. Regular users see product and employee counts only with the
+available to eligible Admins and Superadmins. Admins and Superadmins can see all
+four counts. Regular users see product and employee counts only with the
 corresponding Product Master and Active Employees report rights; customer and
 sales totals remain restricted until a suitable read permission is confirmed.
 Count failures are shown as unavailable rather than as zero. Dashboard and
