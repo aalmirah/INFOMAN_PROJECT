@@ -68,11 +68,15 @@ async function setup(t, fetchHandler) {
   return dom.window.document;
 }
 
-function listResponse() {
+function listResponse(rows = customers) {
   return Response.json({
-    customers,
+    customers: rows,
     status: "all",
-    statusCounts: { all: 2, active: 1, inactive: 1 },
+    statusCounts: {
+      all: rows.length,
+      active: rows.filter((customer) => !customer.is_deleted).length,
+      inactive: rows.filter((customer) => customer.is_deleted).length,
+    },
     permissions,
   });
 }
@@ -96,7 +100,7 @@ function submitForm(document) {
   );
 }
 
-test("Add Customer submits once, refreshes the list, and leaves Delete/Restore disabled", async (t) => {
+test("Add Customer submits once and refreshes the list with mutations enabled", async (t) => {
   let resolveSave;
   const pendingSave = new Promise((resolve) => { resolveSave = resolve; });
   const calls = [];
@@ -107,8 +111,8 @@ test("Add Customer submits once, refreshes the list, and leaves Delete/Restore d
   });
 
   assert.equal(button(document, "+ Add Customer").disabled, false);
-  assert.equal(button(document, "Delete").disabled, true);
-  assert.equal(button(document, "Restore").disabled, true);
+  assert.equal(button(document, "Delete").disabled, false);
+  assert.equal(button(document, "Restore").disabled, false);
   await act(async () => button(document, "+ Add Customer").click());
   assert.equal(document.querySelector("#customer-dialog-title").textContent, "Add Customer");
 
@@ -161,6 +165,42 @@ test("Add Customer submits once, refreshes the list, and leaves Delete/Restore d
   });
   assert.equal(document.querySelector('[role="dialog"]'), null);
   assert.match(document.querySelector('[role="status"]').textContent, /added successfully/i);
+});
+
+test("Delete and Restore refresh customer status", async (t) => {
+  const rows = customers.map((customer) => ({ ...customer }));
+  const calls = [];
+  const document = await setup(t, async (_url, options) => {
+    if (!options.method) return listResponse(rows);
+    const body = JSON.parse(options.body);
+    calls.push(body);
+    const customer = rows.find((row) => row.custno === body.custno);
+    customer.is_deleted = body.action === "delete";
+    return Response.json({ success: true });
+  });
+  document.defaultView.confirm = () => true;
+
+  const activeRow = [...document.querySelectorAll("tbody tr")]
+    .find((row) => row.cells[0].textContent === "C0001");
+  const deleteButton = [...activeRow.querySelectorAll("button")]
+    .find((item) => item.textContent.trim() === "Delete");
+  await act(async () => deleteButton.click());
+  const inactiveRow = [...document.querySelectorAll("tbody tr")]
+    .find((row) => row.cells[0].textContent === "C0001");
+  assert.equal(inactiveRow.querySelector(".customer-status-badge").textContent, "Inactive");
+  assert.equal(inactiveRow.querySelector("button").textContent.trim(), "Restore");
+
+  const restoreButton = [...inactiveRow.querySelectorAll("button")]
+    .find((item) => item.textContent.trim() === "Restore");
+  await act(async () => restoreButton.click());
+  const restoredRow = [...document.querySelectorAll("tbody tr")]
+    .find((row) => row.cells[0].textContent === "C0001");
+  assert.equal(restoredRow.querySelector(".customer-status-badge").textContent, "Active");
+  assert.equal(restoredRow.querySelector("button").textContent.trim(), "Edit");
+  assert.deepEqual(calls, [
+    { action: "delete", custno: "C0001" },
+    { action: "restore", custno: "C0001" },
+  ]);
 });
 
 test("Edit Customer submits only editable fields through PATCH and reports save errors", async (t) => {

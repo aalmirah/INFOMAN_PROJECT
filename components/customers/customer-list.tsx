@@ -41,7 +41,7 @@ const EMPTY_CUSTOMER: CustomerInput = {
 };
 
 const CUSTOMER_CREATE_EDIT_ENABLED = true;
-const CUSTOMER_DELETE_RESTORE_ENABLED = false;
+const CUSTOMER_DELETE_RESTORE_ENABLED = true;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -257,7 +257,12 @@ export default function CustomerList() {
   }
 
   async function changeDeletedState(customer: Customer, action: "delete" | "restore") {
-    if (!CUSTOMER_DELETE_RESTORE_ENABLED || !permissions?.canDelete) return;
+    if (
+      !CUSTOMER_DELETE_RESTORE_ENABLED ||
+      !permissions?.canDelete ||
+      (action === "restore" && (!showAdminColumns || customer.is_deleted !== true)) ||
+      (action === "delete" && customer.is_deleted === true)
+    ) return;
     const message = action === "delete"
       ? `Delete ${customer.custname ?? customer.custno}?`
       : `Restore ${customer.custname ?? customer.custno}?`;
@@ -403,7 +408,7 @@ export default function CustomerList() {
                               Edit
                             </button>
                           )}
-                          {permissions?.canDelete && (
+                          {!isDeleted && permissions?.canDelete && (
                             <button
                               className="customer-action-button"
                               disabled={!CUSTOMER_DELETE_RESTORE_ENABLED || busyCustomer === customer.custno}
@@ -412,9 +417,17 @@ export default function CustomerList() {
                             >
                               {busyCustomer === customer.custno
                                 ? "Saving..."
-                                : isDeleted
-                                  ? "Restore"
-                                  : "Delete"}
+                                : "Delete"}
+                            </button>
+                          )}
+                          {isDeleted && showAdminColumns && permissions?.canDelete && (
+                            <button
+                              className="customer-action-button"
+                              disabled={!CUSTOMER_DELETE_RESTORE_ENABLED || busyCustomer === customer.custno}
+                              onClick={() => void changeDeletedState(customer, "restore")}
+                              type="button"
+                            >
+                              {busyCustomer === customer.custno ? "Saving..." : "Restore"}
                             </button>
                           )}
                         </div>
