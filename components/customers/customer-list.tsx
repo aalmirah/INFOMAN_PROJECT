@@ -280,7 +280,7 @@ export default function CustomerList() {
         <div className={`customer-heading-controls${showAdminColumns ? " customer-heading-controls--admin" : ""}`}>
           {showAdminColumns && statusCounts && (
             <div className="customer-status-tabs customer-status-tabs--inline" role="tablist" aria-label="Customer status">
-              {(["all", "active", "inactive"] as const).map((value) => (
+              {(["active", "inactive", "all"] as const).map((value) => (
                 <button
                   key={value}
                   aria-selected={selectedStatus === value}
