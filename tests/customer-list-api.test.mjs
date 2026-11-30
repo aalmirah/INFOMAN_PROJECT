@@ -26,6 +26,7 @@ function setup({
   grantedRights = [],
   role = "user",
   actorName = "Rich Admin",
+  rpcError = null,
 } = {}) {
   const rows = fixtures.map((customer) => ({ ...customer }));
   const calls = {
@@ -39,6 +40,7 @@ function setup({
     operation: null,
     inserted: null,
     rpc: [],
+    errors: [],
     auditRows: [],
   };
   const rights = role === "superadmin"
@@ -185,6 +187,8 @@ function setup({
 
   function rpc(name, args) {
     calls.rpc.push({ name, args });
+    if (rpcError) return Promise.resolve({ data: null, error: rpcError });
+
     const action = args.p_action;
     const actionNames = {
       add: "ADD",
@@ -285,7 +289,7 @@ function setup({
     },
     URL,
     Response,
-    console: { error() {} },
+    console: { error: (...args) => calls.errors.push(args) },
   });
   return { ...exports, calls, rows };
 }
@@ -485,6 +489,97 @@ test("adds customers only with the add right and validates payment terms", async
     assert.equal(invalidResponse.status, 400);
     assert.equal(invalid.calls.table, null);
   }
+});
+
+test("adds and edits customer names longer than 20 characters", async () => {
+  const custname = "North American Advanced Biomedical Solutions";
+  const addApp = setup({
+    role: "admin",
+    grantedRights: ["CUSTOMER_ADD"],
+  });
+  const addResponse = await addApp.POST(mutationRequest("POST", {
+    custno: "C0005",
+    custname,
+    address: "Main Street",
+    payterm: "COD",
+  }));
+  assert.equal(addResponse.status, 201);
+  assert.equal(addApp.calls.rpc[0].args.p_custname, custname);
+  assert.equal(addApp.rows.find((customer) => customer.custno === "C0005").custname, custname);
+
+  const editApp = setup({
+    role: "admin",
+    grantedRights: ["CUSTOMER_EDIT"],
+  });
+  const editResponse = await editApp.PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    custno: "C0001",
+    custname,
+    address: "Updated Street",
+    payterm: "30D",
+  }));
+  assert.equal(editResponse.status, 200);
+  assert.equal(editApp.calls.rpc[0].args.p_custname, custname);
+  assert.equal(editApp.rows.find((customer) => customer.custno === "C0001").custname, custname);
+  assert.match(editApp.rows.find((customer) => customer.custno === "C0001").stamp, /^EDIT Rich Admin /);
+});
+
+test("keeps database mutation diagnostics in server logs without exposing them to users", async () => {
+  const app = setup({
+    role: "admin",
+    grantedRights: ["CUSTOMER_EDIT"],
+    rpcError: {
+      code: "22001",
+      message: "value too long for type character varying(20)",
+      details: "Database-specific detail",
+      hint: "Apply the customer name migration.",
+    },
+  });
+  const response = await app.PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    custno: "C0001",
+    custname: "North American Advanced Biomedical Solutions",
+    address: "Updated Street",
+    payterm: "30D",
+  }));
+  const payload = await response.json();
+
+  assert.equal(response.status, 502);
+  assert.equal(payload.error, "Could not edit customer. Please try again.");
+  assert.doesNotMatch(JSON.stringify(payload), /character varying|Database-specific detail|migration/);
+  assert.equal(app.calls.errors[0][0], "Customer edit failed.");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(app.calls.errors[0][1])),
+    {
+      code: "22001",
+      message: "value too long for type character varying(20)",
+      details: "Database-specific detail",
+      hint: "Apply the customer name migration.",
+    },
+  );
+});
+
+test("requires a nonblank customer name for Add and Edit", async () => {
+  const app = setup({
+    role: "admin",
+    grantedRights: ["CUSTOMER_ADD", "CUSTOMER_EDIT"],
+  });
+  const addResponse = await app.POST(mutationRequest("POST", {
+    custno: "C0005",
+    custname: "   ",
+    address: "Main Street",
+    payterm: "COD",
+  }));
+  const editResponse = await app.PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    custno: "C0001",
+    custname: "",
+    address: "Updated Street",
+    payterm: "30D",
+  }));
+  assert.equal(addResponse.status, 400);
+  assert.equal(editResponse.status, 400);
+  assert.equal(app.calls.rpc.length, 0);
 });
 
 test("records the authenticated server actor for Add, Edit, Delete, and Restore", async () => {

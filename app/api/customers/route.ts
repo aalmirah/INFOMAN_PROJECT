@@ -94,7 +94,6 @@ function parseCustomerInput(value: Record<string, unknown>): CustomerInput | nul
     !custno ||
     custno.length > 5 ||
     !custname ||
-    custname.length > 20 ||
     !address ||
     address.length > 50 ||
     !isPaymentTerm(payterm)
@@ -246,7 +245,7 @@ export async function POST(request: Request): Promise<Response> {
   const customer = parseCustomerInput(body);
   if (!customer) {
     return errorResponse(
-      "Enter a customer number (up to 5 characters), name (up to 20), and address (up to 50). Payment Terms must be COD, 30D, or 45D.",
+      "Enter a customer number (up to 5 characters), a customer name, and address (up to 50). Payment Terms must be COD, 30D, or 45D.",
       400,
     );
   }
@@ -262,6 +261,7 @@ export async function POST(request: Request): Promise<Response> {
         code: error.code,
         message: error.message,
         details: error.details,
+        hint: error.hint,
       });
       return errorResponse(
         error.code === "23505"
@@ -334,7 +334,7 @@ export async function PATCH(request: Request): Promise<Response> {
     const customer = parseCustomerInput(body);
     if (!customer) {
       return errorResponse(
-        "Enter a customer name (up to 20 characters), address (up to 50). Payment Terms must be COD, 30D, or 45D.",
+        "Enter a customer name and address (up to 50). Payment Terms must be COD, 30D, or 45D.",
         400,
       );
     }
@@ -354,6 +354,7 @@ export async function PATCH(request: Request): Promise<Response> {
         code: error.code,
         message: error.message,
         details: error.details,
+        hint: error.hint,
       });
       return errorResponse(`Could not ${action} customer. Please try again.`, 502);
     }

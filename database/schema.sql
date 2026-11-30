@@ -162,11 +162,13 @@ INSERT INTO jobHistory VALUES('00063','SPVR', '2011-06-01', 40000,'BR2');
 select * from jobHistory;
 
 -- Create table Customer
-CREATE TABLE customer (custno VARCHAR(5) NOT NULL PRIMARY KEY, 
-											   custname VARCHAR(20), 
-											   address VARCHAR(50), 
-											   payterm VARCHAR(3) CONSTRAINT pay_ck 
-											   CHECK (payterm IN ('COD', '30D', '45D'))) ;
+CREATE TABLE customer (
+    custno VARCHAR(5) NOT NULL PRIMARY KEY,
+    custname TEXT,
+    address VARCHAR(50),
+    payterm VARCHAR(3) CONSTRAINT pay_ck
+        CHECK (payterm IN ('COD', '30D', '45D'))
+);
 
 -- Insert customer records
 INSERT INTO customer VALUES('C0001','Globus Medical, Inc', '2560 Gen Armistead Ave Audubon CA 94031', '30D');
@@ -1303,7 +1305,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
     IF p_action IN ('add', 'edit') AND (
-        v_custname IS NULL OR char_length(v_custname) > 20 OR
+        v_custname IS NULL OR
         v_address IS NULL OR char_length(v_address) > 50 OR
         v_payterm IS NULL OR v_payterm NOT IN ('COD', '30D', '45D')
     ) THEN
@@ -1347,6 +1349,7 @@ BEGIN
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
         EXECUTE 'GRANT SELECT, INSERT, UPDATE ON TABLE public.customer TO service_role';
+        EXECUTE 'GRANT SELECT ON TABLE public.customer_active TO anon, authenticated, postgres, service_role';
         EXECUTE 'GRANT EXECUTE ON FUNCTION public.mutate_customer_with_actor(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO service_role';
     END IF;
 END;

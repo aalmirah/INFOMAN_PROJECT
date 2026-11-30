@@ -486,7 +486,6 @@ export default function CustomerList() {
               <label className="customer-form-field">
                 <span>Customer Name</span>
                 <input
-                  maxLength={20}
                   onChange={(event) => setForm((current) => ({ ...current, custname: event.target.value }))}
                   placeholder="Company or person name"
                   required

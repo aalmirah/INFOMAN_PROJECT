@@ -119,14 +119,17 @@ test("Add Customer submits once and refreshes the list with mutations enabled", 
   const fields = document.querySelectorAll(".customer-form-field input");
   const paymentTerms = fields[3];
   assert.equal(fields[0].placeholder, "e.g. C0001");
+  assert.equal(fields[1].getAttribute("maxLength"), null);
+  assert.equal(fields[1].required, true);
   assert.equal(paymentTerms.required, true);
   assert.equal(paymentTerms.value, "");
   assert.equal(paymentTerms.type, "text");
   assert.equal(paymentTerms.maxLength, 3);
   assert.equal(paymentTerms.placeholder, "e.g. COD, 30D, 45D");
+  const longCustomerName = "North American Advanced Biomedical Solutions";
   await act(async () => {
     setValue(fields[0], "C0003");
-    setValue(fields[1], "New Customer");
+    setValue(fields[1], longCustomerName);
     setValue(fields[2], "New Address");
     setValue(paymentTerms, "60D");
   });
@@ -153,7 +156,7 @@ test("Add Customer submits once and refreshes the list with mutations enabled", 
     method: "POST",
     body: {
       custno: "C0003",
-      custname: "New Customer",
+      custname: longCustomerName,
       address: "New Address",
       payterm: "30D",
     },
@@ -237,4 +240,35 @@ test("Edit Customer submits only editable fields through PATCH and reports save 
   }]);
   assert.match(document.querySelector('[role="alert"]').textContent, /could not be updated/i);
   assert.equal(document.querySelector('[role="dialog"]') !== null, true);
+});
+
+test("Edit Customer accepts and saves names longer than 20 characters", async (t) => {
+  const calls = [];
+  const document = await setup(t, async (_url, options) => {
+    if (!options.method) return listResponse();
+    calls.push({ method: options.method, body: JSON.parse(options.body) });
+    return Response.json({ success: true });
+  });
+  const longCustomerName = "North American Advanced Biomedical Solutions";
+
+  await act(async () => button(document, "Edit").click());
+  const fields = document.querySelectorAll(".customer-form-field input");
+  assert.equal(fields[1].getAttribute("maxLength"), null);
+  await act(async () => {
+    setValue(fields[1], longCustomerName);
+  });
+  await act(async () => submitForm(document));
+
+  assert.deepEqual(calls, [{
+    method: "PATCH",
+    body: {
+      action: "edit",
+      custno: "C0001",
+      custname: longCustomerName,
+      address: "Main Street",
+      payterm: "30D",
+    },
+  }]);
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+  assert.match(document.querySelector('[role="status"]').textContent, /updated successfully/i);
 });
