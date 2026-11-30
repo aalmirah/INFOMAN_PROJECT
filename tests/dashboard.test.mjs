@@ -188,6 +188,7 @@ test("each business destination renders the matching protected module", () => {
     const route = compile(`../app/${path}/page.tsx`, {
       "react/jsx-runtime": jsx,
       "@/components/dashboard/module-page": { default: component },
+      "@/components/customers/customer-list": { default: () => null },
     });
     const element = route.default();
     assert.equal(element.type, component);

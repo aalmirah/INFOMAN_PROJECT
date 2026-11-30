@@ -55,6 +55,27 @@ function errorResponse(error: string, status: number): Response {
   return Response.json({ error }, { status, headers: NO_STORE });
 }
 
+function getCustomerActorName(value: string): string | null {
+  const name = value.trim();
+  return name && name.toLowerCase() !== "authenticator" ? name : null;
+}
+
+function customerMutationRpcArgs(
+  action: "add" | "edit" | "delete" | "restore",
+  custno: string,
+  actorName: string,
+  customer: CustomerInput | null = null,
+) {
+  return {
+    p_action: action,
+    p_custno: custno,
+    p_actor_name: actorName,
+    p_custname: customer?.custname ?? null,
+    p_address: customer?.address ?? null,
+    p_payterm: customer?.payterm ?? null,
+  };
+}
+
 function parseCustomerInput(value: Record<string, unknown>): CustomerInput | null {
   if (
     typeof value.custno !== "string" ||
@@ -73,7 +94,6 @@ function parseCustomerInput(value: Record<string, unknown>): CustomerInput | nul
     !custno ||
     custno.length > 5 ||
     !custname ||
-    custname.length > 20 ||
     !address ||
     address.length > 50 ||
     !isPaymentTerm(payterm)
@@ -207,6 +227,10 @@ export async function POST(request: Request): Promise<Response> {
   if (!authorization.allowed) {
     return errorResponse(authorization.error, authorization.status);
   }
+  const actorName = getCustomerActorName(authorization.actor.name);
+  if (!actorName) {
+    return errorResponse("Could not verify the authenticated customer identity.", 503);
+  }
 
   const body = await readJsonRequestBody(request);
   if (
@@ -221,26 +245,34 @@ export async function POST(request: Request): Promise<Response> {
   const customer = parseCustomerInput(body);
   if (!customer) {
     return errorResponse(
-      "Enter a customer number (up to 5 characters), name (up to 20), and address (up to 50). Payment Terms must be COD, 30D, or 45D.",
+      "Enter a customer number (up to 5 characters), a customer name, and address (up to 50). Payment Terms must be COD, 30D, or 45D.",
       400,
     );
   }
 
   try {
-    const { error } = await getSupabaseAdminClient()
-      .from("customer")
-      .insert(customer)
-      .select("custno")
-      .single();
+    const { data, error } = await getSupabaseAdminClient().rpc(
+      "mutate_customer_with_actor",
+      customerMutationRpcArgs("add", customer.custno, actorName, customer),
+    );
 
     if (error) {
-      console.error("Customer creation failed.", { code: error.code });
+      console.error("Customer creation failed.", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
       return errorResponse(
         error.code === "23505"
           ? "A customer with that number already exists."
           : "Could not add customer. Please try again.",
         error.code === "23505" ? 409 : 502,
       );
+    }
+    if (data !== true) {
+      console.error("Customer creation RPC returned an invalid result.");
+      return errorResponse("Could not add customer. Please try again.", 502);
     }
 
     return Response.json({ success: true }, { status: 201, headers: NO_STORE });
@@ -264,14 +296,17 @@ export async function PATCH(request: Request): Promise<Response> {
   }
 
   const action = body.action;
-  const rightCode = action === "edit" ? "customers.edit" : "customers.delete";
   if (action !== "edit" && action !== "delete" && action !== "restore") {
     return errorResponse("Unsupported customer action.", 400);
   }
-
+  const rightCode = action === "edit" ? "customers.edit" : "customers.delete";
   const authorization = await authorizeRight(rightCode);
   if (!authorization.allowed) {
     return errorResponse(authorization.error, authorization.status);
+  }
+  const actorName = getCustomerActorName(authorization.actor.name);
+  if (!actorName) {
+    return errorResponse("Could not verify the authenticated customer identity.", 503);
   }
   if (action === "restore" && authorization.actor.role === "user") {
     return errorResponse("Only Admins can restore customers.", 403);
@@ -286,7 +321,6 @@ export async function PATCH(request: Request): Promise<Response> {
   }
   const custno = body.custno.trim();
 
-  let update: Record<string, unknown>;
   let customerToEdit: CustomerInput | null = null;
   if (action === "edit") {
     if (
@@ -300,58 +334,36 @@ export async function PATCH(request: Request): Promise<Response> {
     const customer = parseCustomerInput(body);
     if (!customer) {
       return errorResponse(
-        "Enter a customer name (up to 20 characters), address (up to 50). Payment Terms must be COD, 30D, or 45D.",
+        "Enter a customer name and address (up to 50). Payment Terms must be COD, 30D, or 45D.",
         400,
       );
     }
     customerToEdit = customer;
-    update = {
-      custname: customer.custname,
-      address: customer.address,
-      payterm: customer.payterm,
-    };
-  } else {
-    if (Object.keys(body).length !== 2) {
-      return errorResponse("Invalid customer action fields.", 400);
-    }
-    update = { is_deleted: action === "delete" };
+  } else if (Object.keys(body).length !== 2) {
+    return errorResponse("Invalid customer action fields.", 400);
   }
 
   try {
-    const supabase = getSupabaseAdminClient();
-    if (action === "edit" && customerToEdit) {
-      const { data, error } = await supabase.rpc("edit_customer_with_actor", {
-        p_custno: custno,
-        p_custname: customerToEdit.custname,
-        p_address: customerToEdit.address,
-        p_payterm: customerToEdit.payterm,
-        p_actor_name: authorization.actor.name,
+    const { data, error } = await getSupabaseAdminClient().rpc(
+      "mutate_customer_with_actor",
+      customerMutationRpcArgs(action, custno, actorName, customerToEdit),
+    );
+
+    if (error) {
+      console.error(`Customer ${action} failed.`, {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
       });
-
-      if (error) {
-        console.error("Customer edit failed.", { code: error.code });
-        return errorResponse("Could not edit customer. Please try again.", 502);
-      }
-      if (data !== true) {
-        return errorResponse("Customer not found or no longer in that state.", 404);
-      }
-    } else {
-      const expectedDeletedState = action === "restore";
-      const { data, error } = await supabase
-        .from("customer")
-        .update(update)
-        .eq("custno", custno)
-        .eq("is_deleted", expectedDeletedState)
-        .select("custno")
-        .maybeSingle();
-
-      if (error) {
-        console.error(`Customer ${action} failed.`, { code: error.code });
-        return errorResponse(`Could not ${action} customer. Please try again.`, 502);
-      }
-      if (!data) {
-        return errorResponse("Customer not found or no longer in that state.", 404);
-      }
+      return errorResponse(`Could not ${action} customer. Please try again.`, 502);
+    }
+    if (data === false) {
+      return errorResponse("Customer not found or no longer in that state.", 404);
+    }
+    if (data !== true) {
+      console.error(`Customer ${action} RPC returned an invalid result.`);
+      return errorResponse(`Could not ${action} customer. Please try again.`, 502);
     }
 
     return Response.json({ success: true }, { headers: NO_STORE });

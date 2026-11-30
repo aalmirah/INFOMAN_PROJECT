@@ -68,11 +68,15 @@ async function setup(t, fetchHandler) {
   return dom.window.document;
 }
 
-function listResponse() {
+function listResponse(rows = customers) {
   return Response.json({
-    customers,
+    customers: rows,
     status: "all",
-    statusCounts: { all: 2, active: 1, inactive: 1 },
+    statusCounts: {
+      all: rows.length,
+      active: rows.filter((customer) => !customer.is_deleted).length,
+      inactive: rows.filter((customer) => customer.is_deleted).length,
+    },
     permissions,
   });
 }
@@ -96,7 +100,7 @@ function submitForm(document) {
   );
 }
 
-test("Add Customer submits once, refreshes the list, and leaves Delete/Restore disabled", async (t) => {
+test("Add Customer submits once and refreshes the list with mutations enabled", async (t) => {
   let resolveSave;
   const pendingSave = new Promise((resolve) => { resolveSave = resolve; });
   const calls = [];
@@ -107,22 +111,25 @@ test("Add Customer submits once, refreshes the list, and leaves Delete/Restore d
   });
 
   assert.equal(button(document, "+ Add Customer").disabled, false);
-  assert.equal(button(document, "Delete").disabled, true);
-  assert.equal(button(document, "Restore").disabled, true);
+  assert.equal(button(document, "Delete").disabled, false);
+  assert.equal(button(document, "Restore").disabled, false);
   await act(async () => button(document, "+ Add Customer").click());
   assert.equal(document.querySelector("#customer-dialog-title").textContent, "Add Customer");
 
   const fields = document.querySelectorAll(".customer-form-field input");
   const paymentTerms = fields[3];
   assert.equal(fields[0].placeholder, "e.g. C0001");
+  assert.equal(fields[1].getAttribute("maxLength"), null);
+  assert.equal(fields[1].required, true);
   assert.equal(paymentTerms.required, true);
   assert.equal(paymentTerms.value, "");
   assert.equal(paymentTerms.type, "text");
   assert.equal(paymentTerms.maxLength, 3);
   assert.equal(paymentTerms.placeholder, "e.g. COD, 30D, 45D");
+  const longCustomerName = "North American Advanced Biomedical Solutions";
   await act(async () => {
     setValue(fields[0], "C0003");
-    setValue(fields[1], "New Customer");
+    setValue(fields[1], longCustomerName);
     setValue(fields[2], "New Address");
     setValue(paymentTerms, "60D");
   });
@@ -149,7 +156,7 @@ test("Add Customer submits once, refreshes the list, and leaves Delete/Restore d
     method: "POST",
     body: {
       custno: "C0003",
-      custname: "New Customer",
+      custname: longCustomerName,
       address: "New Address",
       payterm: "30D",
     },
@@ -161,6 +168,42 @@ test("Add Customer submits once, refreshes the list, and leaves Delete/Restore d
   });
   assert.equal(document.querySelector('[role="dialog"]'), null);
   assert.match(document.querySelector('[role="status"]').textContent, /added successfully/i);
+});
+
+test("Delete and Restore refresh customer status", async (t) => {
+  const rows = customers.map((customer) => ({ ...customer }));
+  const calls = [];
+  const document = await setup(t, async (_url, options) => {
+    if (!options.method) return listResponse(rows);
+    const body = JSON.parse(options.body);
+    calls.push(body);
+    const customer = rows.find((row) => row.custno === body.custno);
+    customer.is_deleted = body.action === "delete";
+    return Response.json({ success: true });
+  });
+  document.defaultView.confirm = () => true;
+
+  const activeRow = [...document.querySelectorAll("tbody tr")]
+    .find((row) => row.cells[0].textContent === "C0001");
+  const deleteButton = [...activeRow.querySelectorAll("button")]
+    .find((item) => item.textContent.trim() === "Delete");
+  await act(async () => deleteButton.click());
+  const inactiveRow = [...document.querySelectorAll("tbody tr")]
+    .find((row) => row.cells[0].textContent === "C0001");
+  assert.equal(inactiveRow.querySelector(".customer-status-badge").textContent, "Inactive");
+  assert.equal(inactiveRow.querySelector("button").textContent.trim(), "Restore");
+
+  const restoreButton = [...inactiveRow.querySelectorAll("button")]
+    .find((item) => item.textContent.trim() === "Restore");
+  await act(async () => restoreButton.click());
+  const restoredRow = [...document.querySelectorAll("tbody tr")]
+    .find((row) => row.cells[0].textContent === "C0001");
+  assert.equal(restoredRow.querySelector(".customer-status-badge").textContent, "Active");
+  assert.equal(restoredRow.querySelector("button").textContent.trim(), "Edit");
+  assert.deepEqual(calls, [
+    { action: "delete", custno: "C0001" },
+    { action: "restore", custno: "C0001" },
+  ]);
 });
 
 test("Edit Customer submits only editable fields through PATCH and reports save errors", async (t) => {
@@ -197,4 +240,35 @@ test("Edit Customer submits only editable fields through PATCH and reports save 
   }]);
   assert.match(document.querySelector('[role="alert"]').textContent, /could not be updated/i);
   assert.equal(document.querySelector('[role="dialog"]') !== null, true);
+});
+
+test("Edit Customer accepts and saves names longer than 20 characters", async (t) => {
+  const calls = [];
+  const document = await setup(t, async (_url, options) => {
+    if (!options.method) return listResponse();
+    calls.push({ method: options.method, body: JSON.parse(options.body) });
+    return Response.json({ success: true });
+  });
+  const longCustomerName = "North American Advanced Biomedical Solutions";
+
+  await act(async () => button(document, "Edit").click());
+  const fields = document.querySelectorAll(".customer-form-field input");
+  assert.equal(fields[1].getAttribute("maxLength"), null);
+  await act(async () => {
+    setValue(fields[1], longCustomerName);
+  });
+  await act(async () => submitForm(document));
+
+  assert.deepEqual(calls, [{
+    method: "PATCH",
+    body: {
+      action: "edit",
+      custno: "C0001",
+      custname: longCustomerName,
+      address: "Main Street",
+      payterm: "30D",
+    },
+  }]);
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+  assert.match(document.querySelector('[role="status"]').textContent, /updated successfully/i);
 });
