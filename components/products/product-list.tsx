@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type ProductStatus = "all" | "active" | "inactive";
+const PRODUCT_UNITS = ["pc", "ea", "mtr", "pkg", "ltr"] as const;
+type ProductUnit = (typeof PRODUCT_UNITS)[number];
 type Product = {
   prodcode: string;
   description: string | null;
@@ -11,7 +13,11 @@ type Product = {
   is_deleted?: boolean;
   stamp?: string | null;
 };
-type ProductPermissions = { showAdminColumns: boolean };
+type ProductPermissions = {
+  showAdminColumns: boolean;
+  canAdd: boolean;
+  canEdit: boolean;
+};
 type ProductStatusCounts = { all: number; active: number; inactive: number };
 type ProductResponse = {
   products: Product[];
@@ -19,6 +25,18 @@ type ProductResponse = {
   statusCounts: ProductStatusCounts | null;
   permissions: ProductPermissions;
 };
+type ProductDialog = { mode: "add" } | { mode: "edit"; prodcode: string };
+type ProductForm = { prodcode: string; description: string; unit: string };
+
+const EMPTY_PRODUCT_FORM: ProductForm = {
+  prodcode: "",
+  description: "",
+  unit: "",
+};
+
+function isProductUnit(value: string): value is ProductUnit {
+  return PRODUCT_UNITS.some((unit) => unit === value);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -51,6 +69,8 @@ function isProductResponse(value: unknown): value is ProductResponse {
     !Array.isArray(value.products) ||
     !isRecord(value.permissions) ||
     typeof value.permissions.showAdminColumns !== "boolean" ||
+    typeof value.permissions.canAdd !== "boolean" ||
+    typeof value.permissions.canEdit !== "boolean" ||
     (value.status !== "all" &&
       value.status !== "active" &&
       value.status !== "inactive")
@@ -91,8 +111,15 @@ export default function ProductList() {
   const [products, setProducts] = useState<Product[]>([]);
   const [permissions, setPermissions] = useState<ProductPermissions | null>(null);
   const [statusCounts, setStatusCounts] = useState<ProductStatusCounts | null>(null);
+  const [dialog, setDialog] = useState<ProductDialog | null>(null);
+  const [form, setForm] = useState<ProductForm>(EMPTY_PRODUCT_FORM);
+  const [isSaving, setIsSaving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
   const showAdminColumns = permissions?.showAdminColumns ?? false;
   const selectedStatus = status ?? (showAdminColumns ? "all" : "active");
@@ -137,7 +164,97 @@ export default function ProductList() {
 
     void loadProducts();
     return () => controller.abort();
-  }, [search, status]);
+  }, [refreshVersion, search, status]);
+
+  function openAddDialog() {
+    setForm(EMPTY_PRODUCT_FORM);
+    setActionError(null);
+    setActionSuccess(null);
+    setDialog({ mode: "add" });
+  }
+
+  function openEditDialog(product: Product) {
+    if (!permissions?.canEdit) return;
+    setForm({
+      prodcode: product.prodcode,
+      description: product.description ?? "",
+      unit: product.unit ?? "",
+    });
+    setActionError(null);
+    setActionSuccess(null);
+    setDialog({ mode: "edit", prodcode: product.prodcode });
+  }
+
+  async function submitProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!dialog || savingRef.current) return;
+    if (
+      (dialog.mode === "add" && !permissions?.canAdd) ||
+      (dialog.mode === "edit" && !permissions?.canEdit)
+    ) {
+      return;
+    }
+
+    const prodcode = dialog.mode === "edit" ? dialog.prodcode : form.prodcode.trim();
+    const description = form.description.trim();
+    const unit = form.unit.trim();
+    if (!prodcode || Array.from(prodcode).length > 6) {
+      setActionError("Product Code is required and must be at most 6 characters.");
+      return;
+    }
+    if (Array.from(description).length > 30) {
+      setActionError("Description must be at most 30 characters.");
+      return;
+    }
+    if (unit && !isProductUnit(unit)) {
+      setActionError("Choose a valid Unit.");
+      return;
+    }
+
+    const mode = dialog.mode;
+    const payload = {
+      ...(mode === "edit" ? { action: "edit" } : {}),
+      prodcode,
+      description: description || null,
+      unit: unit || null,
+    };
+
+    savingRef.current = true;
+    setIsSaving(true);
+    setActionError(null);
+    try {
+      const response = await fetch("/api/products", {
+        method: mode === "add" ? "POST" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const responseBody = await readJsonResponse(response);
+      if (!response.ok) {
+        throw new Error(
+          getErrorMessage(responseBody) ??
+            `Could not ${mode === "add" ? "add" : "edit"} product. Please try again.`,
+        );
+      }
+      if (!isRecord(responseBody) || responseBody.success !== true) {
+        throw new Error("The product save response was invalid.");
+      }
+
+      setDialog(null);
+      setActionSuccess(
+        mode === "add" ? "Product added successfully." : "Product updated successfully.",
+      );
+      setRefreshVersion((version) => version + 1);
+    } catch (saveError) {
+      setActionError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Could not save product. Please try again.",
+      );
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+    }
+  }
 
   return (
     <section className="table-card product-list-card" aria-label="Product list" aria-busy={isLoading}>
@@ -170,9 +287,20 @@ export default function ProductList() {
               value={search}
             />
           </label>
+          {permissions?.canAdd && (
+            <button
+              className="button button-primary customer-add-button"
+              onClick={openAddDialog}
+              type="button"
+            >
+              + Add Product
+            </button>
+          )}
         </div>
       </div>
 
+      {actionError && !dialog && <p className="um-error" role="alert">{actionError}</p>}
+      {actionSuccess && !dialog && <p role="status">{actionSuccess}</p>}
       {isLoading ? (
         <p role="status">Loading products...</p>
       ) : error ? (
@@ -219,12 +347,119 @@ export default function ProductList() {
                     </>
                   )}
                   <td>
-                    <span aria-label={`No actions available for ${product.prodcode}`}>-</span>
+                    {permissions?.canEdit && !product.is_deleted ? (
+                      <button
+                        aria-label={`Edit ${product.prodcode}`}
+                        className="customer-action-button"
+                        onClick={() => openEditDialog(product)}
+                        type="button"
+                      >
+                        Edit
+                      </button>
+                    ) : (
+                      <span aria-label={`No actions available for ${product.prodcode}`}>-</span>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {dialog && (
+        <div className="customer-modal-overlay">
+          <section
+            aria-labelledby="product-dialog-title"
+            aria-modal="true"
+            className="customer-dialog"
+            role="dialog"
+          >
+            <div className="customer-dialog-header">
+              <div>
+                <h2 id="product-dialog-title">
+                  {dialog.mode === "add" ? "Add Product" : "Edit Product"}
+                </h2>
+                <p className="customer-dialog-subtitle">
+                  {dialog.mode === "add"
+                    ? "Enter the Product details."
+                    : "Update product details"}
+                </p>
+              </div>
+              <button
+                aria-label="Close Product form"
+                className="customer-dialog-close"
+                disabled={isSaving}
+                onClick={() => setDialog(null)}
+                type="button"
+              >
+                ×
+              </button>
+            </div>
+            <form onSubmit={(event) => void submitProduct(event)}>
+              <label className="customer-form-field">
+                <span>Product Code</span>
+                <input
+                  autoComplete="off"
+                  maxLength={6}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, prodcode: event.target.value }))
+                  }
+                  placeholder="e.g. PC0001"
+                  readOnly={dialog.mode === "edit"}
+                  required
+                  value={form.prodcode}
+                />
+              </label>
+              <label className="customer-form-field">
+                <span>Description</span>
+                <input
+                  maxLength={30}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, description: event.target.value }))
+                  }
+                  placeholder="Optional"
+                  value={form.description}
+                />
+              </label>
+              <label className="customer-form-field">
+                <span>Unit</span>
+                <select
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, unit: event.target.value }))
+                  }
+                  value={form.unit}
+                >
+                  <option value="">Not provided</option>
+                  {PRODUCT_UNITS.map((unit) => (
+                    <option key={unit} value={unit}>{unit}</option>
+                  ))}
+                </select>
+              </label>
+              {actionError && <p className="um-error" role="alert">{actionError}</p>}
+              <div className="customer-dialog-actions">
+                <button
+                  className="button button-primary"
+                  disabled={isSaving}
+                  type="submit"
+                >
+                  {isSaving
+                    ? "Saving..."
+                    : dialog.mode === "add"
+                      ? "Save Product"
+                      : "Update Product"}
+                </button>
+                <button
+                  className="customer-dialog-cancel"
+                  disabled={isSaving}
+                  onClick={() => setDialog(null)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </section>
         </div>
       )}
     </section>

@@ -27,34 +27,53 @@ const prices = [
   { prodcode: "AK0001", effdate: "2010-05-15", unitprice: "12" },
 ];
 
-function setup({ role = "user", authorized = true, queryError = false } = {}) {
-  const calls = { table: null, columns: null, filters: [], search: null, productCodes: null };
-  const actor = { role, name: "Test User" };
+function setup({
+  role = "user",
+  authorized = true,
+  queryError = false,
+  grantedRights = [],
+  actorName = "Verified User",
+} = {}) {
+  const rows = products.map((product) => ({ ...product }));
+  const priceRows = prices.map((price) => ({ ...price }));
+  const calls = {
+    table: null,
+    columns: null,
+    filters: [],
+    search: null,
+    productCodes: null,
+    tables: [],
+    authorizedRights: [],
+    rpcs: [],
+  };
+  const actor = { role, name: actorName };
+  const rights = grantedRights.map((code) => ({ code }));
   const authorization = authorized
-    ? { allowed: true, actor, rights: [] }
+    ? { allowed: true, actor, rights }
     : { allowed: false, status: 403, error: "You do not have permission for this module." };
 
   function from(table) {
+    calls.tables.push(table);
     if (table !== "pricehist") calls.table = table;
     const state = { columns: null, filters: [], search: null, codes: null, limit: null, head: false, order: null };
     function execute() {
       if (queryError) return Promise.resolve({ data: null, count: null, error: { code: "test-error" } });
       if (table === "pricehist") {
-        let rows = prices.filter((row) => !state.codes || state.codes.includes(row.prodcode));
-        if (state.order?.ascending === false) rows = [...rows].sort((a, b) => b.effdate.localeCompare(a.effdate));
-        if (state.limit === 0) rows = [];
-        return Promise.resolve({ data: rows, count: null, error: null });
+        let selectedRows = priceRows.filter((row) => !state.codes || state.codes.includes(row.prodcode));
+        if (state.order?.ascending === false) selectedRows = [...selectedRows].sort((a, b) => b.effdate.localeCompare(a.effdate));
+        if (state.limit === 0) selectedRows = [];
+        return Promise.resolve({ data: selectedRows, count: null, error: null });
       }
-      let rows = products.map((row) => ({ ...row }));
-      if (table === "v_active_products") rows = rows.filter((row) => !row.is_deleted);
-      rows = rows.filter((row) => state.filters.every(([column, value]) => row[column] === value));
+      let selectedRows = rows.map((row) => ({ ...row }));
+      if (table === "v_active_products") selectedRows = selectedRows.filter((row) => !row.is_deleted);
+      selectedRows = selectedRows.filter((row) => state.filters.every(([column, value]) => row[column] === value));
       if (state.search) {
         const terms = state.search.split(",").map((part) => {
           const match = /^(prodcode|description)\.ilike\.\*(.*)\*$/.exec(part);
           assert.ok(match);
           return match[2].toLowerCase();
         });
-        rows = rows.filter((row) =>
+        selectedRows = selectedRows.filter((row) =>
           terms.some((term) =>
             row.prodcode.toLowerCase().includes(term) ||
             (row.description ?? "").toLowerCase().includes(term),
@@ -62,11 +81,11 @@ function setup({ role = "user", authorized = true, queryError = false } = {}) {
         );
       }
       if (state.head) {
-        return Promise.resolve({ data: null, count: rows.length, error: null });
+        return Promise.resolve({ data: null, count: selectedRows.length, error: null });
       }
       const selected = state.columns.split(",").map((column) => column.trim());
       return Promise.resolve({
-        data: rows.map((row) => Object.fromEntries(selected.map((column) => [column, row[column]]))),
+        data: selectedRows.map((row) => Object.fromEntries(selected.map((column) => [column, row[column]]))),
         count: null,
         error: null,
       });
@@ -88,13 +107,67 @@ function setup({ role = "user", authorized = true, queryError = false } = {}) {
     return query;
   }
 
+  async function rpc(name, args) {
+    calls.rpcs.push({ name, args });
+    if (name !== "mutate_product_with_actor") {
+      return { data: null, error: { code: "unexpected-rpc" } };
+    }
+    if (args.p_action === "add") {
+      if (rows.some((row) => row.prodcode === args.p_prodcode)) {
+        return { data: null, error: { code: "23505" } };
+      }
+      rows.push({
+        prodcode: args.p_prodcode,
+        description: args.p_description,
+        unit: args.p_unit,
+        is_deleted: false,
+        stamp: `ADD ${args.p_actor_name} test`,
+      });
+      return { data: true, error: null };
+    }
+    if (args.p_action === "edit") {
+      const product = rows.find((row) => row.prodcode === args.p_prodcode && !row.is_deleted);
+      if (!product) return { data: false, error: null };
+      const changed = product.description !== args.p_description || product.unit !== args.p_unit;
+      product.description = args.p_description;
+      product.unit = args.p_unit;
+      if (changed) product.stamp = `EDIT ${args.p_actor_name} test`;
+      return { data: true, error: null };
+    }
+    return { data: null, error: { code: "22023" } };
+  }
+
   const exports = {};
   vm.runInThisContext(`(function(exports, require) { ${compiled}\n})`)(exports, (name) => {
-    if (name === "@/lib/auth/rights-authorization") return { authorizeModule: async () => authorization };
-    if (name === "@/lib/supabase/admin") return { getSupabaseAdminClient: () => ({ from }) };
+    if (name === "@/lib/auth/rights-authorization") {
+      return {
+        authorizeModule: async () => authorization,
+        authorizeRight: async (right) => {
+          calls.authorizedRights.push(right);
+          if (!authorized || !grantedRights.includes(right)) {
+            return { allowed: false, status: 403, error: "You do not have permission for this action." };
+          }
+          return { allowed: true, actor };
+        },
+        hasGrantedRight: (granted, right) => granted.some((entry) => entry.code === right),
+      };
+    }
+    if (name === "@/lib/supabase/admin") return { getSupabaseAdminClient: () => ({ from, rpc }) };
+    if (name === "@/lib/user-management/request") {
+      return {
+        isSameOriginRequest: (request) => request.headers.get("origin") === new URL(request.url).origin,
+        readJsonRequestBody: async (request) => {
+          try {
+            return await request.json();
+          } catch {
+            return null;
+          }
+        },
+      };
+    }
     throw new Error(`Unexpected import: ${name}`);
   });
-  return { GET: exports.GET, calls };
+  return { GET: exports.GET, POST: exports.POST, PATCH: exports.PATCH, calls, rows, priceRows };
 }
 
 test("regular product API is active-only and omits status and stamp", async () => {
@@ -161,4 +234,204 @@ test("unauthorized and regular restricted status requests are denied", async () 
   assert.equal((await denied.GET(new Request("http://localhost/api/products"))).status, 403);
   const restricted = setup({ role: "user" });
   assert.equal((await restricted.GET(new Request("http://localhost/api/products?status=all"))).status, 403);
+});
+
+function mutationRequest(method, payload, origin = "http://localhost") {
+  return new Request("http://localhost/api/products", {
+    method,
+    headers: {
+      origin,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+test("Product creation trims fields and records the verified actor through its RPC", async () => {
+  const { POST, calls, rows } = setup({
+    grantedRights: ["products.add"],
+    actorName: "Verified Alice",
+  });
+  const response = await POST(mutationRequest("POST", {
+    prodcode: " NEW001 ",
+    description: " New product ",
+    unit: " pc ",
+  }));
+
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), { success: true });
+  assert.deepEqual(calls.authorizedRights, ["products.add"]);
+  assert.deepEqual(calls.rpcs[0], {
+    name: "mutate_product_with_actor",
+    args: {
+      p_action: "add",
+      p_prodcode: "NEW001",
+      p_actor_name: "Verified Alice",
+      p_description: "New product",
+      p_unit: "pc",
+    },
+  });
+  assert.equal(rows.find((row) => row.prodcode === "NEW001").stamp, "ADD Verified Alice test");
+});
+
+test("duplicate Product Code returns HTTP 409", async () => {
+  const { POST, calls } = setup({ grantedRights: ["products.add"] });
+  const response = await POST(mutationRequest("POST", { prodcode: "PC0001" }));
+
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /already exists/i);
+  assert.equal(calls.rpcs.length, 1);
+});
+
+test("Product creation rejects missing code, invalid unit, and overlong description", async () => {
+  const invalidPayloads = [
+    { prodcode: "   " },
+    { prodcode: "NEW001", unit: "box" },
+    { prodcode: "NEW001", description: "x".repeat(31) },
+  ];
+
+  for (const payload of invalidPayloads) {
+    const { POST, calls } = setup({ grantedRights: ["products.add"] });
+    const response = await POST(mutationRequest("POST", payload));
+    assert.equal(response.status, 400);
+    assert.equal(calls.rpcs.length, 0);
+  }
+});
+
+test("Product creation rejects client-supplied actor identity and unauthorized requests", async () => {
+  const suppliedActor = setup({ grantedRights: ["products.add"] });
+  const suppliedResponse = await suppliedActor.POST(mutationRequest("POST", {
+    prodcode: "NEW001",
+    actorName: "Untrusted User",
+  }));
+  assert.equal(suppliedResponse.status, 400);
+  assert.equal(suppliedActor.calls.rpcs.length, 0);
+
+  const unauthorized = setup();
+  const unauthorizedResponse = await unauthorized.POST(
+    mutationRequest("POST", { prodcode: "NEW001" }),
+  );
+  assert.equal(unauthorizedResponse.status, 403);
+  assert.equal(unauthorized.calls.rpcs.length, 0);
+});
+
+test("Product edit updates only description and unit and records the verified actor", async () => {
+  const { PATCH, calls, rows } = setup({
+    grantedRights: ["products.edit"],
+    actorName: "Verified Bob",
+  });
+  const response = await PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    prodcode: "PC0001",
+    description: " Updated description ",
+    unit: " mtr ",
+  }));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { success: true });
+  assert.deepEqual(calls.authorizedRights, ["products.edit"]);
+  assert.equal(calls.rpcs[0].args.p_prodcode, "PC0001");
+  assert.equal(calls.rpcs[0].args.p_actor_name, "Verified Bob");
+  assert.equal(rows.find((row) => row.prodcode === "PC0001").prodcode, "PC0001");
+  assert.equal(rows.find((row) => row.prodcode === "PC0001").description, "Updated description");
+  assert.equal(rows.find((row) => row.prodcode === "PC0001").unit, "mtr");
+  assert.equal(rows.find((row) => row.prodcode === "PC0001").stamp, "EDIT Verified Bob test");
+});
+
+test("Product edit returns 404 for inactive and nonexistent Products", async () => {
+  const { PATCH } = setup({ grantedRights: ["products.edit"] });
+  const inactive = await PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    prodcode: "OLD001",
+    description: "Changed",
+    unit: null,
+  }));
+  const missing = await PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    prodcode: "MISSNG",
+    description: "Changed",
+    unit: null,
+  }));
+
+  assert.equal(inactive.status, 404);
+  assert.equal(missing.status, 404);
+});
+
+test("Product edit rejects unexpected fields and client-supplied actor identity", async () => {
+  const { PATCH, calls } = setup({ grantedRights: ["products.edit"] });
+  const invalid = await PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    prodcode: "PC0001",
+    description: "Changed",
+    unit: "ea",
+    p_actor_name: "Untrusted User",
+  }));
+
+  assert.equal(invalid.status, 400);
+  assert.equal(calls.rpcs.length, 0);
+});
+
+test("Product edit rejects invalid fields and unauthorized requests", async () => {
+  const invalid = setup({ grantedRights: ["products.edit"] });
+  const invalidResponse = await invalid.PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    prodcode: "PC0001",
+    description: "x".repeat(31),
+    unit: "ea",
+  }));
+  assert.equal(invalidResponse.status, 400);
+  assert.equal(invalid.calls.rpcs.length, 0);
+
+  const unauthorized = setup();
+  const unauthorizedResponse = await unauthorized.PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    prodcode: "PC0001",
+    description: "Changed",
+    unit: "ea",
+  }));
+  assert.equal(unauthorizedResponse.status, 403);
+  assert.equal(unauthorized.calls.rpcs.length, 0);
+});
+
+test("Product mutations leave price history untouched", async () => {
+  const { POST, PATCH, calls, priceRows } = setup({
+    grantedRights: ["products.add", "products.edit"],
+  });
+  const before = priceRows.map((row) => ({ ...row }));
+
+  assert.equal((await POST(mutationRequest("POST", { prodcode: "NEW001" }))).status, 201);
+  assert.equal((await PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    prodcode: "PC0001",
+    description: "Changed",
+    unit: null,
+  }))).status, 200);
+  assert.deepEqual(priceRows, before);
+  assert.deepEqual(calls.tables, []);
+});
+
+test("Product mutations reject requests without a same-origin header", async () => {
+  const { POST, calls } = setup({ grantedRights: ["products.add"] });
+  const response = await POST(mutationRequest("POST", { prodcode: "NEW001" }, "https://evil.example"));
+  assert.equal(response.status, 403);
+  assert.equal(calls.rpcs.length, 0);
+});
+
+test("DEV-05 migration widens Product stamp without rewriting rows or touching unrelated tables", () => {
+  const migration = fs.readFileSync(
+    fileURLToPath(new URL("../supabase/migration/dev05_product_actor_mutations.sql", import.meta.url)),
+    "utf8",
+  );
+  const schemaChange = migration.split("CREATE OR REPLACE FUNCTION")[0];
+
+  assert.match(schemaChange, /ALTER TABLE public\.product\s+ALTER COLUMN stamp TYPE TEXT;/i);
+  assert.doesNotMatch(
+    schemaChange,
+    /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?(?:public\.)?(?:product|product_active)\b/i,
+  );
+  assert.doesNotMatch(
+    schemaChange,
+    /\bDROP\b(?!\s+VIEW\s+public\.product_active\s*;)/i,
+  );
+  assert.doesNotMatch(migration, /public\.(?:customer|pricehist)\b/i);
 });

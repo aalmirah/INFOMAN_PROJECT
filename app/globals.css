@@ -1833,7 +1833,8 @@
   outline-offset: 1px;
 }
 
-.customer-form-field input:disabled {
+.customer-form-field input:disabled,
+.customer-form-field input:read-only {
   background: var(--color-secondary-50);
   color: var(--color-text-secondary);
 }

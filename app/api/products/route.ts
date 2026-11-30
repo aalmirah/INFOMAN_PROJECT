@@ -1,11 +1,26 @@
-import { authorizeModule } from "@/lib/auth/rights-authorization";
+import {
+  authorizeModule,
+  authorizeRight,
+  hasGrantedRight,
+} from "@/lib/auth/rights-authorization";
+import {
+  isSameOriginRequest,
+  readJsonRequestBody,
+} from "@/lib/user-management/request";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const PRODUCT_STATUSES = ["all", "active", "inactive"] as const;
+const PRODUCT_UNITS = ["pc", "ea", "mtr", "pkg", "ltr"] as const;
 
 type ProductStatus = (typeof PRODUCT_STATUSES)[number];
+type ProductUnit = (typeof PRODUCT_UNITS)[number];
 type ProductStatusCounts = { all: number; active: number; inactive: number };
+type ProductInput = {
+  prodcode: string;
+  description: string | null;
+  unit: ProductUnit | null;
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -13,6 +28,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isProductStatus(value: string): value is ProductStatus {
   return PRODUCT_STATUSES.some((status) => status === value);
+}
+
+function isProductUnit(value: string): value is ProductUnit {
+  return PRODUCT_UNITS.some((unit) => unit === value);
 }
 
 function isSafeCount(value: unknown): value is number {
@@ -30,6 +49,73 @@ function sanitizeSearch(value: string): string {
 
 function errorResponse(error: string, status: number): Response {
   return Response.json({ error }, { status, headers: NO_STORE });
+}
+
+function getProductActorName(value: string): string | null {
+  const name = value.trim();
+  return name && name.toLowerCase() !== "authenticator" ? name : null;
+}
+
+function isAllowedFields(
+  value: Record<string, unknown>,
+  allowed: string[],
+  required: string[],
+): boolean {
+  const keys = Object.keys(value);
+  return keys.every((key) => allowed.includes(key)) &&
+    required.every((key) => Object.hasOwn(value, key));
+}
+
+function parseProductInput(
+  value: Record<string, unknown>,
+  requiredFields: string[],
+): ProductInput | null {
+  if (
+    !isAllowedFields(value, ["prodcode", "description", "unit"], requiredFields) ||
+    typeof value.prodcode !== "string" ||
+    (value.description !== undefined &&
+      value.description !== null &&
+      typeof value.description !== "string") ||
+    (value.unit !== undefined && value.unit !== null && typeof value.unit !== "string")
+  ) {
+    return null;
+  }
+
+  const prodcode = value.prodcode.trim();
+  const description = typeof value.description === "string"
+    ? value.description.trim() || null
+    : null;
+  const rawUnit = typeof value.unit === "string" ? value.unit.trim() : "";
+  const unit = rawUnit || null;
+
+  if (
+    !prodcode ||
+    Array.from(prodcode).length > 6 ||
+    (description !== null && Array.from(description).length > 30) ||
+    (unit !== null && !isProductUnit(unit))
+  ) {
+    return null;
+  }
+
+  return {
+    prodcode,
+    description,
+    unit,
+  };
+}
+
+function productMutationError(
+  error: { code?: string } | null,
+  action: "creation" | "edit",
+): Response {
+  console.error(`Product ${action} failed.`, { code: error?.code });
+  if (error?.code === "23505") {
+    return errorResponse("A product with that code already exists.", 409);
+  }
+  if (error?.code === "22023") {
+    return errorResponse("Invalid product fields.", 400);
+  }
+  return errorResponse(`Could not ${action === "creation" ? "add" : "edit"} product. Please try again.`, 502);
 }
 
 export const dynamic = "force-dynamic";
@@ -177,6 +263,8 @@ export async function GET(request: Request): Promise<Response> {
         statusCounts,
         permissions: {
           showAdminColumns: adminColumns,
+          canAdd: hasGrantedRight(authorization.rights, "products.add"),
+          canEdit: hasGrantedRight(authorization.rights, "products.edit"),
         },
       },
       { headers: NO_STORE },
@@ -187,5 +275,131 @@ export async function GET(request: Request): Promise<Response> {
       error instanceof Error ? { message: error.message } : {},
     );
     return errorResponse("Product list is temporarily unavailable.", 503);
+  }
+}
+
+export async function POST(request: Request): Promise<Response> {
+  if (!isSameOriginRequest(request)) {
+    return errorResponse("Product creation request origin is not allowed.", 403);
+  }
+
+  const authorization = await authorizeRight("products.add");
+  if (!authorization.allowed) {
+    return errorResponse(authorization.error, authorization.status);
+  }
+  const actorName = getProductActorName(authorization.actor.name);
+  if (!actorName) {
+    return errorResponse("Could not verify the authenticated Product identity.", 503);
+  }
+
+  const body = await readJsonRequestBody(request);
+  if (!isRecord(body)) {
+    return errorResponse("Invalid product fields.", 400);
+  }
+  const product = parseProductInput(body, ["prodcode"]);
+  if (!product) {
+    return errorResponse(
+      "Enter a Product Code up to 6 characters, a Description up to 30 characters, and a valid Unit.",
+      400,
+    );
+  }
+
+  try {
+    const { data, error } = await getSupabaseAdminClient().rpc(
+      "mutate_product_with_actor",
+      {
+        p_action: "add",
+        p_prodcode: product.prodcode,
+        p_actor_name: actorName,
+        p_description: product.description,
+        p_unit: product.unit,
+      },
+    );
+
+    if (error) return productMutationError(error, "creation");
+    if (data !== true) {
+      console.error("Product creation RPC returned an invalid result.");
+      return errorResponse("Could not add product. Please try again.", 502);
+    }
+
+    return Response.json({ success: true }, { status: 201, headers: NO_STORE });
+  } catch (error) {
+    console.error(
+      "Product creation service is unavailable.",
+      error instanceof Error ? { message: error.message } : {},
+    );
+    return errorResponse("Could not add product. Please try again.", 503);
+  }
+}
+
+export async function PATCH(request: Request): Promise<Response> {
+  if (!isSameOriginRequest(request)) {
+    return errorResponse("Product update request origin is not allowed.", 403);
+  }
+
+  const authorization = await authorizeRight("products.edit");
+  if (!authorization.allowed) {
+    return errorResponse(authorization.error, authorization.status);
+  }
+  const actorName = getProductActorName(authorization.actor.name);
+  if (!actorName) {
+    return errorResponse("Could not verify the authenticated Product identity.", 503);
+  }
+
+  const body = await readJsonRequestBody(request);
+  if (
+    !isRecord(body) ||
+    body.action !== "edit" ||
+    !isAllowedFields(
+      body,
+      ["action", "prodcode", "description", "unit"],
+      ["action", "prodcode", "description", "unit"],
+    )
+  ) {
+    return errorResponse("Invalid product fields.", 400);
+  }
+  const product = parseProductInput(
+    {
+      prodcode: body.prodcode,
+      description: body.description,
+      unit: body.unit,
+    },
+    ["prodcode", "description", "unit"],
+  );
+  if (!product) {
+    return errorResponse(
+      "Enter a Product Code up to 6 characters, a Description up to 30 characters, and a valid Unit.",
+      400,
+    );
+  }
+
+  try {
+    const { data, error } = await getSupabaseAdminClient().rpc(
+      "mutate_product_with_actor",
+      {
+        p_action: "edit",
+        p_prodcode: product.prodcode,
+        p_actor_name: actorName,
+        p_description: product.description,
+        p_unit: product.unit,
+      },
+    );
+
+    if (error) return productMutationError(error, "edit");
+    if (data === false) {
+      return errorResponse("Product not found or inactive.", 404);
+    }
+    if (data !== true) {
+      console.error("Product edit RPC returned an invalid result.");
+      return errorResponse("Could not edit product. Please try again.", 502);
+    }
+
+    return Response.json({ success: true }, { headers: NO_STORE });
+  } catch (error) {
+    console.error(
+      "Product edit service is unavailable.",
+      error instanceof Error ? { message: error.message } : {},
+    );
+    return errorResponse("Could not edit product. Please try again.", 503);
   }
 }
