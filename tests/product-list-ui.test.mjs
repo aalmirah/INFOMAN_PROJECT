@@ -72,7 +72,7 @@ test("regular product table renders exactly the five required columns", async (t
   });
   const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
   assert.deepEqual(headers, ["Prod Code", "Description", "Unit", "Current Price", "Actions"]);
-  assert.equal(document.body.textContent.includes("₱454.54"), true);
+  assert.equal(document.body.textContent.includes("$454.54"), true);
 });
 
 test("admin product table renders status and stamp in the required order", async (t) => {

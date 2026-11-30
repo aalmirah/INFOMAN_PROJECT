@@ -79,9 +79,9 @@ async function readJsonResponse(response: Response): Promise<unknown> {
 
 function formatPrice(value: number | null): string {
   if (value === null) return "Not provided";
-  return new Intl.NumberFormat("en-PH", {
+  return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: "PHP",
+    currency: "USD",
   }).format(value);
 }
 
