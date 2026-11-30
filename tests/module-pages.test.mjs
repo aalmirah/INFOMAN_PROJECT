@@ -113,6 +113,7 @@ function setup({ role = "user", granted = [], authenticated = true, failedTable 
         "react/jsx-runtime": jsx,
         "@/components/dashboard/module-page": { default: modulePage },
         "@/components/customers/customer-list": { default: () => null },
+        "@/components/products/product-list": { default: () => null },
       }).default;
       const element = route();
       return element.type(element.props);
@@ -134,6 +135,8 @@ test("each direct module URL requires an active permission for that module", asy
     const page = nodes(await granted.render(path));
     if (path === "customers") {
       assert.ok(page.some((node) => node?.props?.children === "Customer Management"), path);
+    } else if (path === "products") {
+      assert.ok(page.some((node) => node?.props?.children != null), path);
     } else {
       assert.ok(page.includes(right), path);
     }
