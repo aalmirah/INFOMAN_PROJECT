@@ -26,6 +26,10 @@ const prices = [
   { prodcode: "PC0001", effdate: "2010-05-15", unitprice: "499.99" },
   { prodcode: "AK0001", effdate: "2010-05-15", unitprice: "12" },
 ];
+const salesDetails = [
+  { transno: "TR0001", prodcode: "PC0001", qty: 2, unitprice: "454.54" },
+  { transno: "TR0002", prodcode: "AK0001", qty: 1, unitprice: "12" },
+];
 
 function setup({
   role = "user",
@@ -36,6 +40,7 @@ function setup({
 } = {}) {
   const rows = products.map((product) => ({ ...product }));
   const priceRows = prices.map((price) => ({ ...price }));
+  const salesDetailRows = salesDetails.map((detail) => ({ ...detail }));
   const calls = {
     table: null,
     columns: null,
@@ -134,6 +139,16 @@ function setup({
       if (changed) product.stamp = `EDIT ${args.p_actor_name} test`;
       return { data: true, error: null };
     }
+    if (args.p_action === "delete" || args.p_action === "restore") {
+      const product = rows.find((row) =>
+        row.prodcode === args.p_prodcode &&
+        row.is_deleted === (args.p_action === "restore"),
+      );
+      if (!product) return { data: false, error: null };
+      product.is_deleted = args.p_action === "delete";
+      product.stamp = `${args.p_action.toUpperCase()} ${args.p_actor_name} test`;
+      return { data: true, error: null };
+    }
     return { data: null, error: { code: "22023" } };
   }
 
@@ -167,7 +182,15 @@ function setup({
     }
     throw new Error(`Unexpected import: ${name}`);
   });
-  return { GET: exports.GET, POST: exports.POST, PATCH: exports.PATCH, calls, rows, priceRows };
+  return {
+    GET: exports.GET,
+    POST: exports.POST,
+    PATCH: exports.PATCH,
+    calls,
+    rows,
+    priceRows,
+    salesDetailRows,
+  };
 }
 
 test("regular product API is active-only and omits status and stamp", async () => {
@@ -410,6 +433,78 @@ test("Product mutations leave price history untouched", async () => {
   assert.deepEqual(calls.tables, []);
 });
 
+test("Product delete and restore use the delete right and verified actor", async () => {
+  const { PATCH, calls, rows, priceRows } = setup({
+    grantedRights: ["products.delete"],
+    actorName: "Verified Manager",
+  });
+  const beforePrices = priceRows.map((row) => ({ ...row }));
+
+  const deleted = await PATCH(mutationRequest("PATCH", {
+    action: "delete",
+    prodcode: "PC0001",
+  }));
+  assert.equal(deleted.status, 200);
+  assert.equal(rows.find((row) => row.prodcode === "PC0001").is_deleted, true);
+  assert.equal(rows.find((row) => row.prodcode === "PC0001").stamp, "DELETE Verified Manager test");
+  assert.deepEqual(calls.authorizedRights, ["products.delete"]);
+
+  const restored = await PATCH(mutationRequest("PATCH", {
+    action: "restore",
+    prodcode: "PC0001",
+  }));
+  assert.equal(restored.status, 403);
+  assert.equal(rows.find((row) => row.prodcode === "PC0001").is_deleted, true);
+
+  assert.deepEqual(priceRows, beforePrices);
+});
+
+test("Admin or superadmin can restore; delete and restore return 404 for wrong state", async () => {
+  const admin = setup({
+    role: "admin",
+    grantedRights: ["products.delete"],
+    actorName: "Verified Admin",
+  });
+  const originalSalesDetails = admin.salesDetailRows.map((row) => ({ ...row }));
+  assert.equal((await admin.PATCH(mutationRequest("PATCH", {
+    action: "delete",
+    prodcode: "PC0001",
+  }))).status, 200);
+  assert.deepEqual(admin.salesDetailRows, originalSalesDetails);
+  assert.equal((await admin.PATCH(mutationRequest("PATCH", {
+    action: "delete",
+    prodcode: "PC0001",
+  }))).status, 404);
+  assert.equal((await admin.PATCH(mutationRequest("PATCH", {
+    action: "restore",
+    prodcode: "PC0001",
+  }))).status, 200);
+  assert.deepEqual(admin.salesDetailRows, originalSalesDetails);
+  assert.equal((await admin.PATCH(mutationRequest("PATCH", {
+    action: "restore",
+    prodcode: "PC0001",
+  }))).status, 404);
+});
+
+test("Product delete and restore reject unexpected fields and unauthorized requests", async () => {
+  const invalid = setup({ grantedRights: ["products.delete"] });
+  const invalidResponse = await invalid.PATCH(mutationRequest("PATCH", {
+    action: "delete",
+    prodcode: "PC0001",
+    actorName: "Untrusted",
+  }));
+  assert.equal(invalidResponse.status, 400);
+  assert.equal(invalid.calls.rpcs.length, 0);
+
+  const unauthorized = setup();
+  const unauthorizedResponse = await unauthorized.PATCH(mutationRequest("PATCH", {
+    action: "delete",
+    prodcode: "PC0001",
+  }));
+  assert.equal(unauthorizedResponse.status, 403);
+  assert.equal(unauthorized.calls.rpcs.length, 0);
+});
+
 test("Product mutations reject requests without a same-origin header", async () => {
   const { POST, calls } = setup({ grantedRights: ["products.add"] });
   const response = await POST(mutationRequest("POST", { prodcode: "NEW001" }, "https://evil.example"));
@@ -434,4 +529,37 @@ test("DEV-05 migration widens Product stamp without rewriting rows or touching u
     /\bDROP\b(?!\s+VIEW\s+public\.product_active\s*;)/i,
   );
   assert.doesNotMatch(migration, /public\.(?:customer|pricehist)\b/i);
+});
+
+test("DEV-06 migration preserves linked records and adds state-aware Product mutations", () => {
+  const migration = fs.readFileSync(
+    fileURLToPath(new URL("../supabase/migration/dev06_product_soft_delete_restore.sql", import.meta.url)),
+    "utf8",
+  );
+
+  assert.match(
+    migration,
+    /WHEN 'product' THEN\s+v_n := 0;/i,
+  );
+  assert.doesNotMatch(
+    migration,
+    /WHEN 'product' THEN[\s\S]*?(DELETE\s+FROM|TRUNCATE\s+TABLE)[\s\S]*?END CASE/i,
+  );
+  assert.match(
+    migration,
+    /p_action IS NULL OR p_action NOT IN \('add', 'edit', 'delete', 'restore'\)/i,
+  );
+  assert.match(
+    migration,
+    /SET is_deleted = \(p_action = 'delete'\)[\s\S]*?WHERE prodcode = v_prodcode AND is_deleted = \(p_action = 'restore'\)/i,
+  );
+  assert.match(
+    migration,
+    /IF v_description IS NOT NULL AND char_length\(v_description\) > 30 THEN\s+RAISE EXCEPTION 'Invalid Product Description'/i,
+  );
+  assert.match(
+    migration,
+    /IF v_unit IS NOT NULL AND v_unit NOT IN \('pc', 'ea', 'mtr', 'pkg', 'ltr'\) THEN\s+RAISE EXCEPTION 'Invalid Product Unit'/i,
+  );
+  assert.doesNotMatch(migration, /GRANT UPDATE\s*\(is_deleted\)/i);
 });
