@@ -207,7 +207,7 @@ export default function ProductList() {
       return;
     }
     if (unit && !isProductUnit(unit)) {
-      setActionError("Choose a valid Unit.");
+      setActionError("Choose a valid Unit: pc, ea, mtr, pkg, or ltr.");
       return;
     }
 
@@ -424,17 +424,15 @@ export default function ProductList() {
               </label>
               <label className="customer-form-field">
                 <span>Unit</span>
-                <select
+                <input
+                  autoComplete="off"
+                  maxLength={3}
                   onChange={(event) =>
                     setForm((current) => ({ ...current, unit: event.target.value }))
                   }
+                  placeholder="pc, ea, mtr, pkg, or ltr"
                   value={form.unit}
-                >
-                  <option value="">Not provided</option>
-                  {PRODUCT_UNITS.map((unit) => (
-                    <option key={unit} value={unit}>{unit}</option>
-                  ))}
-                </select>
+                />
               </label>
               {actionError && <p className="um-error" role="alert">{actionError}</p>}
               <div className="customer-dialog-actions">
