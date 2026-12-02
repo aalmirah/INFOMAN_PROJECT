@@ -68,7 +68,7 @@ test("regular product table renders exactly the five required columns", async (t
     }],
     status: "active",
     statusCounts: null,
-    permissions: { showAdminColumns: false },
+    permissions: { showAdminColumns: false, canAdd: false, canEdit: false },
   });
   const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
   assert.deepEqual(headers, ["Prod Code", "Description", "Unit", "Current Price", "Actions"]);
@@ -87,7 +87,7 @@ test("admin product table renders status and stamp in the required order", async
     }],
     status: "all",
     statusCounts: { all: 3, active: 2, inactive: 1 },
-    permissions: { showAdminColumns: true },
+    permissions: { showAdminColumns: true, canAdd: false, canEdit: false },
   });
   const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
   assert.deepEqual(headers, [
@@ -143,7 +143,7 @@ test("status selection and search are sent together to the product API", async (
       ),
       status,
       statusCounts: { all: 3, active: 2, inactive: 1 },
-      permissions: { showAdminColumns: true },
+      permissions: { showAdminColumns: true, canAdd: false, canEdit: false },
     });
   });
 
@@ -161,4 +161,166 @@ test("status selection and search are sent together to the product API", async (
     [...document.querySelectorAll("tbody tr")].map((row) => row.cells[0].textContent),
     ["OLD001"],
   );
+});
+
+test("Add Product form submits trimmed fields and exposes only allowed units", async (t) => {
+  const requests = [];
+  const products = [];
+  const document = await setup(t, async (input, init = {}) => {
+    const method = init.method ?? "GET";
+    requests.push({ method, body: init.body ? JSON.parse(init.body) : null });
+    if (method === "POST") {
+      products.push({
+        prodcode: "NEW001",
+        description: null,
+        unit: null,
+        currentPrice: null,
+        is_deleted: false,
+        stamp: "ADD Verified User",
+      });
+      return Response.json({ success: true }, { status: 201 });
+    }
+    return Response.json({
+      products,
+      status: "all",
+      statusCounts: { all: products.length, active: products.length, inactive: 0 },
+      permissions: { showAdminColumns: true, canAdd: true, canEdit: true },
+    });
+  });
+
+  await act(async () => document.querySelector(".customer-add-button").click());
+  const productCode = document.querySelector('input[maxlength="6"]');
+  const description = document.querySelector('input[maxlength="30"]');
+  const unit = document.querySelector("select");
+  assert.equal(productCode.required, true);
+  assert.equal(description.required, false);
+  assert.deepEqual(
+    [...unit.options].map((option) => option.value),
+    ["", "pc", "ea", "mtr", "pkg", "ltr"],
+  );
+  await act(async () => changeInput(productCode, " NEW001 "));
+  await act(async () => changeInput(description, "   "));
+
+  await act(async () => {
+    document.querySelector("form").dispatchEvent(
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+    );
+  });
+
+  assert.equal(requests[1].method, "POST");
+  assert.deepEqual(requests[1].body, {
+    prodcode: "NEW001",
+    description: null,
+    unit: null,
+  });
+  assert.equal("actorName" in requests[1].body, false);
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+});
+
+test("Edit Product follows the Customer dialog design and keeps Product Code read-only", async (t) => {
+  const requests = [];
+  const products = [
+    {
+      prodcode: "PC0001",
+      description: "Active item",
+      unit: "pc",
+      currentPrice: 10,
+      is_deleted: false,
+      stamp: "ADD user",
+    },
+    {
+      prodcode: "OLD001",
+      description: "Inactive item",
+      unit: "ea",
+      currentPrice: null,
+      is_deleted: true,
+      stamp: "DELETE user",
+    },
+  ];
+  const document = await setup(t, async (input, init = {}) => {
+    const method = init.method ?? "GET";
+    requests.push({ method, body: init.body ? JSON.parse(init.body) : null });
+    if (method === "PATCH") {
+      products[0].description = "Updated item";
+      products[0].unit = "mtr";
+      return Response.json({ success: true });
+    }
+    return Response.json({
+      products,
+      status: "all",
+      statusCounts: { all: 2, active: 1, inactive: 1 },
+      permissions: { showAdminColumns: true, canAdd: false, canEdit: true },
+    });
+  });
+
+  assert.equal(document.querySelector(".customer-add-button"), null);
+  assert.equal(document.querySelector('[aria-label="Edit OLD001"]'), null);
+  const editButton = document.querySelector('[aria-label="Edit PC0001"]');
+  assert.equal(editButton.className, "customer-action-button");
+  await act(async () => editButton.click());
+  const dialog = document.querySelector('[role="dialog"]');
+  assert.equal(document.querySelector(".customer-modal-overlay") !== null, true);
+  assert.equal(dialog.className, "customer-dialog");
+  assert.equal(document.querySelector(".customer-dialog-header").className, "customer-dialog-header");
+  assert.equal(document.querySelector(".customer-dialog-subtitle").textContent, "Update product details");
+  assert.equal(document.querySelector(".customer-dialog-actions").className, "customer-dialog-actions");
+  assert.deepEqual(
+    [...document.querySelectorAll(".customer-form-field > span")].map((label) => label.textContent),
+    ["Product Code", "Description", "Unit"],
+  );
+  const productCode = document.querySelector('input[maxlength="6"]');
+  assert.equal(productCode.readOnly, true);
+  assert.equal(productCode.disabled, false);
+  assert.equal(productCode.placeholder, "e.g. PC0001");
+  const description = document.querySelector('input[maxlength="30"]');
+  assert.equal(description.required, false);
+  const unit = document.querySelector("select");
+  assert.deepEqual([...unit.options].map((option) => option.value), ["", "pc", "ea", "mtr", "pkg", "ltr"]);
+  const buttons = [...document.querySelectorAll(".customer-dialog-actions button")];
+  assert.deepEqual(buttons.map((button) => button.textContent.trim()), ["Update Product", "Cancel"]);
+  assert.equal(buttons[1].className, "customer-dialog-cancel");
+
+  await act(async () => changeInput(description, "x".repeat(31)));
+  await act(async () => {
+    document.querySelector("form").dispatchEvent(
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+    );
+  });
+  assert.match(document.querySelector('[role="alert"]').textContent, /Description must be at most 30 characters/);
+  assert.equal(document.querySelector('[role="dialog"]') !== null, true);
+
+  await act(async () => changeInput(description, "Updated item"));
+  await act(async () => changeInput(unit, "mtr"));
+  await act(async () => {
+    document.querySelector("form").dispatchEvent(
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+    );
+  });
+
+  assert.equal(requests[1].method, "PATCH");
+  assert.deepEqual(requests[1].body, {
+    action: "edit",
+    prodcode: "PC0001",
+    description: "Updated item",
+    unit: "mtr",
+  });
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+});
+
+test("Add and Edit controls remain hidden without their respective rights", async (t) => {
+  const document = await setup(t, {
+    products: [{
+      prodcode: "PC0001",
+      description: "Product",
+      unit: "pc",
+      currentPrice: null,
+      is_deleted: false,
+      stamp: "ADD user",
+    }],
+    status: "all",
+    statusCounts: { all: 1, active: 1, inactive: 0 },
+    permissions: { showAdminColumns: true, canAdd: false, canEdit: false },
+  });
+  assert.equal(document.querySelector(".customer-add-button"), null);
+  assert.equal(document.querySelector('[aria-label="Edit PC0001"]'), null);
 });
