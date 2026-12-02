@@ -73,7 +73,8 @@ npm run db:verify
 
 `db:verify` reports `PASS` for valid legacy and guide values, valid trimmed
 names/descriptions, zero price, and all sample invariants. It attempts invalid
-values inside savepoints, prints each actual PostgreSQL SQLSTATE and error
+values inside savepoints, including invalid INSERTs for payment terms, units,
+customer names, and prices. It prints each actual PostgreSQL SQLSTATE and error
 message, and rolls back all test changes. Expected SQLSTATEs:
 
 | Test input | SQLSTATE | Expected database rejection |

@@ -257,10 +257,56 @@ async function verifyCustomerProductConstraints(client, failures) {
     );
     report('unit soft deactivation accepted', inactiveUnit.rowCount, 1, failures);
 
+    const { rows: [testCodes] } = await client.query(`
+      SELECT
+        (SELECT 'C-' || lpad(code::text, 3, '0')
+         FROM generate_series(0, 999) AS candidates(code)
+         WHERE NOT EXISTS (
+           SELECT 1 FROM customer c
+           WHERE c.custno = 'C-' || lpad(code::text, 3, '0')
+         )
+         ORDER BY code LIMIT 1) AS customer_code,
+        (SELECT 'P-' || lpad(code::text, 3, '0')
+         FROM generate_series(0, 999) AS candidates(code)
+         WHERE NOT EXISTS (
+           SELECT 1 FROM product p
+           WHERE p.prodcode = 'P-' || lpad(code::text, 3, '0')
+         )
+         ORDER BY code LIMIT 1) AS invalid_unit_product_code,
+        (SELECT 'P-' || lpad(code::text, 3, '0')
+         FROM generate_series(0, 999) AS candidates(code)
+         WHERE NOT EXISTS (
+           SELECT 1 FROM product p
+           WHERE p.prodcode = 'P-' || lpad(code::text, 3, '0')
+         )
+         ORDER BY code OFFSET 1 LIMIT 1) AS price_product_code
+    `);
+    if (
+      !testCodes.customer_code ||
+      !testCodes.invalid_unit_product_code ||
+      !testCodes.price_product_code
+    ) {
+      throw new Error('Could not find unused C-### and P-### codes for insertion validation tests.');
+    }
+
+    const priceProduct = await client.query(
+      `INSERT INTO product (prodcode, description, unit)
+       VALUES ($1, 'Validation price product', 'pc')`,
+      [testCodes.price_product_code],
+    );
+    report('valid product insert for price validation', priceProduct.rowCount, 1, failures);
+
     const rejectedValues = [
       {
         label: "invalid pay term 'Net 99'",
         sql: "UPDATE customer SET payterm = 'Net 99' WHERE custno = 'C-001'",
+        sqlState: '23503',
+      },
+      {
+        label: "invalid pay term 'Net 99' on insert",
+        sql: `INSERT INTO customer (custno, custname, address, payterm)
+              VALUES ($1, 'Validation Customer', 'Temporary test row', 'Net 99')`,
+        values: [testCodes.customer_code],
         sqlState: '23503',
       },
       {
@@ -271,6 +317,13 @@ async function verifyCustomerProductConstraints(client, failures) {
       {
         label: "invalid unit 'bananas'",
         sql: "UPDATE product SET unit = 'bananas' WHERE prodcode = 'P-001'",
+        sqlState: '23503',
+      },
+      {
+        label: "invalid unit 'bananas' on insert",
+        sql: `INSERT INTO product (prodcode, description, unit)
+              VALUES ($1, 'Validation product', 'bananas')`,
+        values: [testCodes.invalid_unit_product_code],
         sqlState: '23503',
       },
       {
@@ -286,6 +339,13 @@ async function verifyCustomerProductConstraints(client, failures) {
       {
         label: 'empty customer name',
         sql: "UPDATE customer SET custname = '' WHERE custno = 'C-001'",
+        sqlState: '23514',
+      },
+      {
+        label: 'empty customer name on insert',
+        sql: `INSERT INTO customer (custno, custname, address, payterm)
+              VALUES ($1, '', 'Temporary test row', 'COD')`,
+        values: [testCodes.customer_code],
         sqlState: '23514',
       },
       {
@@ -311,6 +371,13 @@ async function verifyCustomerProductConstraints(client, failures) {
       {
         label: 'negative price',
         sql: "UPDATE pricehist SET unitprice = -0.01 WHERE prodcode = 'P-003' AND effdate = DATE '2025-02-01'",
+        sqlState: '23514',
+      },
+      {
+        label: 'negative price on insert',
+        sql: `INSERT INTO pricehist (effdate, prodcode, unitprice)
+              VALUES (DATE '2099-01-01', $1, -0.01)`,
+        values: [testCodes.price_product_code],
         sqlState: '23514',
       },
       {
@@ -342,7 +409,7 @@ async function verifyCustomerProductConstraints(client, failures) {
       await client.query(`SAVEPOINT ${savepoint}`);
       let actualError;
       try {
-        await client.query(test.sql);
+        await client.query(test.sql, test.values || []);
       } catch (error) {
         actualError = error;
       } finally {
