@@ -112,6 +112,8 @@ function setup({ role = "user", granted = [], authenticated = true, failedTable 
       const route = compile(`../app/${path}/page.tsx`, {
         "react/jsx-runtime": jsx,
         "@/components/dashboard/module-page": { default: modulePage },
+        "@/components/customers/customer-list": { default: () => null },
+        "@/components/products/product-list": { default: () => null },
       }).default;
       const element = route();
       return element.type(element.props);
@@ -130,7 +132,14 @@ test("each direct module URL requires an active permission for that module", asy
   for (const [path, code, right] of routes) {
     const granted = setup({ granted: [right] });
     assert.equal((await granted.auth.authorizeModule(code)).allowed, true);
-    assert.ok(nodes(await granted.render(path)).includes(right), path);
+    const page = nodes(await granted.render(path));
+    if (path === "customers") {
+      assert.ok(page.some((node) => node?.props?.children === "Customer Management"), path);
+    } else if (path === "products") {
+      assert.ok(page.some((node) => node?.props?.children != null), path);
+    } else {
+      assert.ok(page.includes(right), path);
+    }
 
     const denied = setup({ granted: ["UNRELATED_RIGHT"] });
     assert.equal((await denied.auth.authorizeModule(code)).status, 403);

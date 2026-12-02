@@ -13,25 +13,38 @@ const stats: {
   label: string;
   table: string;
   id: string;
+  userTable?: string;
+  module?: "CUSTOMER" | "PRODUCT";
   right?: Dev07RightCode;
   currentEmployees?: boolean;
 }[] = [
-  { label: "Total Customers", table: "customer", id: "custno" },
-  { label: "Total Products", table: "product", id: "prodcode", right: "reports.product_master" },
+  { label: "Total Customers", table: "customer", userTable: "customer_active", id: "custno", module: "CUSTOMER" },
+  { label: "Total Products", table: "product", userTable: "product_active", id: "prodcode", module: "PRODUCT", right: "reports.product_master" },
   { label: "Total Sales", table: "sales", id: "transno" },
-  { label: "Current Employees", table: "employee", id: "empno", right: "reports.active_employees", currentEmployees: true },
+  { label: "Current Employees", table: "employee", userTable: "employee_active", id: "empno", right: "reports.active_employees", currentEmployees: true },
 ];
 
-async function Statistics({ allowed }: { allowed: boolean[] }) {
+async function Statistics({
+  allowed,
+  role,
+}: {
+  allowed: boolean[];
+  role: "user" | "admin" | "superadmin";
+}) {
   const admin = getSupabaseAdminClient();
   const results = await Promise.all(stats.map(async (stat, index) => {
     if (!allowed[index]) return null;
-    let query = admin.from(stat.table).select(stat.id, { count: "exact", head: true })
+    const table = role === "user" ? stat.userTable : stat.table;
+    if (!table) {
+      console.error("Dashboard statistic has no user-safe source.", { table: stat.table });
+      return "Unavailable";
+    }
+    let query = admin.from(table).select(stat.id, { count: "exact", head: true })
       .eq("is_deleted", false);
     if (stat.currentEmployees) query = query.is("sepdate", null);
     const { count, error } = await query;
     if (error || count === null) {
-      console.error("Dashboard statistic lookup failed.", { table: stat.table, code: error?.code });
+      console.error("Dashboard statistic lookup failed.", { table, code: error?.code });
       return "Unavailable";
     }
     return count;
@@ -66,7 +79,11 @@ export default async function SessionPage() {
   if ("error" in context) return <main className="dashboard-content"><p role="alert">{context.error}</p></main>;
   const { actor, rights } = context;
   const allowedStats = stats.map((stat) =>
-    actor.role !== "user" || (stat.right !== undefined && hasGrantedRight(rights, stat.right)),
+    actor.role !== "user" ||
+    Boolean(
+      (stat.module && canAccessModule(actor, rights, stat.module)) ||
+      (stat.right && hasGrantedRight(rights, stat.right)),
+    ),
   );
   const canManageUsers = actor.role === "admin" || actor.role === "superadmin";
 
@@ -84,7 +101,7 @@ export default async function SessionPage() {
           <h2>Welcome, {actor.name}</h2>
           <p>Here is an overview of your HOPE Inc. ERP workspace.</p>
         </section>
-        <Suspense fallback={<StatisticsLoading />}><Statistics allowed={allowedStats} /></Suspense>
+        <Suspense fallback={<StatisticsLoading />}><Statistics allowed={allowedStats} role={actor.role} /></Suspense>
         <section aria-labelledby="quick-actions">
           <div className="dashboard-section-heading">
             <h2 id="quick-actions">Quick Actions</h2>
