@@ -200,6 +200,177 @@ async function verifyCustomerProductAccess(client, failures) {
   }
 }
 
+async function verifyCustomerProductConstraints(client, failures) {
+  const { rows } = await client.query(`
+    SELECT
+      (SELECT count(*)::integer FROM pay_terms
+       WHERE pay_term = ANY(ARRAY['COD', '30D', '45D'])) AS legacy_pay_terms,
+      (SELECT count(*)::integer FROM pay_terms
+       WHERE pay_term = ANY(ARRAY['Net 15', 'Net 30', 'Net 45', 'COD', 'Prepaid'])) AS guide_pay_terms,
+      (SELECT count(*)::integer FROM unit_of_measure
+       WHERE unit_code = ANY(ARRAY['pc', 'ea', 'mtr', 'pkg', 'ltr'])) AS legacy_units,
+      (SELECT count(*)::integer FROM unit_of_measure
+       WHERE unit_code = ANY(ARRAY['pcs', 'can', 'pair', 'meter', 'box', 'kg', 'liter'])) AS requested_units,
+      (SELECT count(*)::integer FROM customer
+       WHERE custname IS NULL OR custname = '' OR custname <> btrim(custname)) AS invalid_customer_names,
+      (SELECT count(*)::integer FROM product
+       WHERE description IS NULL OR description = '' OR description <> btrim(description)) AS invalid_product_descriptions,
+      (SELECT count(*)::integer FROM pricehist
+       WHERE effdate IS NULL OR unitprice IS NULL OR unitprice < 0) AS invalid_price_history
+  `);
+  const catalogue = rows[0];
+  report('legacy payment terms preserved', catalogue.legacy_pay_terms, 3, failures);
+  report('guide payment terms seeded', catalogue.guide_pay_terms, 5, failures);
+  report('legacy product units preserved', catalogue.legacy_units, 5, failures);
+  report('requested product units seeded', catalogue.requested_units, 7, failures);
+  report('existing customer names pass trimmed validation', catalogue.invalid_customer_names, 0, failures);
+  report('existing product descriptions pass trimmed validation', catalogue.invalid_product_descriptions, 0, failures);
+  report('existing price history passes non-null/nonnegative validation', catalogue.invalid_price_history, 0, failures);
+
+  await client.query('BEGIN');
+  try {
+    const validUpdates = [
+      {
+        label: 'valid guide pay term accepted',
+        sql: "UPDATE customer SET payterm = 'Net 15', custname = 'Validation Customer' WHERE custno = 'C-001'",
+      },
+      {
+        label: 'valid requested product unit accepted',
+        sql: "UPDATE product SET unit = 'meter', description = 'Validation Product' WHERE prodcode = 'P-001'",
+      },
+      {
+        label: 'zero price accepted',
+        sql: "UPDATE pricehist SET unitprice = 0 WHERE prodcode = 'P-003' AND effdate = DATE '2025-02-01'",
+      },
+    ];
+    for (const test of validUpdates) {
+      const result = await client.query(test.sql);
+      report(test.label, result.rowCount, 1, failures);
+    }
+
+    const inactiveTerm = await client.query(
+      "UPDATE pay_terms SET status = 'Inactive' WHERE pay_term = 'Net 15'",
+    );
+    report('payment term soft deactivation accepted', inactiveTerm.rowCount, 1, failures);
+    const inactiveUnit = await client.query(
+      "UPDATE unit_of_measure SET status = 'Inactive' WHERE unit_code = 'meter'",
+    );
+    report('unit soft deactivation accepted', inactiveUnit.rowCount, 1, failures);
+
+    const rejectedValues = [
+      {
+        label: "invalid pay term 'Net 99'",
+        sql: "UPDATE customer SET payterm = 'Net 99' WHERE custno = 'C-001'",
+        sqlState: '23503',
+      },
+      {
+        label: 'inactive payment term cannot be assigned',
+        sql: "UPDATE customer SET payterm = 'Net 15' WHERE custno = 'C-001'",
+        sqlState: '23503',
+      },
+      {
+        label: "invalid unit 'bananas'",
+        sql: "UPDATE product SET unit = 'bananas' WHERE prodcode = 'P-001'",
+        sqlState: '23503',
+      },
+      {
+        label: 'inactive unit cannot be assigned',
+        sql: "UPDATE product SET unit = 'meter' WHERE prodcode = 'P-001'",
+        sqlState: '23503',
+      },
+      {
+        label: 'NULL customer name',
+        sql: "UPDATE customer SET custname = NULL WHERE custno = 'C-001'",
+        sqlState: '23502',
+      },
+      {
+        label: 'empty customer name',
+        sql: "UPDATE customer SET custname = '' WHERE custno = 'C-001'",
+        sqlState: '23514',
+      },
+      {
+        label: 'whitespace-only customer name',
+        sql: "UPDATE customer SET custname = '   ' WHERE custno = 'C-001'",
+        sqlState: '23514',
+      },
+      {
+        label: 'padded customer name',
+        sql: "UPDATE customer SET custname = ' padded ' WHERE custno = 'C-001'",
+        sqlState: '23514',
+      },
+      {
+        label: 'empty product description',
+        sql: "UPDATE product SET description = '' WHERE prodcode = 'P-001'",
+        sqlState: '23514',
+      },
+      {
+        label: 'NULL product description',
+        sql: "UPDATE product SET description = NULL WHERE prodcode = 'P-001'",
+        sqlState: '23502',
+      },
+      {
+        label: 'negative price',
+        sql: "UPDATE pricehist SET unitprice = -0.01 WHERE prodcode = 'P-003' AND effdate = DATE '2025-02-01'",
+        sqlState: '23514',
+      },
+      {
+        label: 'NULL unit price',
+        sql: "UPDATE pricehist SET unitprice = NULL WHERE prodcode = 'P-003' AND effdate = DATE '2025-02-01'",
+        sqlState: '23502',
+      },
+      {
+        label: 'NULL price effective date',
+        sql: "UPDATE pricehist SET effdate = NULL WHERE prodcode = 'P-003' AND effdate = DATE '2025-02-01'",
+        sqlState: '23502',
+      },
+      {
+        label: 'invalid customer code format',
+        sql: `INSERT INTO customer (custno, custname, address, payterm)
+              VALUES ('X-001', 'Validation Customer', 'Temporary test row', 'COD')`,
+        sqlState: '23514',
+      },
+      {
+        label: 'invalid product code format',
+        sql: `INSERT INTO product (prodcode, description, unit)
+              VALUES ('X-001', 'Validation Product', 'pc')`,
+        sqlState: '23514',
+      },
+    ];
+
+    for (const [index, test] of rejectedValues.entries()) {
+      const savepoint = `constraint_rejection_${index + 1}`;
+      await client.query(`SAVEPOINT ${savepoint}`);
+      let actualError;
+      try {
+        await client.query(test.sql);
+      } catch (error) {
+        actualError = error;
+      } finally {
+        await client.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        await client.query(`RELEASE SAVEPOINT ${savepoint}`);
+      }
+
+      if (!actualError) {
+        report(`${test.label} rejected`, false, true, failures);
+      } else if (actualError.code !== test.sqlState) {
+        report(
+          `${test.label} SQLSTATE`,
+          actualError.code,
+          test.sqlState,
+          failures,
+        );
+        console.log(`FAIL ${test.label} database message: ${actualError.message}`);
+      } else {
+        console.log(
+          `PASS ${test.label}: SQLSTATE ${actualError.code}; ${actualError.message}`,
+        );
+      }
+    }
+  } finally {
+    await client.query('ROLLBACK');
+  }
+}
+
 async function main() {
   const client = new Client(databaseConfig());
   try {
@@ -364,6 +535,7 @@ async function main() {
     report('P-004 has no current price', noCurrentPriceRows[0].has_no_current_price, true, failures);
 
     await verifyCustomerProductAccess(client, failures);
+    await verifyCustomerProductConstraints(client, failures);
 
     const { rows: orphanRows } = await client.query(`
       SELECT sum(orphan_count)::integer AS count

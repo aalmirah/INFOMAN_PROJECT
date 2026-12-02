@@ -10,6 +10,11 @@ in [`006_customers_products_access.md`](006_customers_products_access.md).
 Migration 006 also calculates product current prices from active `pricehist`
 rows and blocks physical deletes from those module tables.
 
+Migration 007 adds payment-term and unit-of-measure lookup tables, validates
+existing customer/product values before adding constraints, and documents
+database error codes in
+[`007_customer_product_validation.md`](007_customer_product_validation.md).
+
 ## Source and assumptions
 
 The supplied source was compared with the tracked legacy SQL in

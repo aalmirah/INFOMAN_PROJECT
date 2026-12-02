@@ -23,6 +23,8 @@ operating systems. No Docker is required.
 |   |   |-- 005_customer_product_active_views.sql
 |   |   |-- 006_customers_products_access.sql
 |   |   |-- 006_customers_products_access.md
+|   |   |-- 007_customer_product_validation.sql
+|   |   |-- 007_customer_product_validation.md
 |   |   `-- README.md
 |   |-- scripts
 |   |   |-- migrate.js
@@ -35,8 +37,12 @@ operating systems. No Docker is required.
 
 The numbered PostgreSQL migrations define the HOPE tables, sample data,
 user-management objects, password reset tokens, and Sprint 2 customer/product
-access views. Keep the existing legacy SQL under `database/` unchanged; new
-schema changes belong in a new numbered migration.
+access views and validation constraints. Keep the existing legacy SQL under
+`database/` unchanged; new schema changes belong in a new numbered migration.
+
+Customer payment-term and product-unit lookup tables, input constraints,
+error codes, and verification are documented in
+[migrations/007_customer_product_validation.md](migrations/007_customer_product_validation.md).
 
 ## Team database approach
 
@@ -155,7 +161,8 @@ Applied 003_user_management.sql
 Applied 004_password_reset_token.sql
 Applied 005_customer_product_active_views.sql
 Applied 006_customers_products_access.sql
-Migrations complete. Applied 6 migration(s).
+Applied 007_customer_product_validation.sql
+Migrations complete. Applied 7 migration(s).
 ```
 
 ### 7. Load seed data
@@ -189,6 +196,7 @@ applied  003_user_management.sql
 applied  004_password_reset_token.sql
 applied  005_customer_product_active_views.sql
 applied  006_customers_products_access.sql
+applied  007_customer_product_validation.sql
 Status complete. 0 pending.
 ```
 
@@ -197,7 +205,11 @@ checks. Expected key values: C-001..C-005 and P-001..P-005 are present; C-004
 and P-004 are Inactive; P-003 current price is 28.00; P-004 has no current
 price; sales totals are T-001 234.50, T-002 140.00, T-003 510.00; active sales
 total 884.50. It also checks User views hide `status` and `stamp` and that
-DELETE/TRUNCATE are rejected without changing fixture data.
+DELETE/TRUNCATE are rejected without changing fixture data. Constraint tests
+report PASS for valid legacy/guide values and print SQLSTATE plus database
+error message for rejected values, including `Net 99`, `bananas`, empty names,
+negative prices, missing effective dates, and malformed codes. All test writes
+are rolled back.
 
 To confirm the connected database version, run `SHOW server_version;` in
 `psql`. Expected: PostgreSQL `16` or newer.
