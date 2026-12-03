@@ -1,5 +1,6 @@
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getUserManagementActor } from "@/lib/auth/user-management";
+import { isLastActiveSuperadmin } from "@/lib/auth/superadmin";
 import {
   isSameOriginRequest,
   readJsonRequestBody,
@@ -154,12 +155,17 @@ export async function GET(request: Request): Promise<Response> {
   });
 
   const total = count ?? 0;
+  const actorIsLastActiveSuperadmin =
+    result.actor.role === "superadmin"
+      ? await isLastActiveSuperadmin(result.actor.id)
+      : false;
 
   return Response.json(
     {
       users,
       actorRole: result.actor.role,
       actorId: result.actor.id,
+      actorIsLastActiveSuperadmin,
       rightsEnabled:
         process.env.DEV07_RIGHTS_MANAGEMENT_ENABLED === "true",
       page,

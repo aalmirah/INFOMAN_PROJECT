@@ -1,20 +1,14 @@
 import "server-only";
 
 import { authorizeActor } from "@/lib/auth/rights-authorization";
+import type { UserManagementActor } from "@/lib/user-management/permissions";
 
-export type UserManagementActor = {
-  id: string;
-  role: "admin" | "superadmin";
-};
+export type { UserManagementActor } from "@/lib/user-management/permissions";
+export { canManageProfile } from "@/lib/user-management/permissions";
 
 type ActorResult =
   | { actor: UserManagementActor; error?: never; status?: never }
   | { actor: null; error: string; status: 401 | 403 | 503 };
-
-type ManagedProfile = {
-  id: string;
-  role: string;
-};
 
 export async function getUserManagementActor(): Promise<ActorResult> {
   const result = await authorizeActor();
@@ -35,19 +29,4 @@ export async function getUserManagementActor(): Promise<ActorResult> {
       role: result.actor.role,
     },
   };
-}
-
-export function canManageProfile(
-  actor: UserManagementActor,
-  profile: ManagedProfile,
-): boolean {
-  if (profile.id === actor.id) return false;
-  if (actor.role === "superadmin") {
-    return (
-      profile.role === "user" ||
-      profile.role === "admin" ||
-      profile.role === "superadmin"
-    );
-  }
-  return profile.role === "user";
 }

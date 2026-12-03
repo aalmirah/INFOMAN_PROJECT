@@ -145,15 +145,41 @@ test("disabled and unauthorized requests cannot access the database", async () =
 test("Admin cannot manage Admin or ineligible User rights", async () => {
   for (const options of [
     { targetRole: "admin" },
+    {
+      targetRole: "admin",
+      targetChanges: { is_blocked: true },
+      targetAccountChanges: { status: "Inactive", is_blocked: true },
+    },
     { targetRole: "superadmin" },
     { targetChanges: { must_change_password: true } },
-    { targetChanges: { is_blocked: true } },
+    { targetChanges: { is_active: false } },
+    { targetChanges: { approval_status: "rejected" } },
     { targetChanges: { must_change_password: null } },
   ]) {
     const route = setup(options);
     const response = await route.GET(getRequest(), context);
     assert.equal(response.status, 403);
     assert.ok(!route.calls.some((call) => call.table === "user_permission"));
+  }
+});
+
+test("blocked Users retain their assigned rights for authorized Admins and Superadmins", async () => {
+  for (const actorRole of ["admin", "superadmin"]) {
+    const route = setup({
+      actorRole,
+      targetChanges: { is_blocked: true },
+      targetAccountChanges: { status: "Inactive", is_blocked: true },
+    });
+    const response = await route.GET(getRequest(), context);
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(body.selected, [1]);
+    assert.deepEqual(body.modules.map((module) => module.rights.length), [3, 6, 13, 7, 7]);
+
+    const save = await route.PUT(putRequest(selection), context);
+    assert.equal(save.status, 200);
+    assert.ok(route.calls.some((call) => call.rpc === "dev07_save_user_permissions"));
   }
 });
 
@@ -228,8 +254,8 @@ test("unauthorized or ineligible saves never call the permission RPC", async () 
     [{ actor: false }, 403],
     [{ targetRole: "admin" }, 403],
     [{ targetRole: "superadmin" }, 403],
-    [{ targetChanges: { is_blocked: true } }, 403],
     [{ targetChanges: { is_active: false } }, 403],
+    [{ targetChanges: { approval_status: "rejected" } }, 403],
     [{ targetChanges: { must_change_password: true } }, 403],
   ]) {
     const route = setup(options);
