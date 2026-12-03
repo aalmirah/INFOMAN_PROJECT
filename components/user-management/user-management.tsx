@@ -1,11 +1,17 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  canManageProfile,
+  canShowRightsButton,
+} from "@/lib/user-management/permissions";
 import RightsDialog from "@/components/user-management/rights-dialog";
 
 type UserRole = "user" | "admin" | "superadmin";
 type AccountStatus = "active" | "pending" | "rejected" | "inactive" | "blocked";
+type EditableStatus = Exclude<AccountStatus, "pending">;
 
 type ManagedUser = {
   id: string;
@@ -22,11 +28,20 @@ type UserListResponse = {
   users: ManagedUser[];
   actorRole: "admin" | "superadmin";
   actorId: string;
+  actorIsLastActiveSuperadmin: boolean | null;
   rightsEnabled: boolean;
   page: number;
   pageSize: number;
   total: number;
   totalPages: number;
+};
+
+type EditForm = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: UserRole;
+  status: EditableStatus;
 };
 
 type PendingAccount = {
@@ -41,6 +56,7 @@ const EMPTY_LIST: UserListResponse = {
   users: [],
   actorRole: "admin",
   actorId: "",
+  actorIsLastActiveSuperadmin: null,
   rightsEnabled: false,
   page: 1,
   pageSize: 25,
@@ -89,6 +105,8 @@ function isUserListResponse(value: unknown): value is UserListResponse {
     result.users.every(isManagedUser) &&
     (result.actorRole === "admin" || result.actorRole === "superadmin") &&
     typeof result.actorId === "string" &&
+    (typeof result.actorIsLastActiveSuperadmin === "boolean" ||
+      result.actorIsLastActiveSuperadmin === null) &&
     typeof result.rightsEnabled === "boolean" &&
     typeof result.page === "number" &&
     typeof result.pageSize === "number" &&
@@ -108,10 +126,22 @@ function initials(user: ManagedUser): string {
 }
 
 function statusLabel(status: AccountStatus): string {
+  if (status === "rejected") return "Disapproved";
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
+function isAccountStatus(value: unknown): value is AccountStatus {
+  return value === "active" ||
+    value === "pending" ||
+    value === "rejected" ||
+    value === "inactive" ||
+    value === "blocked";
+}
+
 export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
+  const router = useRouter();
+  const addDialog = useRef<HTMLDialogElement>(null);
+  const editDialog = useRef<HTMLDialogElement>(null);
   const [list, setList] = useState<UserListResponse>(EMPTY_LIST);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -130,12 +160,32 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
     lastName: "",
     email: "",
   });
-  const [editingUserId, setEditingUserId] = useState<string | null>(null);
-  const [editName, setEditName] = useState({ firstName: "", lastName: "" });
+  const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
+  const [editForm, setEditForm] = useState<EditForm>({
+    firstName: "",
+    lastName: "",
+    email: "",
+    role: "user",
+    status: "active",
+  });
+  const [editError, setEditError] = useState<string | null>(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAccount[]>([]);
   const [pendingError, setPendingError] = useState<string | null>(null);
   const [rightsUser, setRightsUser] = useState<ManagedUser | null>(null);
+
+  useEffect(() => {
+    if (showAddForm && !addDialog.current?.open) {
+      addDialog.current?.showModal();
+    }
+  }, [showAddForm]);
+
+  useEffect(() => {
+    if (editingUser && !editDialog.current?.open) {
+      editDialog.current?.showModal();
+    }
+  }, [editingUser]);
 
   useEffect(() => {
     if (list.actorRole !== "superadmin") return;
@@ -161,13 +211,10 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
 
   async function runAccountAction(
     userId: string,
-    action: "approve" | "reject" | "promote" | "demote",
+    action: "approve" | "reject",
     label: string,
   ) {
-    if (
-      (action === "reject" || action === "demote") &&
-      !window.confirm(`Are you sure you want to ${action} ${label}?`)
-    ) {
+    if (action === "reject" && !window.confirm(`Are you sure you want to reject ${label}?`)) {
       return;
     }
     setBusyUserId(userId);
@@ -311,41 +358,54 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
 
   function beginEdit(user: ManagedUser) {
     setNotice(null);
-    setEditingUserId(user.id);
-    setEditName({
+    setEditError(null);
+    setEditingUser(user);
+    setEditForm({
       firstName: user.firstName ?? "",
       lastName: user.lastName ?? "",
+      email: user.email ?? "",
+      role: user.role,
+      status: user.accountStatus === "pending" ? "active" : user.accountStatus,
     });
   }
 
-  async function saveName(userId: string) {
-    setBusyUserId(userId);
+  async function saveEdit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingUser) return;
+    setIsSavingEdit(true);
     setNotice(null);
     setLoadError(null);
+    setEditError(null);
     try {
-      const response = await fetch(`/api/user-management/${userId}`, {
+      const response = await fetch(`/api/user-management/${editingUser.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editName),
+        body: JSON.stringify(editForm),
       });
       const data: unknown = await response.json();
       if (!response.ok) {
         throw new Error(
-          getErrorMessage(data, "Could not update user. Please try again."),
+          getErrorMessage(data, "Could not update this account. Please try again."),
         );
       }
-      setEditingUserId(null);
-      setNotice("User details updated.");
+      const isSelf = editingUser.id === list.actorId;
+      setEditingUser(null);
+      setNotice("Account details updated.");
       setIsLoading(true);
       setRefreshKey((key) => key + 1);
+      if (isSelf && (editForm.role === "user" || editForm.status !== "active")) {
+        router.replace("/session");
+      } else if (isSelf) {
+        router.refresh();
+      }
     } catch (error) {
-      setLoadError(
+      setEditError(
         error instanceof Error
           ? error.message
-          : "Could not update user. Please try again.",
+          : "Could not update this account. Please try again.",
       );
     } finally {
-      setBusyUserId(null);
+      setIsSavingEdit(false);
     }
   }
 
@@ -376,8 +436,27 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
           getErrorMessage(data, `Could not ${action} user. Please try again.`),
         );
       }
+      if (
+        typeof data !== "object" ||
+        data === null ||
+        Array.isArray(data) ||
+        !("status" in data)
+      ) {
+        throw new Error("The server returned an invalid account status.");
+      }
+      const updatedStatus = data.status;
+      if (!isAccountStatus(updatedStatus)) {
+        throw new Error("The server returned an invalid account status.");
+      }
+      setList((current) => ({
+        ...current,
+        users: current.users.map((currentUser) =>
+          currentUser.id === user.id
+            ? { ...currentUser, accountStatus: updatedStatus }
+            : currentUser,
+        ),
+      }));
       setNotice(`User ${isBlocking ? "blocked" : "unblocked"}.`);
-      setIsLoading(true);
       setRefreshKey((key) => key + 1);
     } catch (error) {
       setLoadError(
@@ -401,14 +480,14 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
             <h1>User Management</h1>
           </div>
           <button
-            className="button button-primary"
+            className="button button-primary customer-add-button"
             onClick={() => {
-              setShowAddForm((visible) => !visible);
+              setShowAddForm(true);
               setAddError(null);
             }}
             type="button"
           >
-            {showAddForm ? "Cancel" : "Add User"}
+            + Add User
           </button>
         </header>
 
@@ -537,7 +616,7 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
                 >
                   <option value="all">All statuses</option>
                   <option value="active">Active</option>
-                  <option value="rejected">Rejected</option>
+                  <option value="rejected">Disapproved</option>
                   <option value="inactive">Inactive</option>
                   <option value="blocked">Blocked</option>
                 </select>
@@ -547,73 +626,6 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
 
           {notice && (
             <p className="um-notice" role="status">{notice}</p>
-          )}
-
-          {showAddForm && (
-            <form className="um-add-form" onSubmit={addUser}>
-              <div className="um-form-heading">
-                <h3>Add a user</h3>
-                <p>New accounts are created as regular Users and remain pending.</p>
-              </div>
-              <div className="um-form-fields">
-                <label className="um-field">
-                  <span>First name</span>
-                  <input
-                    autoComplete="given-name"
-                    maxLength={80}
-                    onChange={(event) =>
-                      setNewUser((current) => ({
-                        ...current,
-                        firstName: event.target.value,
-                      }))
-                    }
-                    required
-                    value={newUser.firstName}
-                  />
-                </label>
-                <label className="um-field">
-                  <span>Last name</span>
-                  <input
-                    autoComplete="family-name"
-                    maxLength={80}
-                    onChange={(event) =>
-                      setNewUser((current) => ({
-                        ...current,
-                        lastName: event.target.value,
-                      }))
-                    }
-                    required
-                    value={newUser.lastName}
-                  />
-                </label>
-                <label className="um-field um-email-field">
-                  <span>Email address</span>
-                  <input
-                    autoComplete="email"
-                    maxLength={320}
-                    onChange={(event) =>
-                      setNewUser((current) => ({
-                        ...current,
-                        email: event.target.value,
-                      }))
-                    }
-                    required
-                    type="email"
-                    value={newUser.email}
-                  />
-                </label>
-              </div>
-              {addError && <p className="um-error" role="alert">{addError}</p>}
-              <div className="um-form-actions">
-                <button
-                  className="button button-primary"
-                  disabled={isAdding}
-                  type="submit"
-                >
-                  {isAdding ? "Adding..." : "Create user"}
-                </button>
-              </div>
-            </form>
           )}
 
           {loadError && (
@@ -660,15 +672,17 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
                   </tr>
                 ) : (
                   list.users.map((user) => {
-                    const canManage =
-                      user.id !== list.actorId &&
-                      (list.actorRole === "superadmin" || user.role === "user");
+                    const actor = { id: list.actorId, role: list.actorRole };
+                    const canManage = canManageProfile(actor, user);
+                    const canBlock =
+                      canManage &&
+                      !(list.actorRole === "superadmin" && user.id === list.actorId);
                     const canOpenRights =
                       list.rightsEnabled &&
-                      user.rightsEligible &&
-                      (canManage ||
-                        (list.actorRole === "superadmin" && user.role === "superadmin"));
-                    const isEditing = editingUserId === user.id;
+                      canShowRightsButton(
+                        actor,
+                        user,
+                      );
                     const isBusy = busyUserId === user.id;
                     return (
                       <tr key={user.id}>
@@ -678,36 +692,7 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
                               {initials(user)}
                             </span>
                             <div className="um-user-details">
-                              {isEditing ? (
-                                <span className="um-edit-name-fields">
-                                  <input
-                                    aria-label={`First name for ${displayName(user)}`}
-                                    className="um-inline-input"
-                                    maxLength={80}
-                                    onChange={(event) =>
-                                      setEditName((current) => ({
-                                        ...current,
-                                        firstName: event.target.value,
-                                      }))
-                                    }
-                                    value={editName.firstName}
-                                  />
-                                  <input
-                                    aria-label={`Last name for ${displayName(user)}`}
-                                    className="um-inline-input"
-                                    maxLength={80}
-                                    onChange={(event) =>
-                                      setEditName((current) => ({
-                                        ...current,
-                                        lastName: event.target.value,
-                                      }))
-                                    }
-                                    value={editName.lastName}
-                                  />
-                                </span>
-                              ) : (
-                                <strong>{displayName(user)}</strong>
-                              )}
+                              <strong>{displayName(user)}</strong>
                             </div>
                           </div>
                         </td>
@@ -725,6 +710,22 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
                         <td>
                           {canManage || canOpenRights ? (
                             <div className="um-actions">
+                              {canBlock && (
+                                <button
+                                  className={`table-action um-action-button ${
+                                    user.accountStatus === "blocked"
+                                      ? ""
+                                      : "danger-action"
+                                  }`}
+                                  disabled={isBusy}
+                                  onClick={() => void toggleBlocked(user)}
+                                  type="button"
+                                >
+                                  {user.accountStatus === "blocked"
+                                    ? "Unblock"
+                                    : "Block"}
+                                </button>
+                              )}
                               {canOpenRights && (
                                 <button
                                   className="table-action um-action-button"
@@ -735,77 +736,18 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
                                   Rights
                                 </button>
                               )}
-                              {canManage && (isEditing ? (
-                                <>
-                                  <button
-                                    className="um-action-button"
-                                    disabled={isBusy}
-                                    onClick={() => void saveName(user.id)}
-                                    type="button"
-                                  >
-                                    Save
-                                  </button>
-                                  <button
-                                    className="table-action um-action-muted"
-                                    disabled={isBusy}
-                                    onClick={() => setEditingUserId(null)}
-                                    type="button"
-                                  >
-                                    Cancel
-                                  </button>
-                                </>
-                              ) : (
-                                <>
-                                  <button
-                                    className={`table-action um-action-button ${
-                                      user.accountStatus === "blocked"
-                                        ? ""
-                                        : "danger-action"
-                                    }`}
-                                    disabled={isBusy}
-                                    onClick={() => void toggleBlocked(user)}
-                                    type="button"
-                                  >
-                                    {user.accountStatus === "blocked"
-                                      ? "Unblock"
-                                      : "Block"}
-                                  </button>
-                                  {list.actorRole === "superadmin" &&
-                                    user.accountStatus === "active" &&
-                                    (user.role === "user" ||
-                                      user.role === "admin" ||
-                                      user.role === "superadmin") && (
-                                      <button
-                                        className="table-action um-action-button"
-                                        disabled={isBusy}
-                                        onClick={() =>
-                                          void runAccountAction(
-                                            user.id,
-                                            user.role === "user" ? "promote" : "demote",
-                                            displayName(user),
-                                          )
-                                        }
-                                        type="button"
-                                      >
-                                        {user.role === "user"
-                                          ? "Make Admin"
-                                          : user.role === "admin"
-                                            ? "Make User"
-                                            : "Demote to Admin"}
-                                      </button>
-                                    )}
-                                  <button
-                                    className="table-action um-action-button"
-                                    disabled={isBusy}
-                                    onClick={() => beginEdit(user)}
-                                    type="button"
-                                  >
-                                    Edit
-                                  </button>
-                                </>
-                              ))}
+                              {canManage && (
+                                <button
+                                  className="table-action um-action-button"
+                                  disabled={isBusy}
+                                  onClick={() => beginEdit(user)}
+                                  type="button"
+                                >
+                                  Edit
+                                </button>
+                              )}
                             </div>
-                          ) : <span aria-label="No actions available">—</span>}
+                          ) : <span aria-label="No actions available">-</span>}
                         </td>
                       </tr>
                     );
@@ -852,13 +794,279 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
             </div>
           </footer>
         </section>
+        {showAddForm && (
+          <dialog
+            aria-labelledby="um-add-title"
+            aria-modal="true"
+            className="um-account-dialog"
+            onCancel={(event) => {
+              event.preventDefault();
+              if (!isAdding) setShowAddForm(false);
+            }}
+            ref={addDialog}
+          >
+            <header className="um-account-dialog-header">
+              <div>
+                <h2 id="um-add-title">Add User</h2>
+                <p>Account details</p>
+              </div>
+              <button
+                aria-label="Close Add User dialog"
+                className="um-account-dialog-close"
+                disabled={isAdding}
+                onClick={() => setShowAddForm(false)}
+                type="button"
+              >
+                ×
+              </button>
+            </header>
+            <form onSubmit={addUser}>
+              <div className="um-account-dialog-content">
+                <label className="um-field">
+                  <span>First Name</span>
+                  <input
+                    autoComplete="given-name"
+                    maxLength={80}
+                    onChange={(event) =>
+                      setNewUser((current) => ({
+                        ...current,
+                        firstName: event.target.value,
+                      }))
+                    }
+                    required
+                    value={newUser.firstName}
+                  />
+                </label>
+                <label className="um-field">
+                  <span>Last Name</span>
+                  <input
+                    autoComplete="family-name"
+                    maxLength={80}
+                    onChange={(event) =>
+                      setNewUser((current) => ({
+                        ...current,
+                        lastName: event.target.value,
+                      }))
+                    }
+                    required
+                    value={newUser.lastName}
+                  />
+                </label>
+                <label className="um-field um-account-full-field">
+                  <span>Email</span>
+                  <input
+                    autoComplete="email"
+                    maxLength={320}
+                    onChange={(event) =>
+                      setNewUser((current) => ({
+                        ...current,
+                        email: event.target.value,
+                      }))
+                    }
+                    required
+                    type="email"
+                    value={newUser.email}
+                  />
+                </label>
+                <label className="um-field">
+                  <span>Role</span>
+                  <select defaultValue="user">
+                    <option value="user">User</option>
+                  </select>
+                </label>
+                <label className="um-field">
+                  <span>Status</span>
+                  <select defaultValue="pending" disabled>
+                    <option value="pending">Pending approval</option>
+                  </select>
+                </label>
+                {addError && <p className="um-error" role="alert">{addError}</p>}
+              </div>
+              <footer className="um-account-dialog-footer">
+                <button
+                  className="button button-primary"
+                  disabled={isAdding}
+                  type="submit"
+                >
+                  {isAdding ? "Saving..." : "Save User"}
+                </button>
+                <button
+                  className="button button-secondary"
+                  disabled={isAdding}
+                  onClick={() => setShowAddForm(false)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+              </footer>
+            </form>
+          </dialog>
+        )}
         {rightsUser && (
           <RightsDialog
             userId={rightsUser.id}
             userName={displayName(rightsUser)}
+            userEmail={rightsUser.email ?? "—"}
             onClose={() => setRightsUser(null)}
             onSaved={() => setNotice("Rights saved.")}
           />
+        )}
+        {editingUser && (
+          <dialog
+            aria-labelledby="um-edit-title"
+            aria-modal="true"
+            className="um-account-dialog"
+            onCancel={(event) => {
+              event.preventDefault();
+              if (!isSavingEdit) setEditingUser(null);
+            }}
+            ref={editDialog}
+          >
+            <header className="um-account-dialog-header">
+              <div>
+                <h2 id="um-edit-title">Edit User</h2>
+                <p>Account details</p>
+              </div>
+              <button
+                aria-label="Close edit dialog"
+                className="um-account-dialog-close"
+                disabled={isSavingEdit}
+                onClick={() => setEditingUser(null)}
+                type="button"
+              >
+                ×
+              </button>
+            </header>
+            <form onSubmit={(event) => void saveEdit(event)}>
+              <div className="um-account-dialog-content">
+                <label className="um-field">
+                  <span>First Name</span>
+                  <input
+                    autoComplete="given-name"
+                    maxLength={80}
+                    onChange={(event) =>
+                      setEditForm((current) => ({
+                        ...current,
+                        firstName: event.target.value,
+                      }))
+                    }
+                    required
+                    value={editForm.firstName}
+                  />
+                </label>
+                <label className="um-field">
+                  <span>Last Name</span>
+                  <input
+                    autoComplete="family-name"
+                    maxLength={80}
+                    onChange={(event) =>
+                      setEditForm((current) => ({
+                        ...current,
+                        lastName: event.target.value,
+                      }))
+                    }
+                    required
+                    value={editForm.lastName}
+                  />
+                </label>
+                <label className="um-field um-account-full-field">
+                  <span>Email</span>
+                  <input
+                    autoComplete="email"
+                    maxLength={320}
+                    onChange={(event) =>
+                      setEditForm((current) => ({
+                        ...current,
+                        email: event.target.value,
+                      }))
+                    }
+                    required
+                    type="email"
+                    value={editForm.email}
+                  />
+                </label>
+                <label className="um-field">
+                  <span>Role</span>
+                  <select
+                    onChange={(event) =>
+                      setEditForm((current) => ({
+                        ...current,
+                        role: event.target.value as UserRole,
+                      }))
+                    }
+                    value={editForm.role}
+                  >
+                    {(list.actorRole === "superadmin"
+                      ? ["superadmin", "admin", "user"]
+                      : ["user"]
+                    ).map((role) => (
+                      <option
+                        disabled={
+                          editingUser.id === list.actorId &&
+                          list.actorIsLastActiveSuperadmin !== false &&
+                          role !== "superadmin"
+                        }
+                        key={role}
+                        value={role}
+                      >
+                        {role.charAt(0).toUpperCase() + role.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="um-field">
+                  <span>Status</span>
+                  <select
+                    onChange={(event) =>
+                      setEditForm((current) => ({
+                        ...current,
+                        status: event.target.value as EditableStatus,
+                      }))
+                    }
+                    value={editForm.status}
+                  >
+                    {([
+                      ["active", "Active"],
+                      ["inactive", "Inactive"],
+                      ["blocked", "Blocked"],
+                      ["rejected", "Disapproved"],
+                    ] as const).map(([status, label]) => (
+                      <option
+                        disabled={
+                          editingUser.id === list.actorId &&
+                          (status === "blocked" ||
+                            (list.actorIsLastActiveSuperadmin !== false &&
+                              status !== "active"))
+                        }
+                        key={status}
+                        value={status}
+                      >
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {editError && <p className="um-error" role="alert">{editError}</p>}
+              </div>
+              <footer className="um-account-dialog-footer">
+                <button
+                  className="button button-primary"
+                  disabled={isSavingEdit}
+                  type="submit"
+                >
+                  {isSavingEdit ? "Saving..." : "Save changes"}
+                </button>
+                <button
+                  className="button button-secondary"
+                  disabled={isSavingEdit}
+                  onClick={() => setEditingUser(null)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+              </footer>
+            </form>
+          </dialog>
         )}
       </main>
     </div>

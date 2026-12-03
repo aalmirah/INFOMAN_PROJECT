@@ -34,11 +34,13 @@ function load(path, status, role) {
   const admin = {
     getSupabaseAdminClient: () => { throw new Error("Denied request reached the database"); },
   };
+  const permissions = compile("../lib/user-management/permissions.ts", {});
   let userManagement = { getUserManagementActor: denied };
   let superadmin = { getSuperadminActor: denied };
   if (role) {
     userManagement = compile("../lib/auth/user-management.ts", {
       "server-only": {},
+      "@/lib/user-management/permissions": permissions,
       "@/lib/auth/rights-authorization": {
         authorizeActor: async () => ({ allowed: true, actor: { authUserId: "test", role } }),
       },
@@ -53,6 +55,7 @@ function load(path, status, role) {
     "@/lib/supabase/admin": admin,
     "@/lib/auth/user-management": userManagement,
     "@/lib/auth/superadmin": superadmin,
+    "@/lib/user-management/permissions": permissions,
     "@/lib/user-management/request": { isSameOriginRequest: () => true },
     "@/lib/user-management/rights": {},
     "@/lib/user-management/provision-erp-account": {},

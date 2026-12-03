@@ -244,12 +244,22 @@ BEGIN
 
   IF v_target_profile.approval_status IS DISTINCT FROM 'approved'
      OR v_target_profile.is_active IS DISTINCT FROM true
-     OR v_target_profile.is_blocked IS DISTINCT FROM false
      OR v_target_profile.must_change_password IS DISTINCT FROM false
      OR v_target_profile.role IS NULL
      OR v_target_profile.role NOT IN ('user', 'admin')
-     OR v_target.status IS DISTINCT FROM 'Active'
-     OR v_target.is_blocked IS DISTINCT FROM false
+     OR NOT (
+       (
+         v_target_profile.is_blocked IS FALSE
+         AND v_target.status IS NOT DISTINCT FROM 'Active'
+         AND v_target.is_blocked IS FALSE
+       )
+       OR (
+         v_target_profile.role = 'user'
+         AND v_target_profile.is_blocked IS TRUE
+         AND v_target.status IS NOT DISTINCT FROM 'Inactive'
+         AND v_target.is_blocked IS TRUE
+       )
+     )
      OR v_target_role.status IS DISTINCT FROM 'Active'
      OR pg_catalog.lower(v_target_role.name) IS DISTINCT FROM v_target_profile.role THEN
     RAISE EXCEPTION 'Target is not eligible for editable rights';

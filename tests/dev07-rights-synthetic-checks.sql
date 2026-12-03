@@ -103,6 +103,16 @@ BEGIN
     RAISE EXCEPTION 'Permission change was not rolled back with failed audit';
   END IF;
   ALTER TABLE public.audit_log DROP CONSTRAINT reject_revoke_audits;
+
+  UPDATE public.profiles SET is_blocked = true WHERE id = v_target;
+  UPDATE public.app_user SET status = 'Inactive', is_blocked = true WHERE user_id = 20;
+  v_result := public.dev07_save_user_permissions(v_actor, v_target, v_all, ARRAY[2,3]::bigint[], ARRAY[1,2,3]::bigint[]);
+  IF v_result <> 1
+     OR (SELECT status FROM public.user_permission WHERE user_id = 20 AND right_id = 1) IS DISTINCT FROM 'Active'
+     OR (SELECT is_blocked FROM public.profiles WHERE id = v_target) IS DISTINCT FROM true
+     OR (SELECT is_blocked FROM public.app_user WHERE user_id = 20) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Blocked User rights were unavailable or account status was changed';
+  END IF;
 END;
 $test$;
 
