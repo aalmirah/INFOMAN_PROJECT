@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import PriceHistoryDialog from "@/components/products/price-history-dialog";
 
 type ProductStatus = "all" | "active" | "inactive";
 const PRODUCT_UNITS = ["pc", "ea", "mtr", "pkg", "ltr"] as const;
@@ -114,6 +115,7 @@ export default function ProductList() {
   const [permissions, setPermissions] = useState<ProductPermissions | null>(null);
   const [statusCounts, setStatusCounts] = useState<ProductStatusCounts | null>(null);
   const [dialog, setDialog] = useState<ProductDialog | null>(null);
+  const [historyProduct, setHistoryProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductForm>(EMPTY_PRODUCT_FORM);
   const [isSaving, setIsSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -397,6 +399,14 @@ export default function ProductList() {
                   )}
                   <td>
                     <div className="customer-row-actions">
+                      <button
+                        aria-label={`Price History for ${product.prodcode}`}
+                        className="customer-action-button"
+                        onClick={() => setHistoryProduct(product)}
+                        type="button"
+                      >
+                        Prices
+                      </button>
                       {!product.is_deleted && permissions?.canEdit && (
                         <button
                           aria-label={`Edit ${product.prodcode}`}
@@ -534,6 +544,16 @@ export default function ProductList() {
             </form>
           </section>
         </div>
+      )}
+      {historyProduct && (
+        <PriceHistoryDialog
+          inactive={historyProduct.is_deleted === true}
+          onChanged={() => setRefreshVersion((version) => version + 1)}
+          onClose={() => setHistoryProduct(null)}
+          productCode={historyProduct.prodcode}
+          productDescription={historyProduct.description}
+          productUnit={historyProduct.unit}
+        />
       )}
     </section>
   );

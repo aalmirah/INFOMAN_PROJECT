@@ -21,9 +21,10 @@ operating systems. No Docker is required.
 `-- node_modules/                 (local only; ignored by Git)
 ```
 
-`db/migrations` and `db/seeds` intentionally contain no project schema or seed
-data yet. Do not copy the older SQL files from `database/` into this workflow
-without a reviewed migration plan.
+`db/migrations` contains numbered, additive changes for an existing project
+schema; it does not initialize or seed the base schema. The older
+`database/schema.sql` is a separate, destructive bootstrap script. Do not copy
+that script into this workflow without a reviewed migration plan.
 
 ## Team database approach
 
@@ -135,15 +136,9 @@ without errors.
 npm run db:migrate
 ```
 
-Expected on a new project database:
-
-```text
-No migration files found.
-```
-
-When migrations are added, output instead includes `Applied
-NNN_description.sql` for each pending file, followed by
-`Migrations complete. Applied N migration(s).`
+The runner applies each pending numbered migration in its own transaction.
+Review each migration's preconditions and confirm the configured database is
+the intended development database before running this command.
 
 ### 7. Load seed data
 
@@ -165,12 +160,6 @@ in its own transaction.
 
 ```text
 npm run db:status
-```
-
-Expected before migrations have been added:
-
-```text
-No migration files found.
 ```
 
 To confirm the connected database version, connect using the same settings

@@ -22,9 +22,13 @@ const products = [
   { prodcode: "OLD001", description: "Deleted product", unit: "ea", is_deleted: true, stamp: "DELETE admin 2026-11-30" },
 ];
 const prices = [
-  { prodcode: "PC0001", effdate: "2010-07-12", unitprice: "454.54" },
-  { prodcode: "PC0001", effdate: "2010-05-15", unitprice: "499.99" },
-  { prodcode: "AK0001", effdate: "2010-05-15", unitprice: "12" },
+  { prodcode: "PC0001", effdate: "2999-01-01", unitprice: "1", is_deleted: false },
+  { prodcode: "PC0001", effdate: "2998-01-01", unitprice: "2", is_deleted: true },
+  { prodcode: "PC0001", effdate: "2010-07-12", unitprice: "454.54", is_deleted: false },
+  { prodcode: "PC0001", effdate: "2010-05-15", unitprice: "499.99", is_deleted: false },
+  { prodcode: "AK0001", effdate: "2010-05-15", unitprice: "12", is_deleted: false },
+  { prodcode: "OLD001", effdate: "2999-01-01", unitprice: "1", is_deleted: false },
+  { prodcode: "OLD001", effdate: "2010-05-15", unitprice: "2", is_deleted: true },
 ];
 const salesDetails = [
   { transno: "TR0001", prodcode: "PC0001", qty: 2, unitprice: "454.54" },
@@ -45,9 +49,11 @@ function setup({
     table: null,
     columns: null,
     filters: [],
+    lteFilters: [],
     search: null,
     productCodes: null,
     tables: [],
+    orders: [],
     authorizedRights: [],
     rpcs: [],
   };
@@ -60,12 +66,30 @@ function setup({
   function from(table) {
     calls.tables.push(table);
     if (table !== "pricehist") calls.table = table;
-    const state = { columns: null, filters: [], search: null, codes: null, limit: null, head: false, order: null };
+    const state = {
+      columns: null,
+      filters: [],
+      lteFilters: [],
+      search: null,
+      codes: null,
+      limit: null,
+      head: false,
+      orders: [],
+    };
     function execute() {
       if (queryError) return Promise.resolve({ data: null, count: null, error: { code: "test-error" } });
       if (table === "pricehist") {
         let selectedRows = priceRows.filter((row) => !state.codes || state.codes.includes(row.prodcode));
-        if (state.order?.ascending === false) selectedRows = [...selectedRows].sort((a, b) => b.effdate.localeCompare(a.effdate));
+        selectedRows = selectedRows.filter((row) =>
+          state.filters.every(([column, value]) => row[column] === value) &&
+          state.lteFilters.every(([column, value]) => row[column] <= value),
+        );
+        for (const order of [...state.orders].reverse()) {
+          selectedRows = [...selectedRows].sort((left, right) => {
+            const comparison = String(left[order.column]).localeCompare(String(right[order.column]));
+            return order.ascending ? comparison : -comparison;
+          });
+        }
         if (state.limit === 0) selectedRows = [];
         return Promise.resolve({ data: selectedRows, count: null, error: null });
       }
@@ -103,9 +127,19 @@ function setup({
         return this;
       },
       eq(column, value) { state.filters.push([column, value]); calls.filters.push([column, value]); return this; },
+      lte(column, value) {
+        state.lteFilters.push([column, value]);
+        calls.lteFilters.push([column, value]);
+        return this;
+      },
       or(expression) { state.search = expression; calls.search = expression; return this; },
       in(column, values) { assert.equal(column, "prodcode"); state.codes = values; calls.productCodes = values; return this; },
-      order(column, options) { state.order = { column, ...options }; return this; },
+      order(column, options) {
+        const order = { column, ...options };
+        state.orders.push(order);
+        calls.orders.push({ table, ...order });
+        return this;
+      },
       limit(value) { state.limit = value; return this; },
       then(resolve, reject) { return execute().then(resolve, reject); },
     };
@@ -204,6 +238,17 @@ test("regular product API is active-only and omits status and stamp", async () =
   assert.equal(calls.table, "v_active_products");
   assert.ok(body.products.every((row) => !("is_deleted" in row) && !("stamp" in row)));
   assert.equal(body.products.find((row) => row.prodcode === "PC0001").currentPrice, 454.54);
+  assert.ok(calls.tables.includes("pricehist"));
+  assert.ok(!calls.tables.includes("product_current_prices"));
+  assert.ok(calls.filters.some(([column, value]) => column === "is_deleted" && value === false));
+  assert.deepEqual(
+    calls.lteFilters.filter(([column]) => column === "effdate"),
+    [["effdate", new Date().toISOString().slice(0, 10)]],
+  );
+  assert.deepEqual(
+    calls.orders.filter(({ table }) => table === "pricehist").map(({ column, ascending }) => [column, ascending]),
+    [["prodcode", true], ["effdate", false]],
+  );
 });
 
 test("admin product API includes status and stamp and combines search with status", async () => {
@@ -238,6 +283,7 @@ test("admin status filter returns all, active-only, and inactive-only products",
   assert.deepEqual(active.statusCounts, { all: 3, active: 2, inactive: 1 });
   assert.equal(inactive.products.length, 1);
   assert.ok(inactive.products.every((product) => product.is_deleted === true));
+  assert.equal(inactive.products[0].currentPrice, null);
   assert.deepEqual(inactive.statusCounts, { all: 3, active: 2, inactive: 1 });
 });
 
