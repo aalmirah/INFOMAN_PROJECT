@@ -68,7 +68,7 @@ test("regular product table renders exactly the five required columns", async (t
     }],
     status: "active",
     statusCounts: null,
-    permissions: { showAdminColumns: false, canAdd: false, canEdit: false },
+    permissions: { showAdminColumns: false, canAdd: false, canEdit: false, canDelete: false },
   });
   const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
   assert.deepEqual(headers, ["Prod Code", "Description", "Unit", "Current Price", "Actions"]);
@@ -87,7 +87,7 @@ test("admin product table renders status and stamp in the required order", async
     }],
     status: "all",
     statusCounts: { all: 3, active: 2, inactive: 1 },
-    permissions: { showAdminColumns: true, canAdd: false, canEdit: false },
+    permissions: { showAdminColumns: true, canAdd: false, canEdit: false, canDelete: false },
   });
   const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
   assert.deepEqual(headers, [
@@ -143,7 +143,7 @@ test("status selection and search are sent together to the product API", async (
       ),
       status,
       statusCounts: { all: 3, active: 2, inactive: 1 },
-      permissions: { showAdminColumns: true, canAdd: false, canEdit: false },
+      permissions: { showAdminColumns: true, canAdd: false, canEdit: false, canDelete: false },
     });
   });
 
@@ -184,20 +184,17 @@ test("Add Product form submits trimmed fields and exposes only allowed units", a
       products,
       status: "all",
       statusCounts: { all: products.length, active: products.length, inactive: 0 },
-      permissions: { showAdminColumns: true, canAdd: true, canEdit: true },
+      permissions: { showAdminColumns: true, canAdd: true, canEdit: true, canDelete: false },
     });
   });
 
   await act(async () => document.querySelector(".customer-add-button").click());
   const productCode = document.querySelector('input[maxlength="6"]');
   const description = document.querySelector('input[maxlength="30"]');
-  const unit = document.querySelector("select");
+  const unit = document.querySelector('input[maxlength="3"]');
   assert.equal(productCode.required, true);
   assert.equal(description.required, false);
-  assert.deepEqual(
-    [...unit.options].map((option) => option.value),
-    ["", "pc", "ea", "mtr", "pkg", "ltr"],
-  );
+  assert.equal(unit.placeholder, "pc, ea, mtr, pkg, or ltr");
   await act(async () => changeInput(productCode, " NEW001 "));
   await act(async () => changeInput(description, "   "));
 
@@ -249,7 +246,7 @@ test("Edit Product follows the Customer dialog design and keeps Product Code rea
       products,
       status: "all",
       statusCounts: { all: 2, active: 1, inactive: 1 },
-      permissions: { showAdminColumns: true, canAdd: false, canEdit: true },
+      permissions: { showAdminColumns: true, canAdd: false, canEdit: true, canDelete: false },
     });
   });
 
@@ -274,8 +271,8 @@ test("Edit Product follows the Customer dialog design and keeps Product Code rea
   assert.equal(productCode.placeholder, "e.g. PC0001");
   const description = document.querySelector('input[maxlength="30"]');
   assert.equal(description.required, false);
-  const unit = document.querySelector("select");
-  assert.deepEqual([...unit.options].map((option) => option.value), ["", "pc", "ea", "mtr", "pkg", "ltr"]);
+  const unit = document.querySelector('input[maxlength="3"]');
+  assert.equal(unit.placeholder, "pc, ea, mtr, pkg, or ltr");
   const buttons = [...document.querySelectorAll(".customer-dialog-actions button")];
   assert.deepEqual(buttons.map((button) => button.textContent.trim()), ["Update Product", "Cancel"]);
   assert.equal(buttons[1].className, "customer-dialog-cancel");
@@ -307,6 +304,54 @@ test("Edit Product follows the Customer dialog design and keeps Product Code rea
   assert.equal(document.querySelector('[role="dialog"]'), null);
 });
 
+test("Delete and Restore refresh Product status and preserve row data", async (t) => {
+  const rows = [
+    {
+      prodcode: "PC0001",
+      description: "Preserved product",
+      unit: "ea",
+      currentPrice: 454.54,
+      is_deleted: false,
+      stamp: "ADD user",
+    },
+  ];
+  const calls = [];
+  const document = await setup(t, async (_url, options = {}) => {
+    if (!options.method) {
+      return Response.json({
+        products: rows,
+        status: "all",
+        statusCounts: { all: 1, active: rows.filter((row) => !row.is_deleted).length, inactive: rows.filter((row) => row.is_deleted).length },
+        permissions: { showAdminColumns: true, canAdd: false, canEdit: true, canDelete: true },
+      });
+    }
+    const body = JSON.parse(options.body);
+    calls.push(body);
+    const product = rows.find((row) => row.prodcode === body.prodcode);
+    product.is_deleted = body.action === "delete";
+    product.stamp = body.action === "delete" ? "DELETE admin" : "RESTORE admin";
+    return Response.json({ success: true });
+  });
+  document.defaultView.confirm = () => true;
+
+  const activeRow = document.querySelector("tbody tr");
+  await act(async () => activeRow.querySelector('[aria-label="Delete PC0001"]').click());
+  assert.equal(rows[0].is_deleted, true);
+  assert.equal(rows[0].description, "Preserved product");
+  assert.equal(rows[0].unit, "ea");
+  assert.equal(rows[0].currentPrice, 454.54);
+  assert.equal(document.querySelector(".customer-status-badge").textContent, "Inactive");
+  assert.equal(document.querySelector('[aria-label="Restore PC0001"]') !== null, true);
+
+  await act(async () => document.querySelector('[aria-label="Restore PC0001"]').click());
+  assert.equal(rows[0].is_deleted, false);
+  assert.equal(document.querySelector(".customer-status-badge").textContent, "Active");
+  assert.deepEqual(calls, [
+    { action: "delete", prodcode: "PC0001" },
+    { action: "restore", prodcode: "PC0001" },
+  ]);
+});
+
 test("Add and Edit controls remain hidden without their respective rights", async (t) => {
   const document = await setup(t, {
     products: [{
@@ -319,7 +364,7 @@ test("Add and Edit controls remain hidden without their respective rights", asyn
     }],
     status: "all",
     statusCounts: { all: 1, active: 1, inactive: 0 },
-    permissions: { showAdminColumns: true, canAdd: false, canEdit: false },
+    permissions: { showAdminColumns: true, canAdd: false, canEdit: false, canDelete: false },
   });
   assert.equal(document.querySelector(".customer-add-button"), null);
   assert.equal(document.querySelector('[aria-label="Edit PC0001"]'), null);

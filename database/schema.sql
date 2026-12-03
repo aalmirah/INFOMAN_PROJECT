@@ -1158,7 +1158,9 @@ BEGIN
 END;
 $$;
 
--- 3e. A parent row cannot be soft-deleted while it still has active children
+-- 3e. Parent rows are normally protected while active child records exist.
+--     Product soft deletion is allowed so linked Price History and Sales Detail
+--     records remain preserved and unchanged.
 CREATE OR REPLACE FUNCTION trg_check_children() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -1189,10 +1191,7 @@ BEGIN
                 UNION ALL
                 SELECT 1 FROM payment     WHERE transno = OLD.transno AND NOT is_deleted) c;
         WHEN 'product' THEN
-            SELECT count(*) INTO v_n FROM (
-                SELECT 1 FROM salesdetail WHERE prodcode = OLD.prodcode AND NOT is_deleted
-                UNION ALL
-                SELECT 1 FROM pricehist   WHERE prodcode = OLD.prodcode AND NOT is_deleted) c;
+            v_n := 0;
         ELSE
             NULL;                                    -- child tables: nothing to check
     END CASE;

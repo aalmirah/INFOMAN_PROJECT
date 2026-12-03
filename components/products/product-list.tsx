@@ -17,6 +17,7 @@ type ProductPermissions = {
   showAdminColumns: boolean;
   canAdd: boolean;
   canEdit: boolean;
+  canDelete: boolean;
 };
 type ProductStatusCounts = { all: number; active: number; inactive: number };
 type ProductResponse = {
@@ -71,6 +72,7 @@ function isProductResponse(value: unknown): value is ProductResponse {
     typeof value.permissions.showAdminColumns !== "boolean" ||
     typeof value.permissions.canAdd !== "boolean" ||
     typeof value.permissions.canEdit !== "boolean" ||
+    typeof value.permissions.canDelete !== "boolean" ||
     (value.status !== "all" &&
       value.status !== "active" &&
       value.status !== "inactive")
@@ -119,6 +121,7 @@ export default function ProductList() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [busyProduct, setBusyProduct] = useState<string | null>(null);
   const savingRef = useRef(false);
 
   const showAdminColumns = permissions?.showAdminColumns ?? false;
@@ -256,6 +259,52 @@ export default function ProductList() {
     }
   }
 
+  async function changeDeletedState(product: Product, action: "delete" | "restore") {
+    if (
+      !permissions?.canDelete ||
+      (action === "restore" && (!showAdminColumns || product.is_deleted !== true)) ||
+      (action === "delete" && product.is_deleted === true)
+    ) return;
+    const message = action === "delete"
+      ? `Delete ${product.prodcode}?`
+      : `Restore ${product.prodcode}?`;
+    if (!window.confirm(message)) return;
+
+    setBusyProduct(product.prodcode);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const response = await fetch("/api/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, prodcode: product.prodcode }),
+      });
+      const payload = await readJsonResponse(response);
+      if (!response.ok) {
+        throw new Error(
+          getErrorMessage(payload) ?? `Could not ${action} product. Please try again.`,
+        );
+      }
+      if (!isRecord(payload) || payload.success !== true) {
+        throw new Error(`The product ${action} response was invalid.`);
+      }
+      setActionSuccess(
+        action === "delete"
+          ? "Product deleted successfully."
+          : "Product restored successfully.",
+      );
+      setRefreshVersion((version) => version + 1);
+    } catch (actionErrorValue) {
+      setActionError(
+        actionErrorValue instanceof Error
+          ? actionErrorValue.message
+          : `Could not ${action} product. Please try again.`,
+      );
+    } finally {
+      setBusyProduct(null);
+    }
+  }
+
   return (
     <section className="table-card product-list-card" aria-label="Product list" aria-busy={isLoading}>
       <div className="customer-list-heading-row">
@@ -347,18 +396,44 @@ export default function ProductList() {
                     </>
                   )}
                   <td>
-                    {permissions?.canEdit && !product.is_deleted ? (
-                      <button
-                        aria-label={`Edit ${product.prodcode}`}
-                        className="customer-action-button"
-                        onClick={() => openEditDialog(product)}
-                        type="button"
-                      >
-                        Edit
-                      </button>
-                    ) : (
-                      <span aria-label={`No actions available for ${product.prodcode}`}>-</span>
-                    )}
+                    <div className="customer-row-actions">
+                      {!product.is_deleted && permissions?.canEdit && (
+                        <button
+                          aria-label={`Edit ${product.prodcode}`}
+                          className="customer-action-button"
+                          disabled={busyProduct === product.prodcode}
+                          onClick={() => openEditDialog(product)}
+                          type="button"
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {!product.is_deleted && permissions?.canDelete && (
+                        <button
+                          aria-label={`Delete ${product.prodcode}`}
+                          className="customer-action-button"
+                          disabled={busyProduct === product.prodcode}
+                          onClick={() => void changeDeletedState(product, "delete")}
+                          type="button"
+                        >
+                          {busyProduct === product.prodcode ? "Saving..." : "Delete"}
+                        </button>
+                      )}
+                      {product.is_deleted && showAdminColumns && permissions?.canDelete && (
+                        <button
+                          aria-label={`Restore ${product.prodcode}`}
+                          className="customer-action-button"
+                          disabled={busyProduct === product.prodcode}
+                          onClick={() => void changeDeletedState(product, "restore")}
+                          type="button"
+                        >
+                          {busyProduct === product.prodcode ? "Saving..." : "Restore"}
+                        </button>
+                      )}
+                      {!permissions?.canEdit &&
+                        !permissions?.canDelete &&
+                        <span aria-label={`No actions available for ${product.prodcode}`}>-</span>}
+                    </div>
                   </td>
                 </tr>
               ))}
