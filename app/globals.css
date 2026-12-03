@@ -1752,6 +1752,125 @@
   box-shadow: var(--shadow-lg);
 }
 
+.price-history-dialog {
+  width: min(100%, 60rem);
+  padding: 0;
+}
+
+.price-history-dialog .customer-dialog-header {
+  margin-bottom: 0;
+  padding: var(--space-6);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.price-history-content {
+  padding: var(--space-6);
+}
+
+.price-history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.price-history-filters {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-secondary-50);
+}
+
+.price-history-filter {
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font: var(--font-button);
+  white-space: nowrap;
+}
+
+.price-history-filter.is-active {
+  background: var(--color-primary-600);
+  color: var(--color-bg-surface);
+}
+
+.price-history-filter:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-primary-600);
+  outline-offset: 2px;
+}
+
+.price-history-add-button {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-primary-600);
+  color: var(--color-bg-surface);
+}
+
+.price-history-add-button:hover:not(:disabled) {
+  background: var(--color-primary-700);
+}
+
+.price-history-table-wrap {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.price-history-table {
+  min-width: 54rem;
+}
+
+.price-history-status {
+  display: inline-flex;
+  min-height: 1.75rem;
+  align-items: center;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-secondary-600);
+  color: var(--color-text-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.price-history-status.is-inactive {
+  background: var(--color-deleted-shade);
+  color: var(--color-danger-600);
+}
+
+@media (max-width: 640px) {
+  .price-history-dialog .customer-dialog-header,
+  .price-history-content {
+    padding: var(--space-4);
+  }
+
+  .price-history-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .price-history-filters {
+    width: 100%;
+  }
+
+  .price-history-filter {
+    flex: 1 1 0;
+    padding-right: var(--space-2);
+    padding-left: var(--space-2);
+  }
+
+  .price-history-add-button {
+    width: 100%;
+  }
+}
+
 .customer-dialog-header {
   display: flex;
   align-items: flex-start;

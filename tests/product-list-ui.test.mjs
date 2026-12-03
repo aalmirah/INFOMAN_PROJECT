@@ -14,6 +14,10 @@ const source = fs.readFileSync(
   fileURLToPath(new URL("../components/products/product-list.tsx", import.meta.url)),
   "utf8",
 );
+const priceHistorySource = fs.readFileSync(
+  fileURLToPath(new URL("../components/products/price-history-dialog.tsx", import.meta.url)),
+  "utf8",
+);
 const compiled = ts.transpileModule(source, {
   compilerOptions: {
     module: ts.ModuleKind.CommonJS,
@@ -21,8 +25,25 @@ const compiled = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2017,
   },
 }).outputText;
+const compiledPriceHistory = ts.transpileModule(priceHistorySource, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    jsx: ts.JsxEmit.ReactJSX,
+    target: ts.ScriptTarget.ES2017,
+  },
+}).outputText;
+const priceHistoryExports = {};
+vm.runInThisContext(`(function(exports, require) { ${compiledPriceHistory}\n})`)(
+  priceHistoryExports,
+  require,
+);
 const exports = {};
-vm.runInThisContext(`(function(exports, require) { ${compiled}\n})`)(exports, (name) => require(name));
+vm.runInThisContext(`(function(exports, require) { ${compiled}\n})`)(
+  exports,
+  (name) => name === "@/components/products/price-history-dialog"
+    ? { default: priceHistoryExports.default }
+    : require(name),
+);
 const ProductList = exports.default;
 
 async function setup(t, fetchHandler) {
@@ -104,6 +125,27 @@ test("admin product table renders status and stamp in the required order", async
   assert.deepEqual(
     [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent),
     ["Active (2)", "Inactive (1)", "All (3)"],
+  );
+});
+
+test("Product row actions are ordered Prices, Edit, then Delete", async (t) => {
+  const document = await setup(t, {
+    products: [{
+      prodcode: "PC0001",
+      description: "CyberpowerPC Gamer",
+      unit: "ea",
+      currentPrice: 454.54,
+      is_deleted: false,
+      stamp: "ADD system 2026-11-30",
+    }],
+    status: "all",
+    statusCounts: { all: 1, active: 1, inactive: 0 },
+    permissions: { showAdminColumns: true, canAdd: false, canEdit: true, canDelete: true },
+  });
+  const actions = document.querySelector(".customer-row-actions");
+  assert.deepEqual(
+    [...actions.querySelectorAll("button")].map((button) => button.textContent.trim()),
+    ["Prices", "Edit", "Delete"],
   );
 });
 

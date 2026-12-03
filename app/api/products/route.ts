@@ -179,9 +179,13 @@ export async function GET(request: Request): Promise<Response> {
         : null)
       .filter((value): value is string => value !== null);
 
+    const currentDate = new Date().toISOString().slice(0, 10);
     let priceQuery = supabase
       .from("pricehist")
       .select("prodcode, effdate, unitprice")
+      .eq("is_deleted", false)
+      .lte("effdate", currentDate)
+      .order("prodcode", { ascending: true })
       .order("effdate", { ascending: false });
     if (productCodes.length > 0) {
       priceQuery = priceQuery.in("prodcode", productCodes);
