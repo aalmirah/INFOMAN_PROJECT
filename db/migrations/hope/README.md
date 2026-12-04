@@ -1,9 +1,10 @@
 # HOPE base migrations
 
 These numbered PostgreSQL migrations create the base structure and its sample
-records in separate transactions. Apply them from the repository root with
-`npm run db:migrate`, then run `npm run db:verify` to see table counts and
-assertions.
+records in separate transactions. They are the `hope` migration stream and
+must use a different development database from the application stream. Apply
+them from the repository root with `npm run db:hope:migrate`, then run
+`npm run db:hope:verify` to see fixture and access assertions.
 
 Sprint 2 role-filtered customer, product, and price-history views are defined
 in [`006_customers_products_access.md`](006_customers_products_access.md).
@@ -14,11 +15,14 @@ Migration 007 adds payment-term and unit-of-measure lookup tables, validates
 existing customer/product values before adding constraints, and documents
 database error codes in
 [`007_customer_product_validation.md`](007_customer_product_validation.md).
+Migration 008 adds customer/product soft-delete blockers, child-restore
+guards, audit stamps/log entries, and child-count helpers; see
+[`008_customer_product_delete_checks.md`](008_customer_product_delete_checks.md).
 
 ## Source and assumptions
 
-The supplied source was compared with the tracked legacy SQL in
-[`database/migrations/migration_base.sql`](../../database/migrations/migration_base.sql)
+The supplied source was compared with the tracked legacy bootstrap SQL in
+[`database/schema.sql`](../../../database/schema.sql)
 and a schema-only Supabase export (PostgreSQL 17.11). Both show the same core
 HOPE schema, legacy identifiers, and audit layer. The provided Supabase Schema
 Visualizer screenshot confirms the relationships
@@ -72,13 +76,14 @@ Differences and resolutions:
   exactly T-001 + T-002 + T-003; the task did not separately specify T-004's
   status.
 
-## Audit objects excluded
+## Audit compatibility
 
 Both the source SQL and live schema export contain `audit_log`, `audit_user()`,
 `audit_stamp()`,
 `trg_set_stamp()`, `trg_audit_log()`, `trg_block_hard_delete()`,
 `trg_protect_audit_log()`, `trg_check_children()`, the audit-log protection
-triggers, and the `*_active` views. None are copied into these migrations.
-Audit logging and these related triggers/functions/views are reserved for
-Task 6. The `stamp` columns and defaults here are only fields/default values;
-they do not install audit triggers.
+triggers, and the `*_active` views. The standalone HOPE stream does not copy
+that complete legacy audit layer. Instead, migrations 005/006 define the
+module views and hard-delete guards, and migration 008 adds the focused
+`audit_user()`, `audit_log`, status stamps, and transition logging required
+for Customer/Product deletion and restoration.

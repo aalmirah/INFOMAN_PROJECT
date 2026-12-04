@@ -93,7 +93,7 @@ added.
 
 ## Verification queries and expected results
 
-Run after `npm run db:migrate` against a fresh development database:
+Run after `npm run db:hope:migrate` against a fresh HOPE development database:
 
 ```sql
 SELECT name FROM role WHERE status = 'Active' ORDER BY name;

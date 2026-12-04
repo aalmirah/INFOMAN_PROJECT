@@ -2,7 +2,7 @@
 
 Migration `007_customer_product_validation.sql` adds the customer payment-term
 and product-unit catalogues, validates existing module rows, and enforces the
-catalogue and input rules in PostgreSQL. `npm run db:migrate` wraps the
+catalogue and input rules in PostgreSQL. `npm run db:hope:migrate` wraps the
 migration and its `schema_migrations` record in one transaction. Do not edit
 an applied migration.
 
@@ -67,11 +67,11 @@ fails.
 Run:
 
 ```text
-npm run db:migrate
-npm run db:verify
+npm run db:hope:migrate
+npm run db:hope:verify
 ```
 
-`db:verify` reports `PASS` for valid legacy and guide values, valid trimmed
+`db:hope:verify` reports `PASS` for valid legacy and guide values, valid trimmed
 names/descriptions, zero price, and all sample invariants. It attempts invalid
 values inside savepoints, including invalid INSERTs for payment terms, units,
 customer names, and prices. It prints each actual PostgreSQL SQLSTATE and error
@@ -118,5 +118,5 @@ responses.
 
 The migration runner has no down-migration. On a disposable local development
 database only, switch to the revision before migration 007 and run
-`npm run db:reset`, then `npm run db:migrate`. Do not reset a shared Supabase
+`npm run db:reset`, then `npm run db:hope:migrate`. Do not reset a shared Supabase
 database; correct shared-database issues with a new forward migration.

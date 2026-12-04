@@ -14,38 +14,43 @@ operating systems. No Docker is required.
 |-- db
 |   |-- README.md
 |   |-- migrations
-|   |   |-- 001_hope_base_tables.sql
-|   |   |-- 002_hope_sample_data.sql
-|   |   |-- 003_user_management.sql
-|   |   |-- 003_user_management.md
-|   |   |-- 004_password_reset_token.sql
-|   |   |-- 004_password_reset_token.md
-|   |   |-- 005_customer_product_active_views.sql
-|   |   |-- 006_customers_products_access.sql
-|   |   |-- 006_customers_products_access.md
-|   |   |-- 007_customer_product_validation.sql
-|   |   |-- 007_customer_product_validation.md
-|   |   `-- README.md
+|   |   |-- 001_customer_product_active_views.sql
+|   |   |-- 002_dev07_price_history.sql
+|   |   |-- 003_dev07_price_history_restore.sql
+|   |   `-- hope
+|   |       |-- 001_hope_base_tables.sql
+|   |       |-- 002_hope_sample_data.sql
+|   |       |-- 003_user_management.sql
+|   |       |-- 004_password_reset_token.sql
+|   |       |-- 005_customer_product_active_views.sql
+|   |       |-- 006_customers_products_access.sql
+|   |       |-- 007_customer_product_validation.sql
+|   |       |-- 008_customer_product_delete_checks.sql
+|   |       `-- README.md
 |   |-- scripts
 |   |   |-- migrate.js
 |   |   |-- seed.js
-|   |   `-- verify.js
+|   |   |-- verify.js
+|   |   `-- verify-delete-checks.js
 |   `-- seeds
 |       `-- 001_default_roles_modules_rights.sql
 `-- node_modules/                 (local only; ignored by Git)
 ```
 
-`db/migrations` is the numbered, forward-only PostgreSQL workflow. Migration
-001 creates the HOPE base tables, migration 002 adds the sample data, and later
-migrations add user management, password reset tokens, and Sprint 2
-customer/product access and validation. Keep the older `database/` SQL
-separate: `database/schema.sql` is a destructive bootstrap script, not part of
-this migration workflow. Do not copy it into or run it alongside this workflow
-without a reviewed migration plan.
+The repository contains two independent, numbered PostgreSQL migration
+streams. `db/migrations/` is the application stream; `db/migrations/hope/` is
+the standalone HOPE Sprint 2 database stream, including its sample data and
+customer/product rules. Use a separate development database for each stream:
+the runner deliberately rejects a database that contains migration history
+from the other stream. Keep the older `database/` SQL separate:
+`database/schema.sql` is a destructive bootstrap script, not part of either
+migration stream.
 
 Customer payment-term and product-unit lookup tables, input constraints,
 error codes, and verification are documented in
-[migrations/007_customer_product_validation.md](migrations/007_customer_product_validation.md).
+[migrations/hope/007_customer_product_validation.md](migrations/hope/007_customer_product_validation.md).
+Soft-delete and restore rules are in
+[migrations/hope/008_customer_product_delete_checks.md](migrations/hope/008_customer_product_delete_checks.md).
 
 ## Team database approach
 
@@ -82,7 +87,7 @@ Expected: Node reports `v20` or newer, npm reports its version, and `psql`
 reports PostgreSQL `16` or newer. If PowerShell blocks the `npm` shim on
 Windows, run the same npm commands below as `npm.cmd run ...`.
 
-### 2. Create the development database and app user
+### 2. Create separate development databases and the app user
 
 Open `psql` as the PostgreSQL administrator (`postgres` on a typical local
 installation):
@@ -100,10 +105,11 @@ server administrator.
 ```sql
 CREATE ROLE infoman_app LOGIN PASSWORD 'replace-with-a-strong-local-password';
 CREATE DATABASE infoman_project OWNER infoman_app;
+CREATE DATABASE infoman_hope OWNER infoman_app;
 \q
 ```
 
-Expected: `CREATE ROLE`, `CREATE DATABASE`, then the `psql` session closes.
+Expected: `CREATE ROLE`, two `CREATE DATABASE` results, then the `psql` session closes.
 If the role or database already exists, do not delete it blindly; ask the team
 or use the existing local setup.
 
@@ -134,9 +140,11 @@ node -e "require('node:fs').copyFileSync('.env.example', '.env')"
 Expected: no output and a new `.env` file. Open `.env` in a text editor, set
 `DB_PASSWORD` to the password for `infoman_app`, and keep `DB_ENV=development`,
 `DB_HOST=localhost`, `DB_PORT=5432`, and `DB_SSL=disable` for a standard local
-installation. Only set `DB_RESET_USER` and `DB_RESET_PASSWORD` if you intend
-to use the local reset command. `.env` is ignored by Git; never commit it or
-send its contents to teammates.
+installation. Set `DB_NAME=infoman_hope` when running the HOPE commands in
+this guide; use `DB_NAME=infoman_project` for the separate application
+database. Only set `DB_RESET_USER` and `DB_RESET_PASSWORD` if you intend to
+use the local reset command. `.env` is ignored by Git; never commit it or send
+its contents to teammates.
 
 ### 5. Install project dependencies
 
@@ -149,32 +157,32 @@ npm ci
 Expected: npm installs the locked `pg` and `dotenv` dependencies and finishes
 without errors.
 
-### 6. Apply migrations
+### 6. Choose one migration stream and apply it
 
 ```text
-npm run db:migrate
+npm run db:hope:status
+npm run db:hope:migrate
 ```
 
-The runner applies each pending numbered migration in its own transaction.
-Review each migration's preconditions and confirm the configured database is
-the intended development database before running this command. On a new
-project database, the expected output is:
+For the standalone HOPE Sprint 2 database, set `.env`'s `DB_NAME` to that
+database. On a new HOPE database, the migration output ends with:
 
 ```text
-Applied 001_hope_base_tables.sql
-Applied 002_hope_sample_data.sql
-Applied 003_user_management.sql
-Applied 004_password_reset_token.sql
-Applied 005_customer_product_active_views.sql
-Applied 006_customers_products_access.sql
-Applied 007_customer_product_validation.sql
-Migrations complete. Applied 7 migration(s).
+Applied 008_customer_product_delete_checks.sql
+Migrations complete. Applied 8 migration(s).
 ```
 
-### 7. Load seed data
+For the application stream, configure `DB_NAME` for its separate database and
+use `npm run db:application:status` and `npm run db:application:migrate`.
+The legacy `db:migrate` and `db:status` commands remain aliases for that
+application stream. That stream extends the application's existing Sprint 1
+schema and does not create the standalone HOPE tables; follow the application's
+schema setup before applying it. Never apply both streams to one database.
+
+### 7. Load HOPE seed data
 
 ```text
-npm run db:seed
+npm run db:hope:seed
 ```
 
 Expected:
@@ -189,8 +197,9 @@ Seeds are repeat-safe and run in filename order, each in its own transaction.
 ### 8. Verify migrations, sample data, and server version
 
 ```text
-npm run db:status
-npm run db:verify
+npm run db:hope:status
+npm run db:hope:verify
+npm run db:hope:verify:delete-checks
 ```
 
 Expected status after setup:
@@ -203,10 +212,11 @@ applied  004_password_reset_token.sql
 applied  005_customer_product_active_views.sql
 applied  006_customers_products_access.sql
 applied  007_customer_product_validation.sql
+applied  008_customer_product_delete_checks.sql
 Status complete. 0 pending.
 ```
 
-`db:verify` prints `PASS` lines for the guide fixture and role-based view
+`db:hope:verify` prints `PASS` lines for the guide fixture and role-based view
 checks. Expected key values: C-001..C-005 and P-001..P-005 are present; C-004
 and P-004 are Inactive; P-003 current price is 28.00; P-004 has no current
 price; sales totals are T-001 234.50, T-002 140.00, T-003 510.00; active sales
@@ -220,16 +230,23 @@ are rolled back.
 To confirm the connected database version, run `SHOW server_version;` in
 `psql` using the connection settings from `.env`. Expected: PostgreSQL `16` or
 newer. The status command lists migrations as `applied` or `pending` and ends
-with the number pending.
+with the number pending. The Task 04 verifier rolls back all test mutations
+and reports delete blockers, restore guards, audit stamps, hard-delete
+rejection, and the unchanged 884.50 active-sales total.
 
 ## Available commands
 
 | Command | Purpose |
 |---|---|
-| `npm run db:migrate` | Apply pending numbered SQL migrations in filename order |
-| `npm run db:status` | Show applied and pending migrations |
-| `npm run db:seed` | Run repeat-safe SQL seed files in filename order |
-| `npm run db:verify` | Verify sample data, prices, sales totals, role filters, and soft-delete guards |
+| `npm run db:application:migrate` | Apply application-stream migrations |
+| `npm run db:application:status` | Show application-stream migration status |
+| `npm run db:hope:migrate` | Apply standalone HOPE migrations |
+| `npm run db:hope:status` | Show HOPE migration status |
+| `npm run db:hope:seed` | Load repeat-safe HOPE role/module/right seed data |
+| `npm run db:hope:verify` | Verify HOPE fixtures, prices, totals, role filters, and constraints |
+| `npm run db:hope:verify:delete-checks` | Verify delete/restore rules and audit behavior; rollback test writes |
+| `npm run db:migrate` / `npm run db:status` | Backward-compatible aliases for the application stream |
+| `npm run db:seed` / `npm run db:verify` | Existing seed/verify aliases for the configured database |
 | `npm run db:seed:team` | Bootstrap teammate accounts from a local ignored CSV |
 | `npm run db:seed:demo` | Add optional development demo accounts |
 | `npm run db:issue-setup-links` | Issue password-setup links in development |

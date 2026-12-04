@@ -55,11 +55,11 @@ From the repository root, after configuring `.env` for a development
 PostgreSQL database:
 
 ```text
-npm run db:migrate
-npm run db:verify
+npm run db:hope:migrate
+npm run db:hope:verify
 ```
 
-`db:verify` creates temporary role actors inside a transaction, checks each
+`db:hope:verify` creates temporary role actors inside a transaction, checks each
 view's role filtering and visible columns, and rolls the test actors back.
 It also checks fixture IDs and statuses, current prices, sales totals, and
 rejects DELETE/TRUNCATE attempts inside savepoints that are rolled back.
@@ -85,6 +85,6 @@ Expected results on the provided fixture:
 
 The migration runner has no down-migration command. For a disposable local
 development database only, switch to the prior code revision and run
-`npm run db:reset`, then `npm run db:migrate` to rebuild from that revision.
+`npm run db:reset`, then `npm run db:hope:migrate` to rebuild from that revision.
 Do not reset the shared Supabase database. For a shared database, preserve
 the migration history and correct mistakes with a new forward migration.

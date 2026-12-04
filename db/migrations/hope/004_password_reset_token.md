@@ -2,7 +2,7 @@
 
 The migration creates `password_reset_token` for both first-time password
 setup and forgotten-password recovery. It depends on Task 3's `app_user` table
-and is applied by the normal `npm run db:migrate` command.
+and is applied by `npm run db:hope:migrate`.
 
 ## Design and expiry configuration
 
