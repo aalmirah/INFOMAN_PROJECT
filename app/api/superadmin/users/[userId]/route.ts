@@ -1,4 +1,5 @@
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { dispatchAccountEmailOutbox } from "@/lib/email/account-email-dispatcher";
 import {
   getSuperadminActor,
   isLastActiveSuperadmin,
@@ -57,6 +58,54 @@ async function syncErpAccount(
       message: error instanceof Error ? error.message : "Unknown error",
     });
     return json({ error: failureMessage }, 502);
+  }
+}
+
+async function markApprovalEmailReady(
+  supabase: ReturnType<typeof getSupabaseAdminClient>,
+  eventId: string,
+): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc(
+      "mark_account_approval_email_ready",
+      { p_event_id: eventId },
+    );
+    if (error) {
+      console.error("Approval email readiness update failed.", {
+        code: error.code,
+      });
+      return false;
+    }
+    if (data !== true) {
+      console.error("Approval email event was not marked ready.");
+      return false;
+    }
+    return true;
+  } catch {
+    console.error("Approval email readiness update failed unexpectedly.");
+    return false;
+  }
+}
+
+async function markApprovalEmailReadyAndDispatch(
+  supabase: ReturnType<typeof getSupabaseAdminClient>,
+  eventId: string,
+): Promise<void> {
+  if (!(await markApprovalEmailReady(supabase, eventId))) return;
+
+  try {
+    const summary = await dispatchAccountEmailOutbox();
+    console.info("Account approval email dispatch completed.", {
+      claimed: summary.claimed,
+      sent: summary.sent,
+      retryScheduled: summary.retryScheduled,
+      permanentlyFailed: summary.permanentlyFailed,
+      leaseLost: summary.leaseLost,
+    });
+  } catch {
+    console.error("Account approval email dispatch failed.", {
+      message: "The dispatcher could not complete.",
+    });
   }
 }
 
@@ -144,27 +193,44 @@ export async function POST(
         "The account is approved, but its ERP account could not be synchronized. Contact an administrator.",
         { firstName: target.first_name, lastName: target.last_name },
       );
-      return syncError ?? json({
+      if (syncError) return syncError;
+
+      const { data: pendingEvent, error: eventLookupError } = await supabase
+        .from("account_email_outbox")
+        .select("event_id")
+        .eq("profile_id_snapshot", userId)
+        .eq("profile_id", userId)
+        .eq("notification_type", "account_approved")
+        .eq("status", "awaiting_provisioning")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (eventLookupError) {
+        console.error("Approval email retry lookup failed.", {
+          code: eventLookupError.code,
+        });
+      } else if (typeof pendingEvent?.event_id === "string") {
+        await markApprovalEmailReadyAndDispatch(supabase, pendingEvent.event_id);
+      }
+
+      return json({
         success: true,
         message: "Account is approved and its ERP account is synchronized.",
       });
     }
 
-    const { data, error } = await supabase
-      .from("profiles")
-      .update({ approval_status: "approved", must_change_password: true })
-      .eq("id", userId)
-      .eq("role", "user")
-      .eq("approval_status", "pending")
-      .eq("is_active", true)
-      .eq("is_blocked", false)
-      .select("id")
-      .maybeSingle();
+    const { data: eventId, error } = await supabase.rpc(
+      "approve_pending_user_with_email",
+      {
+        p_actor_auth_user_id: result.actor.id,
+        p_target_auth_user_id: userId,
+      },
+    );
     if (error) {
       console.error("Approve failed.", { code: error.code });
       return json({ error: "Could not approve this account. Please try again." }, 502);
     }
-    if (!data) {
+    if (typeof eventId !== "string" || eventId.length === 0) {
       return json({ error: "This account is no longer pending approval." }, 409);
     }
     const syncError = await syncErpAccount(
@@ -176,6 +242,7 @@ export async function POST(
       { firstName: target.first_name, lastName: target.last_name },
     );
     if (syncError) return syncError;
+    await markApprovalEmailReadyAndDispatch(supabase, eventId);
     return json({ success: true, message: "Account approved." });
   }
 
@@ -183,19 +250,18 @@ export async function POST(
     if (target.role !== "user" || target.approval_status !== "pending") {
       return json({ error: "Only pending accounts can be rejected." }, 409);
     }
-    const { data, error } = await supabase
-      .from("profiles")
-      .update({ approval_status: "rejected" })
-      .eq("id", userId)
-      .eq("role", "user")
-      .eq("approval_status", "pending")
-      .select("id")
-      .maybeSingle();
+    const { data: eventId, error } = await supabase.rpc(
+      "reject_pending_user_with_email",
+      {
+        p_actor_auth_user_id: result.actor.id,
+        p_target_auth_user_id: userId,
+      },
+    );
     if (error) {
       console.error("Reject failed.", { code: error.code });
       return json({ error: "Could not reject this account. Please try again." }, 502);
     }
-    if (!data) {
+    if (typeof eventId !== "string" || eventId.length === 0) {
       return json({ error: "Only pending accounts can be rejected." }, 409);
     }
     return json({ success: true, message: "Account rejected. The user will be told on their next sign-in." });

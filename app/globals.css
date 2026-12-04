@@ -611,6 +611,22 @@
   padding: 3rem 0;
 }
 
+.showcase-content-landing {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.showcase-content-landing .showcase-intro {
+  max-width: 45rem;
+}
+
+.showcase-content-landing .showcase-intro h1 {
+  max-width: 40rem;
+}
+
+.showcase-content-landing .showcase-description {
+  max-width: 38rem;
+}
+
 .showcase-intro {
   max-width: 27rem;
 }
@@ -704,6 +720,87 @@
   box-shadow: 0 16px 35px rgb(28 69 79 / 17%);
 }
 
+.showcase-modal-layer {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 1rem;
+  overscroll-behavior: contain;
+}
+
+.showcase-modal-backdrop {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background: rgb(10 22 25 / 48%);
+  backdrop-filter: blur(5px);
+}
+
+.showcase-auth-modal {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 34rem);
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  box-shadow: 0 24px 70px rgb(10 22 25 / 35%);
+}
+
+.auth-route-modal {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(10 22 25 / 48%);
+  backdrop-filter: blur(5px);
+  overscroll-behavior: contain;
+}
+
+.auth-route-modal-content {
+  width: min(100%, 34rem);
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.auth-route-modal-content .auth-showcase {
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.auth-route-modal-content .auth-showcase::before,
+.auth-route-modal-content .auth-showcase::after,
+.auth-route-modal-content .showcase-nav,
+.auth-route-modal-content .showcase-content {
+  display: none;
+}
+
+.auth-route-modal-content .showcase-modal-layer {
+  position: static;
+  z-index: auto;
+  inset: auto;
+  display: block;
+  overflow: visible;
+  padding: 0;
+}
+
+.auth-route-modal-content .showcase-modal-backdrop {
+  display: none;
+}
+
+.auth-route-modal-content .showcase-auth-modal {
+  max-height: none;
+}
+
 .showcase-card-toolbar {
   display: flex;
   align-items: center;
@@ -738,6 +835,11 @@
 
 .showcase-card-close:hover {
   background: #eff7f8;
+}
+
+.showcase-card-close:focus-visible {
+  outline: 2px solid #397887;
+  outline-offset: 2px;
 }
 
 .showcase-card-heading {
@@ -2702,7 +2804,7 @@
   min-height: 100vh;
   overflow: hidden;
   background:
-    radial-gradient(circle at 88% 18%, rgb(252 175 193 / 28%), transparent 22rem),
+    radial-gradient(circle at 88% 18%, rgb(252 175 193 / 40%), transparent 22rem),
     radial-gradient(circle at 8% 52%, rgb(137 184 191 / 20%), transparent 20rem),
     var(--color-bg-cream);
 }
@@ -2712,6 +2814,7 @@
   z-index: 5;
   top: 0;
   width: 100%;
+  padding-inline: 0;
   border-bottom: 1px solid rgb(137 184 191 / 35%);
   background: rgb(255 255 255 / 94%);
   backdrop-filter: blur(12px);
@@ -2719,17 +2822,24 @@
 
 .landing-header-inner {
   display: flex;
-  width: min(100%, 90rem);
+  width: 100%;
+  max-width: none;
   min-height: 4.5rem;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   margin: 0 auto;
-  padding: var(--space-2) clamp(var(--space-4), 5vw, var(--space-8));
+  padding: var(--space-2) clamp(1rem, 2.2vw, 2rem);
 }
 
 .landing-header-inner .brand {
   flex: 0 0 auto;
+  color: var(--color-text-primary);
+}
+
+.landing-header-inner .brand-mark {
+  background: var(--color-pink);
+  color: var(--color-primary-700);
 }
 
 .landing-nav {
@@ -2755,18 +2865,20 @@
 
 .landing-register {
   padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: 0.65rem;
   text-decoration: none;
 }
 
 .landing-hero {
   display: grid;
   width: min(100%, 90rem);
-  min-height: min(40rem, calc(100vh - 4.5rem));
+  min-height: min(32rem, calc(100vh - 4.5rem));
   grid-template-columns: minmax(0, 1.1fr) minmax(20rem, 0.9fr);
   align-items: center;
   gap: clamp(var(--space-8), 7vw, 6rem);
   margin: 0 auto;
-  padding: clamp(var(--space-8), 8vw, 6rem) clamp(var(--space-4), 5vw, var(--space-8));
+  padding: clamp(2rem, 4vw, 3rem) clamp(var(--space-4), 5vw, var(--space-8));
 }
 
 .landing-copy {
@@ -2786,6 +2898,11 @@
   line-height: 1.04;
 }
 
+.landing-headline-accent {
+  background: linear-gradient(transparent 58%, rgb(252 175 193 / 66%) 58%);
+  color: var(--color-primary-700);
+}
+
 .landing-description {
   max-width: 39rem;
   margin: var(--space-6) 0 0;
@@ -2802,8 +2919,13 @@
 }
 
 .landing-actions a {
+  border-radius: 0.65rem;
   gap: var(--space-3);
   text-decoration: none;
+}
+
+.landing-actions .button-primary {
+  border: 0;
 }
 
 .button-outline {
@@ -2811,7 +2933,8 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-3) var(--space-6);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-teal-light);
+  border-radius: 0.65rem;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   text-decoration: none;
@@ -2835,27 +2958,32 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-border-subtle);
-  color: var(--color-text-primary);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-600);
+  color: var(--color-bg-surface);
+  font-size: 0.875rem;
 }
 
 .landing-preview-dot {
-  width: 0.7rem;
-  height: 0.7rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 0.5rem;
   border-radius: 50%;
-  background: var(--color-success-600);
-  box-shadow: 0 0 0 4px rgb(22 163 74 / 12%);
+  background: rgb(255 255 255 / 60%);
 }
 
 .landing-preview-window {
   margin-left: auto;
-  color: var(--color-text-disabled);
+  color: rgb(255 255 255 / 72%);
   letter-spacing: 0.15em;
 }
 
 .landing-preview-grid {
   display: grid;
+  min-height: 0;
+  position: static;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   padding-top: var(--space-4);
@@ -2886,6 +3014,21 @@
   line-height: 1.4;
 }
 
+.landing-preview-icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-50);
+  font-size: 1rem;
+}
+
+.landing-preview-tile:nth-child(2n) .landing-preview-icon,
+.landing-module-card:nth-child(2n) .landing-module-number {
+  background: rgb(252 175 193 / 35%);
+}
+
 .landing-preview-note {
   margin: var(--space-4) 0 0;
   color: var(--color-text-secondary);
@@ -2894,7 +3037,8 @@
 }
 
 .landing-modules {
-  padding: var(--space-8) clamp(var(--space-4), 5vw, var(--space-8)) var(--space-10);
+  display: block;
+  padding: var(--space-8) clamp(var(--space-4), 5vw, var(--space-8)) 4rem;
   background: var(--color-secondary-50);
 }
 
@@ -2906,6 +3050,7 @@
 
 .landing-section-heading {
   margin-bottom: var(--space-6);
+  text-align: center;
 }
 
 .landing-section-heading .eyebrow {
@@ -2935,12 +3080,14 @@
   min-width: 0;
   min-height: 15rem;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
   padding: var(--space-5);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
   background: var(--color-bg-surface);
   box-shadow: var(--shadow-sm);
+  text-align: center;
 }
 
 .landing-module-number {
@@ -2948,23 +3095,34 @@
   width: 2.5rem;
   height: 2.5rem;
   place-items: center;
-  border-radius: var(--radius-pill);
-  background: var(--color-primary-50);
+  border-radius: var(--radius-md);
+  background: rgb(137 184 191 / 28%);
   color: var(--color-primary-700);
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 1.15rem;
 }
 
 .landing-module-card h3 {
-  margin: var(--space-4) 0 var(--space-2);
+  margin: var(--space-3) 0 var(--space-2);
   font-size: 1.0625rem;
 }
 
 .landing-module-card p {
-  margin: 0 0 var(--space-4);
+  margin: 0;
   color: var(--color-text-secondary);
   font-size: 0.9rem;
   line-height: 1.5;
+}
+
+.landing-footer {
+  padding: var(--space-6) var(--page-gutter);
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.landing-footer p {
+  margin: 0;
+  font-size: 0.875rem;
 }
 
 .landing-module-card a {
@@ -3274,8 +3432,9 @@
 
 @media (max-width: 40rem) {
   .landing-header-inner {
+    width: 100%;
     min-height: 4rem;
-    padding-inline: var(--space-3);
+    padding-inline: var(--space-4);
   }
 
   .landing-header-inner .brand {

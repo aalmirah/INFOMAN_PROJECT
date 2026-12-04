@@ -84,7 +84,7 @@ export async function proxy(request: NextRequest) {
     isUserManagementRoute || isModuleRoute;
 
   if (!user) {
-    if (isProtectedRoute || pathname === "/") {
+    if (isProtectedRoute) {
       return redirectTo(
         request,
         response,
