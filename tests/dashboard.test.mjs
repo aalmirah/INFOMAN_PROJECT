@@ -120,11 +120,11 @@ test("statistics query only authorized tables and show empty and error states", 
   const { page, calls } = setup("user", [
     { code: "reports.product_master", module: "REPORTS" },
     { code: "reports.active_employees", module: "REPORTS" },
-  ], { product: 0, employee: "error" });
+  ], { product_active: 0, employee_active: "error" });
   const tree = nodes(await page());
   const statistics = tree.find((node) => typeof node?.type === "function" && node.type.name === "Statistics");
   const statNodes = nodes(await statistics.type(statistics.props));
-  assert.deepEqual(calls.map((call) => call.table), ["product", "employee"]);
+  assert.deepEqual(calls.map((call) => call.table), ["product_active", "employee_active"]);
   assert.deepEqual(calls.map((call) => call.filters), [
     [["is_deleted", false]], [["is_deleted", false], ["sepdate", null]],
   ]);
@@ -133,6 +133,49 @@ test("statistics query only authorized tables and show empty and error states", 
   assert.match(text, /Could not load count/);
   assert.match(text, /Not authorized/);
   assert.ok(statNodes.includes(0));
+});
+
+test("regular users see permitted active Customer and Product totals through active views", async () => {
+  const { page, calls } = setup("user", [
+    { code: "customers.view", module: "CUSTOMER" },
+    { code: "products.price_add", module: "PRODUCT" },
+  ], { customer_active: 7, product_active: 4 });
+  const tree = nodes(await page());
+  const statistics = tree.find((node) => typeof node?.type === "function" && node.type.name === "Statistics");
+  const statNodes = nodes(await statistics.type(statistics.props));
+  const cards = statNodes.filter((node) => node?.props?.className === "dashboard-stat-card");
+  const cardText = cards.map((card) =>
+    nodes(card).filter((value) => typeof value === "string" || typeof value === "number").join(" "),
+  );
+
+  assert.match(cardText[0], /Total Customers 7 Current total/);
+  assert.match(cardText[1], /Total Products 4 Current total/);
+  assert.match(cardText[2], /Total Sales — Not authorized/);
+  assert.deepEqual(calls.map((call) => call.table), ["customer_active", "product_active"]);
+  assert.deepEqual(calls.map((call) => call.id), ["custno", "prodcode"]);
+  assert.ok(calls.every((call) =>
+    call.options.count === "exact" &&
+    call.options.head === true &&
+    call.filters.some(([column, value]) => column === "is_deleted" && value === false),
+  ));
+});
+
+test("regular users without Customer or Product access cannot query those totals", async () => {
+  const { page, calls } = setup("user", [], {
+    customer_active: 7,
+    product_active: 4,
+  });
+  const tree = nodes(await page());
+  const statistics = tree.find((node) => typeof node?.type === "function" && node.type.name === "Statistics");
+  const statNodes = nodes(await statistics.type(statistics.props));
+  const cards = statNodes.filter((node) => node?.props?.className === "dashboard-stat-card");
+  const cardText = cards.map((card) =>
+    nodes(card).filter((value) => typeof value === "string" || typeof value === "number").join(" "),
+  );
+
+  assert.match(cardText[0], /Total Customers — Not authorized/);
+  assert.match(cardText[1], /Total Products — Not authorized/);
+  assert.deepEqual(calls, []);
 });
 
 test("Admin and Superadmin counts use all four filtered tables", async () => {
@@ -188,6 +231,8 @@ test("each business destination renders the matching protected module", () => {
     const route = compile(`../app/${path}/page.tsx`, {
       "react/jsx-runtime": jsx,
       "@/components/dashboard/module-page": { default: component },
+      "@/components/customers/customer-list": { default: () => null },
+      "@/components/products/product-list": { default: () => null },
     });
     const element = route.default();
     assert.equal(element.type, component);

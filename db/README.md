@@ -35,10 +35,13 @@ operating systems. No Docker is required.
 `-- node_modules/                 (local only; ignored by Git)
 ```
 
-The numbered PostgreSQL migrations define the HOPE tables, sample data,
-user-management objects, password reset tokens, and Sprint 2 customer/product
-access views and validation constraints. Keep the existing legacy SQL under
-`database/` unchanged; new schema changes belong in a new numbered migration.
+`db/migrations` is the numbered, forward-only PostgreSQL workflow. Migration
+001 creates the HOPE base tables, migration 002 adds the sample data, and later
+migrations add user management, password reset tokens, and Sprint 2
+customer/product access and validation. Keep the older `database/` SQL
+separate: `database/schema.sql` is a destructive bootstrap script, not part of
+this migration workflow. Do not copy it into or run it alongside this workflow
+without a reviewed migration plan.
 
 Customer payment-term and product-unit lookup tables, input constraints,
 error codes, and verification are documented in
@@ -152,7 +155,10 @@ without errors.
 npm run db:migrate
 ```
 
-Expected on a new project database:
+The runner applies each pending numbered migration in its own transaction.
+Review each migration's preconditions and confirm the configured database is
+the intended development database before running this command. On a new
+project database, the expected output is:
 
 ```text
 Applied 001_hope_base_tables.sql
@@ -212,7 +218,9 @@ negative prices, missing effective dates, and malformed codes. All test writes
 are rolled back.
 
 To confirm the connected database version, run `SHOW server_version;` in
-`psql`. Expected: PostgreSQL `16` or newer.
+`psql` using the connection settings from `.env`. Expected: PostgreSQL `16` or
+newer. The status command lists migrations as `applied` or `pending` and ends
+with the number pending.
 
 ## Available commands
 

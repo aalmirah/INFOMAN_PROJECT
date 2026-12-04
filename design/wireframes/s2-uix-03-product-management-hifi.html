@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Hope, Inc. ERP product management high-fidelity prototype">
+  <title>Product Management | Hope, Inc. ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --black: #000000; --pink: #FCAFC1; --teal: #3D7584; --light-teal: #89B8BF; --white: #FFFFFF; --surface: #F8F8F8; --line: #E2E2E2; --muted: #4F4F4F; --radius: 6px; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; overflow-x: hidden; }
+    body { margin: 0; background: var(--surface); color: var(--black); font: 400 14px/1.5 "DM Sans", sans-serif; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+    .app { display: grid; grid-template-columns: 208px minmax(0, 1fr); grid-template-rows: 68px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { position: sticky; top: 68px; grid-column: 1; grid-row: 2; display: flex; flex-direction: column; height: calc(100vh - 68px); padding: 24px 12px 16px; background: var(--teal); border-right: 1px solid var(--teal); color: var(--white); }
+    .navigation { display: grid; gap: 4px; padding-top: 0; }
+    .navigation > .nav-label:first-child { margin-top: 0; }
+    .nav-label { margin: 14px 10px 6px; color: var(--white); font-size: 11px; font-weight: 700; }
+    .nav-link { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: var(--radius); color: var(--white); text-decoration: none; font-weight: 500; }
+    .nav-link:hover { background: var(--light-teal); color: var(--black); }
+    .nav-link.active { background: var(--light-teal); color: var(--black); font-weight: 700; }
+    .nav-symbol { display: grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; font-size: 17px; line-height: 1; }
+    .profile { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 10px; margin-top: auto; padding: 16px 4px 0; border-top: 1px solid var(--light-teal); }
+    .profile-avatar { display: grid; width: 38px; height: 38px; place-items: center; border: 2px solid var(--pink); border-radius: 50%; background: var(--light-teal); color: var(--black); font-weight: 700; }
+    .profile-name { color: var(--white); font-weight: 700; overflow-wrap: anywhere; }
+    .profile-role { color: var(--white); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+    .logout { grid-column: 1 / -1; width: 100%; min-height: 44px; padding: 6px 12px; border: 0; border-radius: var(--radius); background: transparent; color: var(--white); font-size: 12px; font-weight: 700; text-align: left; }
+    .logout:hover { background: var(--light-teal); color: var(--black); }
+    .topbar { z-index: 1; grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: 208px minmax(0, 1fr) auto; align-items: center; min-height: 68px; border-bottom: 1px solid var(--line); background: var(--white); }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 12px; }
+    .topbar-brand { display: flex; align-items: center; gap: 9px; padding-left: 20px; color: var(--black); font: 700 14px/1.2 "DM Sans", sans-serif; text-transform: uppercase; white-space: nowrap; }
+    .brand-mark { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 1px solid var(--black); border-radius: 4px; font: 700 16px/1 "Space Grotesk", sans-serif; }
+    .topbar-title { grid-column: 2; padding-left: 36px; color: var(--black); font: 600 14px/1.2 "DM Sans", sans-serif; }
+    .role-badge { grid-column: 3; margin-right: 24px; padding: 6px 14px; border: 1.5px solid var(--teal); border-radius: 6px; background: var(--light-teal); color: var(--black); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+    .main { grid-column: 2; grid-row: 2; width: 100%; max-width: 1440px; min-width: 0; margin: 0 auto; padding: 36px; }
+    .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
+    .header-controls { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-left: auto; flex-shrink: 0; flex-wrap: nowrap; }
+    .eyebrow { margin: 0 0 6px; color: var(--teal); font-size: 12px; font-weight: 700; }
+    h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
+    h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+    .page-subtitle { margin: 8px 0 0; color: var(--muted); }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 15px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); color: var(--black); font-weight: 700; white-space: nowrap; }
+    .button:hover:not(:disabled) { border-color: var(--teal); background: var(--surface); }
+    .button.primary { border-color: var(--teal); background: var(--teal); color: var(--white); }
+    .button.primary:hover:not(:disabled) { border-color: var(--black); background: var(--black); }
+    .button.modal-primary { border-color: var(--teal); background: var(--teal); color: var(--white); }
+    .button.modal-primary:hover:not(:disabled) { border-color: var(--black); background: var(--black); }
+    .button.accent { border-color: var(--pink); background: var(--pink); color: var(--black); }
+    .button.accent:hover:not(:disabled) { border-color: var(--black); }
+    .button.compact { min-height: 34px; padding: 0 10px; font-size: 12px; }
+    .content-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+    .content-title { margin: 0; font-size: 17px; }
+    .content-meta { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 18px 0; }
+    .filters { display: flex; flex: 0 0 auto; gap: 4px; padding: 4px; border-radius: 999px; background: var(--line); }
+    .filter { min-height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--black); font-weight: 600; white-space: nowrap; }
+    .filter.active { border-color: var(--teal); background: var(--teal); color: var(--white); }
+    .filter-count { margin-left: 4px; color: var(--muted); font-size: 12px; }
+    .filter.active .filter-count { color: var(--white); }
+    .search { width: min(300px, 100%); min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); color: var(--black); }
+    .search::placeholder { color: var(--muted); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    table { width: 100%; min-width: 920px; border-collapse: collapse; text-align: left; }
+    th { padding: 13px 16px; background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+    td { padding: 16px; border-top: 1px solid var(--line); vertical-align: middle; }
+    tbody tr:hover { background: var(--surface); }
+    .product-code { color: var(--teal); font-weight: 700; white-space: nowrap; }
+    .product-name { font-weight: 400; }
+    .product-note { margin-top: 2px; color: var(--muted); font-size: 12px; }
+    .money { font-weight: 400; white-space: nowrap; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 9px; border: 1px solid var(--light-teal); border-radius: var(--radius); background: var(--white); color: var(--black); font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .badge.active { background: var(--light-teal); }
+    .badge.inactive { border-color: var(--pink); background: var(--pink); }
+    .stamp { min-width: 135px; color: var(--muted); font-size: 12px; }
+    .stamp strong, .stamp span { display: block; }
+    .stamp strong { color: var(--black); font-weight: 600; }
+    .row-actions { display: flex; gap: 6px; }
+    .empty { padding: 48px 20px; color: var(--muted); text-align: center; }
+    .table-footer { display: flex; justify-content: space-between; gap: 12px; padding: 15px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    .table-footer strong { color: var(--black); }
+    dialog { width: min(960px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--black); }
+    dialog::backdrop { background: rgba(0, 0, 0, .48); }
+    .dialog-small { width: min(580px, calc(100% - 32px)); }
+    #confirmDialog { width: min(480px, calc(100% - 32px)); }
+    .dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px; border-bottom: 1px solid var(--line); }
+    .dialog-header h2 { margin: 0; font-size: 21px; line-height: 1.25; }
+    .dialog-header p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .close { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); color: var(--black); font-size: 22px; line-height: 1; }
+    .dialog-body { padding: 24px; }
+    .history-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+    .user-history .history-toolbar { justify-content: flex-start; }
+    .history-toolbar h3 { margin: 0; font-size: 16px; }
+    .history-table { min-width: 620px; }
+    .field { display: block; margin-bottom: 16px; font-weight: 700; }
+    .field input, .field select { display: block; width: 100%; min-height: 48px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); color: var(--black); font-weight: 400; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+    .full { grid-column: 1 / -1; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+    .confirm-copy { margin: 0; color: var(--muted); }
+    .notice { position: fixed; right: 20px; bottom: 20px; z-index: 20; max-width: calc(100% - 40px); padding: 12px 16px; border: 1px solid var(--teal); border-radius: var(--radius); background: var(--white); color: var(--black); font-weight: 700; }
+    .notice[hidden] { display: none; }
+    @media (min-width: 601px) and (max-width: 1024px) {
+      html, body { width: 100%; overflow-x: hidden; }
+      .app { grid-template-columns: 200px minmax(0, 1fr); }
+      .sidebar { top: 68px; height: calc(100vh - 68px); }
+      .topbar { grid-template-columns: 200px minmax(0, 1fr) auto; }
+      .topbar-brand { padding-left: 16px; }
+      .topbar-title { padding-left: 24px; }
+      .role-badge { margin-right: 16px; }
+      .main { padding: 28px 24px; }
+      .toolbar { align-items: flex-start; flex-wrap: wrap; }
+      .viewport-frame dialog .table-wrap { overflow: visible; border: 0; background: transparent; }
+      .viewport-frame dialog .history-table { display: block; width: 100%; min-width: 0; }
+      .viewport-frame dialog .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+      .viewport-frame dialog .history-table tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .viewport-frame dialog .history-table tbody tr { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+      .viewport-frame dialog .history-table td { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 8px; border-top: 0; overflow-wrap: anywhere; }
+      .viewport-frame dialog .history-table td::before { color: var(--muted); content: attr(data-label); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+      .viewport-frame dialog .history-table td:last-child, .viewport-frame dialog .history-table td.empty { grid-column: 1 / -1; }
+      .viewport-frame dialog .history-table .stamp, .viewport-frame dialog .history-table .money { min-width: 0; white-space: normal; }
+    }
+    @media (max-width: 600px) {
+      .app { display: block; }
+      .sidebar { position: static; width: 100%; height: auto; min-height: 0; padding: 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .mobile-menu { display: inline-flex; min-width: 40px; padding: 0 10px; }
+      .topbar { display: flex; min-height: 64px; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; padding: 10px 16px; }
+      .topbar-brand { padding-left: 0; }
+      .topbar-title { padding-left: 0; }
+      .role-badge { margin-right: 0; }
+      .breadcrumb span { display: none; }
+      .main { padding: 24px 16px; }
+      .page-heading { align-items: stretch; flex-direction: column; gap: 16px; }
+      .page-heading .button { align-self: flex-start; }
+      .toolbar { align-items: stretch; flex-direction: column; }
+      .filters { align-self: flex-start; max-width: 100%; overflow-x: auto; }
+      .search { width: 100%; }
+      .dialog-header, .dialog-body { padding: 18px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .full { grid-column: auto; }
+      .button, .filter { min-height: 44px; }
+      .history-toolbar { align-items: stretch; flex-direction: column; }
+      .history-toolbar .button { min-height: 44px; }
+      dialog .table-wrap { overflow: visible; border: 0; background: transparent; }
+      dialog .history-table { display: block; width: 100%; min-width: 0; }
+      dialog .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+      dialog .history-table tbody { display: grid; grid-template-columns: 1fr; gap: 12px; }
+      dialog .history-table tbody tr { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+      dialog .history-table td { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 10px; border-top: 0; overflow-wrap: anywhere; }
+      dialog .history-table td::before { color: var(--muted); content: attr(data-label); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+      dialog .history-table td:last-child, dialog .history-table td.empty { grid-column: 1 / -1; }
+      dialog .history-table .stamp, dialog .history-table .money { min-width: 0; white-space: normal; }
+      dialog .history-table .button.compact { min-height: 44px; }
+      html, body { overflow-x: hidden; }
+    }
+    @media (min-width: 600px) and (max-width: 600.99px) {
+      .viewport-frame dialog .table-wrap { overflow: visible; border: 0; background: transparent; }
+      .viewport-frame dialog .history-table { display: block; width: 100%; min-width: 0; }
+      .viewport-frame dialog .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+      .viewport-frame dialog .history-table tbody { display: grid; grid-template-columns: 1fr; gap: 12px; }
+      .viewport-frame dialog .history-table tbody tr { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+      .viewport-frame dialog .history-table td { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 10px; border-top: 0; overflow-wrap: anywhere; }
+      .viewport-frame dialog .history-table td::before { color: var(--muted); content: attr(data-label); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+      .viewport-frame dialog .history-table td:last-child, .viewport-frame dialog .history-table td.empty { grid-column: 1 / -1; }
+      .viewport-frame dialog .history-table .stamp, .viewport-frame dialog .history-table .money { min-width: 0; white-space: normal; }
+    }
+    @media (max-width: 420px) { .topbar-left .breadcrumb, .topbar-right > label { display: none; } }
+    @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+    .frame-stack { display: flex; width: 100%; flex-direction: column; align-items: center; gap: 48px; padding: 16px; overflow-x: hidden; background: var(--surface); }
+    .viewport-frame { width: 100%; max-width: 1360px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
+    .viewport-frame[data-frame-size="tablet"] { width: min(768px, 100%); max-width: 768px; }
+    .viewport-frame[data-frame-size="mobile"] { width: min(390px, 100%); max-width: 390px; }
+    .viewport-label { margin: 0; padding: 10px 16px; background: var(--surface); color: var(--black); font: 700 13px/1.3 "DM Sans", sans-serif; }
+    .frame-canvas { width: 100%; margin: 0 auto; }
+    .frame-app { display: grid; width: 100%; min-height: 760px; grid-template-columns: 208px minmax(0, 1fr); grid-template-rows: 60px minmax(0, 1fr); }
+    .frame-app .sidebar { position: static; grid-column: 1; grid-row: 2; width: auto; height: auto; min-height: 760px; transform: none; visibility: visible; box-shadow: none; }
+    .frame-app .workspace, .frame-app .main { min-width: 0; }
+    .frame-app .brand { display: none; }
+    .frame-app .mobile-menu { display: none; }
+    .frame-app .topbar-left, .frame-app .topbar-right { display: flex; align-items: center; gap: 12px; }
+    .frame-app .topbar-left { min-width: 0; }
+    .frame-app .topbar-right { flex: 0 0 auto; }
+    .frame-app .topbar { grid-column: 1 / -1; grid-row: 1; grid-template-columns: 208px minmax(0, 1fr) auto; }
+    .frame-app .topbar-title { grid-column: 2; padding-left: 36px; color: var(--black); font: 600 14px/1.2 "DM Sans", sans-serif; }
+    .frame-app .topbar-brand { padding-left: 20px; }
+    .frame-app .role-badge { grid-column: 3; margin-right: 24px; }
+    .frame-app .role-badge { padding: 6px 14px; border: 1.5px solid var(--teal); border-radius: 6px; background: var(--light-teal); color: var(--black); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+    .frame-app .nav-link { color: var(--white); }
+    .frame-app .nav-link:hover { background: var(--light-teal); color: var(--black); }
+    .frame-app .nav-link.active { background: var(--light-teal); color: var(--black); }
+    .frame-app .nav-symbol { width: 22px; height: 22px; flex-basis: 22px; border: 0; border-radius: 0; font: 400 17px/1 "DM Sans", sans-serif; }
+    .frame-app .profile { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 10px; margin-top: auto; padding: 16px 4px 0; border-top: 1px solid var(--light-teal); }
+    .frame-app .profile-avatar { display: grid; width: 38px; height: 38px; place-items: center; border: 2px solid var(--pink); border-radius: 50%; background: var(--light-teal); color: var(--black); font-weight: 700; }
+    .frame-app .profile-name { color: var(--white); font-weight: 700; overflow-wrap: anywhere; }
+    .frame-app .profile-role { color: var(--white); font-size: 11px; font-weight: 700; }
+    .frame-app .logout { grid-column: 1 / -1; width: 100%; min-height: 44px; padding: 6px 12px; border: 0; border-radius: var(--radius); background: transparent; color: var(--white); font-size: 12px; font-weight: 700; text-align: left; }
+    .frame-app .topbar { flex-wrap: wrap; gap: 8px 12px; }
+    .frame-app .topbar-brand { font-size: 14px; }
+    .frame-app .page-heading .eyebrow, .frame-app .content-header, .frame-app .table-footer { display: none !important; }
+    .frame-app .table-wrap { min-width: 0; max-width: 100%; }
+    .frame-app .filters { flex: 0 0 auto; }
+    .frame-app .filter.active { border-color: var(--teal); background: var(--teal); color: var(--white); }
+    .frame-app .role-profile { color: var(--pink); }
+    .frame-app .table-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .viewport-frame .product-form-actions { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; }
+    .viewport-frame .product-form-actions .button:first-child { width: 100%; min-height: 44px; }
+    .viewport-frame .product-form-actions .button:last-child { width: 100%; min-width: 64px; min-height: 44px; justify-self: stretch; }
+    .viewport-frame .product-form-actions .button { min-width: 0; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app { grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: 60px minmax(0, 1fr); min-height: 720px; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .topbar { grid-template-columns: 190px minmax(0, 1fr) auto; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .sidebar { min-height: 720px; padding-inline: 12px; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .navigation { display: grid; min-width: 0; overflow: visible; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .nav-link { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .main { min-width: 0; padding: 24px; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .toolbar { flex-wrap: wrap; justify-content: flex-end; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .search { width: auto; min-width: 180px; flex: 1 1 200px; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .header-controls { gap: 4px; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .header-controls .search { width: 100px; min-width: 0; flex: 0 1 100px; padding-inline: 6px; font-size: 11px; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .header-controls .button { min-height: 32px; padding-inline: 5px; font-size: 11px; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .header-controls .filter { min-height: 32px; padding-inline: 4px; font-size: 11px; }
+    .viewport-frame[data-frame-size="desktop"] .frame-app .header-controls .search { width: 240px; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .table-wrap { overflow: visible; border: 0; background: transparent; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app table { display: block; width: 100%; min-width: 0; table-layout: auto; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app tbody tr { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    .viewport-frame[data-frame-size="tablet"] .frame-app td { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 8px; border-top: 0; overflow-wrap: anywhere; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app td::before { color: var(--muted); content: attr(data-label); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app td:last-child, .viewport-frame[data-frame-size="tablet"] .frame-app td.empty { grid-column: 1 / -1; }
+    .viewport-frame[data-frame-size="tablet"] .frame-app .product-code, .viewport-frame[data-frame-size="tablet"] .frame-app .money, .viewport-frame[data-frame-size="tablet"] .frame-app .stamp { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app { display: block; min-height: 0; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .sidebar { width: 100%; min-height: 0; padding: 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .navigation { display: grid; grid-template-columns: 1fr; gap: 4px; overflow: visible; padding-top: 12px; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .nav-link { min-height: 44px; white-space: normal; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .profile { margin-top: 16px; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .topbar { display: flex; min-height: 60px; justify-content: space-between; gap: 8px 12px; padding: 10px 16px; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .topbar-brand { padding-left: 0; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .topbar-title { padding-left: 0; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .role-badge { margin-right: 0; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .main { padding: 20px 16px; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .page-heading { align-items: stretch; flex-direction: column; gap: 12px; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .header-controls { align-items: stretch; flex-direction: column; width: 100%; gap: 12px; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .header-controls .button, .viewport-frame[data-frame-size="mobile"] .frame-app .search { width: 100%; min-height: 44px; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .filters { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .filter { min-width: 0; min-height: 44px; padding-inline: 6px; white-space: normal; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .table-wrap { overflow: visible; border: 0; background: transparent; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app table { display: block; width: 100%; min-width: 0; table-layout: auto; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app tbody { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app tbody tr { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    .viewport-frame[data-frame-size="mobile"] .frame-app td { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 10px; border-top: 0; overflow-wrap: anywhere; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app td::before { color: var(--muted); content: attr(data-label); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app td:last-child, .viewport-frame[data-frame-size="mobile"] .frame-app td.empty { grid-column: 1 / -1; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .product-code, .viewport-frame[data-frame-size="mobile"] .frame-app .money, .viewport-frame[data-frame-size="mobile"] .frame-app .stamp { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    .viewport-frame[data-frame-size="mobile"] .frame-app .button.compact { min-height: 44px; }
+    .viewport-frame dialog { max-width: calc(100% - 24px); max-height: calc(100vh - 24px); overflow-y: auto; }
+    .viewport-frame[data-frame-size="mobile"] dialog { width: min(366px, calc(100vw - 24px)); max-width: min(366px, calc(100vw - 24px)); }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-toolbar { align-items: stretch; flex-direction: column; }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-toolbar .button { min-height: 44px; }
+    .viewport-frame[data-frame-size="mobile"] dialog .table-wrap { overflow: visible; border: 0; background: transparent; }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-table { display: block; width: 100%; min-width: 0; }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-table tbody { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-table tbody tr { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-table td { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 10px; border-top: 0; overflow-wrap: anywhere; }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-table td::before { color: var(--muted); content: attr(data-label); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-table td:last-child, .viewport-frame[data-frame-size="mobile"] dialog .history-table td.empty { grid-column: 1 / -1; }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-table .stamp, .viewport-frame[data-frame-size="mobile"] dialog .history-table .money { min-width: 0; white-space: normal; }
+    .viewport-frame[data-frame-size="mobile"] dialog .history-table .button.compact { min-height: 44px; }
+    @media (max-width: 600px) {
+      .frame-stack { gap: 48px; padding: 12px; }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app { display: block; min-height: 0; }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app .sidebar { width: 100%; min-height: 0; padding: 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app .navigation { display: grid; grid-template-columns: 1fr; overflow: visible; padding-top: 12px; }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app .main { padding: 20px 16px; }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app .page-heading, .viewport-frame:not([data-frame-size="mobile"]) .frame-app .toolbar { align-items: stretch; flex-direction: column; gap: 12px; }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app .page-heading .button, .viewport-frame:not([data-frame-size="mobile"]) .frame-app .search { width: 100%; min-height: 44px; }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app .table-wrap { overflow: visible; border: 0; }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app table { display: block; min-width: 0; table-layout: auto; }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app tbody { display: grid; grid-template-columns: 1fr; gap: 12px; }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app td { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 10px; border-top: 0; overflow-wrap: anywhere; }
+      .viewport-frame:not([data-frame-size="mobile"]) .frame-app td:last-child { grid-column: 1 / -1; }
+    }
+    @media (min-width: 601px) and (max-width: 1024px) {
+      .frame-stack { padding: 16px 12px; }
+      .viewport-frame .table-wrap { overflow: visible; border: 0; }
+      .viewport-frame table { display: block; width: 100%; min-width: 0; table-layout: auto; }
+      .viewport-frame thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+      .viewport-frame tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .viewport-frame tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+      .viewport-frame td { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 8px; border-top: 0; overflow-wrap: anywhere; }
+      .viewport-frame td::before { color: var(--muted); content: attr(data-label); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+      .viewport-frame td:last-child, .viewport-frame td.empty { grid-column: 1 / -1; }
+    }
+    @media (max-width: 600px) { .frame-stack { padding: 12px; } .viewport-frame tbody { grid-template-columns: 1fr; } }
+    @media (min-width: 601px) and (max-width: 1024px) {
+      .viewport-frame .table-wrap { overflow: visible; border: 0; background: transparent; }
+      .viewport-frame .frame-app table { display: block; width: 100%; min-width: 0; table-layout: auto; }
+      .viewport-frame .frame-app thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+      .viewport-frame .frame-app tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .viewport-frame .frame-app tbody tr { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+      .viewport-frame .frame-app td { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 8px; border-top: 0; overflow-wrap: anywhere; }
+      .viewport-frame .frame-app td::before { color: var(--muted); content: attr(data-label); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+      .viewport-frame .frame-app .product-code, .viewport-frame .frame-app .money, .viewport-frame .frame-app .stamp { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+      .viewport-frame .frame-app td:last-child, .viewport-frame .frame-app td.empty { grid-column: 1 / -1; }
+    }
+    @media (min-width: 1025px) and (max-width: 1300px) { .frame-stack { padding-inline: 12px; } }
+    @media (min-width: 1025px) and (max-width: 1300px) {
+      .viewport-frame[data-frame-size="desktop"] table { min-width: 0; table-layout: fixed; }
+      .viewport-frame[data-frame-size="desktop"] th, .viewport-frame[data-frame-size="desktop"] td { padding-inline: 8px; overflow-wrap: anywhere; }
+      .viewport-frame[data-frame-size="desktop"] .product-code, .viewport-frame[data-frame-size="desktop"] .money, .viewport-frame[data-frame-size="desktop"] .stamp { min-width: 0; white-space: normal; }
+      .viewport-frame[data-frame-size="desktop"] .row-actions { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar"><span class="topbar-brand"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</span><span class="topbar-title">Product Management</span><span class="role-badge">SUPERADMIN</span></header>
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <nav class="navigation" aria-label="Modules">
+        <div class="nav-label">MAIN</div>
+        <a class="nav-link" href="#" data-nav><span class="nav-symbol" aria-hidden="true">📊</span>Dashboard</a>
+        <div class="nav-label">MODULES</div>
+        <a class="nav-link" href="#" data-nav><span class="nav-symbol" aria-hidden="true">👥</span>Customers</a>
+        <a class="nav-link active" href="#" aria-current="page"><span class="nav-symbol" aria-hidden="true">📦</span>Products</a>
+        <a class="nav-link" href="#" data-nav><span class="nav-symbol" aria-hidden="true">💼</span>Human Resources</a>
+        <a class="nav-link" href="#" data-nav><span class="nav-symbol" aria-hidden="true">📈</span>Sales</a>
+        <a class="nav-link" href="#" data-nav><span class="nav-symbol" aria-hidden="true">📋</span>Reports</a>
+        <div id="adminNavigation"><div class="nav-label">ADMINISTRATION</div><a class="nav-link" href="#" data-nav><span class="nav-symbol" aria-hidden="true">🔑</span>User Management</a></div>
+      </nav>
+      <div class="sidebar-footer"><div class="avatar" aria-hidden="true">S</div><div><div class="profile-name">SuperAdmin 1</div><div class="profile-role">SUPERADMIN</div></div><button class="logout" type="button">Logout</button></div>
+    </aside>
+      <main class="main">
+        <div class="page-heading"><h1>Product Management</h1><button class="button primary" id="addProduct" type="button"><span aria-hidden="true">+</span> Add Product</button></div>
+        <div class="toolbar"><div class="filters" id="filters" role="group" aria-label="Filter products by status"><button class="filter active" type="button" data-filter="Active" aria-pressed="true">Active <span class="filter-count" id="activeCount"></span></button><button class="filter" type="button" data-filter="Inactive" aria-pressed="false">Inactive <span class="filter-count" id="inactiveCount"></span></button><button class="filter" type="button" data-filter="All" aria-pressed="false">All <span class="filter-count" id="allCount"></span></button></div><input class="search" id="search" type="search" placeholder="Search products..." aria-label="Search products"></div>
+        <div class="table-wrap"><table aria-label="Product list"><thead id="productHead"></thead><tbody id="productRows"></tbody></table></div>
+      </main>
+  </div>
+
+  <dialog id="historyDialog" aria-labelledby="historyTitle">
+    <div class="dialog-header"><div><h2 id="historyTitle">Price History — P-001</h2><p id="historySubtitle">Industrial Widget A · Unit: pcs</p></div><button class="close" type="button" data-close="historyDialog" aria-label="Close price history">&times;</button></div>
+    <div class="dialog-body"><div class="history-toolbar"><div class="filters" id="priceFilters" role="group" aria-label="Filter price records"><button class="filter active" type="button" data-price-filter="Active" aria-pressed="true">Active</button><button class="filter" type="button" data-price-filter="Inactive" aria-pressed="false">Inactive</button><button class="filter" type="button" data-price-filter="All" aria-pressed="false">All</button></div><button class="button modal-primary" id="addPrice" type="button"><span aria-hidden="true">+</span> Add Price</button></div><div class="table-wrap" style="margin-top: 16px"><table class="history-table" aria-label="Price history"><thead><tr><th>EFFECTIVE DATE</th><th>UNIT PRICE</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
+  </dialog>
+  <dialog id="productDialog" class="dialog-small" aria-labelledby="productTitle">
+    <div class="dialog-header"><div><h2 id="productTitle">Add Product</h2><p id="productSubtitle">Enter new product details</p></div><button class="close" type="button" data-close="productDialog" aria-label="Close product form">&times;</button></div>
+    <form class="dialog-body" id="productForm"><div class="form-grid"><label class="field full">Product Code<input id="productCode" maxlength="40" placeholder="e.g. P-001" required></label><label class="field full">Description<input id="productDescription" maxlength="120" placeholder="Product description" required></label><label class="field full">Unit<input id="productUnit" maxlength="30" placeholder="e.g. pcs, box, kg, liter" required></label></div><div class="dialog-actions product-form-actions"><button class="button modal-primary" type="submit">Save Product</button><button class="button compact" type="button" data-close="productDialog">Cancel</button></div></form>
+  </dialog>
+  <dialog id="priceDialog" class="dialog-small" aria-labelledby="priceTitle">
+    <div class="dialog-header"><div><h2 id="priceTitle">Add Price</h2><p id="priceSubtitle">Set a new effective unit price</p></div><button class="close" type="button" data-close="priceDialog" aria-label="Close price form">&times;</button></div>
+    <form class="dialog-body" id="priceForm"><label class="field">Product Code<input id="priceProductCode" placeholder="P-001" required readonly></label><label class="field">Effective Date<input id="effectiveDate" type="text" inputmode="numeric" placeholder="mm/dd/yyyy" required></label><label class="field">Unit Price<input id="unitPrice" type="number" min="0" step="0.01" placeholder="0.00" required></label><div class="dialog-actions product-form-actions"><button class="button modal-primary" type="submit">Save Price</button><button class="button compact" type="button" data-close="priceDialog">Cancel</button></div></form>
+  </dialog>
+  <dialog id="confirmDialog" class="dialog-small" aria-labelledby="confirmTitle">
+    <div class="dialog-header"><h2 id="confirmTitle">Delete record?</h2><button class="close" type="button" data-close="confirmDialog" aria-label="Close confirmation">&times;</button></div>
+    <div class="dialog-body"><p class="confirm-copy" id="confirmMessage"></p><div class="dialog-actions"><button class="button" type="button" data-close="confirmDialog">Cancel</button><button class="button accent" id="confirmDelete" type="button">Delete</button></div></div>
+  </dialog>
+  <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+  <script>
+    const products = [
+      { id: 1, code: 'P-001', description: 'Industrial Widget A', unit: 'pcs', status: 'Active', stamp: 'CREATED system 2026-10-01 9:00 AM', date: '2026-10-01', prices: [
+        { id: 1, date: '2026-06-01', price: 13.75, status: 'Active', stamp: 'CREATED system 2026-06-01 8:00 AM' },
+        { id: 2, date: '2026-01-01', price: 12.50, status: 'Active', stamp: 'CREATED system 2026-01-01 8:00 AM' }
+      ] },
+      { id: 2, code: 'P-002', description: 'Steel Bracket Heavy', unit: 'pcs', status: 'Active', stamp: 'CREATED system 2026-10-02 10:00 AM', date: '2026-10-02', prices: [
+        { id: 3, date: '2026-10-02', price: 48.50, status: 'Active', stamp: 'CREATED system 2026-10-02 10:00 AM' }
+      ] },
+      { id: 3, code: 'P-003', description: 'Lubricant Oil 5L', unit: 'can', status: 'Active', stamp: 'EDITED user1 2026-10-13 1:01 PM', date: '2026-10-13', prices: [
+        { id: 4, date: '2026-10-13', price: 28.00, status: 'Active', stamp: 'EDITED user1 2026-10-13 1:01 PM' }
+      ] },
+      { id: 4, code: 'P-005', description: 'Copper Wire 2.5mm', unit: 'meter', status: 'Active', stamp: 'CREATED system 2026-10-05 3:00 PM', date: '2026-10-05', prices: [
+        { id: 5, date: '2026-10-05', price: 2.35, status: 'Active', stamp: 'CREATED system 2026-10-05 3:00 PM' }
+      ] }
+    ];
+    const byId = id => document.getElementById(id);
+    const escapeText = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+    const money = value => '$' + Number(value).toFixed(2);
+    const auditStamp = (action, actor, date = new Date()) => {
+      const hours = date.getHours();
+      const hour = hours % 12 || 12;
+      const minute = String(date.getMinutes()).padStart(2, '0');
+      const period = hours >= 12 ? 'PM' : 'AM';
+      return action + ' ' + actor + ' ' + date.toISOString().slice(0, 10) + ' ' + hour + ':' + minute + ' ' + period;
+    };
+    let nextId = 100;
+    let currentFilter = 'Active';
+    let selectedProduct = null;
+    let editedProduct = null;
+    let editedPrice = null;
+    let pendingDelete = null;
+    let noticeTimer;
+    function notify(message) { byId('notice').textContent = message; byId('notice').hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { byId('notice').hidden = true; }, 3000); }
+    function badge(status) { return '<span class="badge ' + status.toLowerCase() + '">' + status + '</span>'; }
+    function currentPrice(product) { const active = product.prices.filter(record => record.status === 'Active').sort((first, second) => second.date.localeCompare(first.date)); return active.length ? money(active[0].price) : 'Not set'; }
+    function renderProducts() {
+      const isUser = false;
+      const query = byId('search').value.trim().toLowerCase();
+      const visible = products.filter(product => (isUser || currentFilter === 'All' || product.status === currentFilter) && (product.code + ' ' + product.description + ' ' + product.account + ' ' + product.unit).toLowerCase().includes(query));
+      byId('filters').hidden = isUser;
+      byId('filters').style.display = isUser ? 'none' : '';
+      byId('activeCount').textContent = '(' + products.filter(product => product.status === 'Active').length + ')';
+      byId('inactiveCount').textContent = '(' + products.filter(product => product.status === 'Inactive').length + ')';
+      byId('allCount').textContent = '(' + products.length + ')';
+      byId('productHead').innerHTML = '<tr><th>PROD CODE</th><th>DESCRIPTION</th><th>UNIT</th><th>CURRENT PRICE</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr>';
+      byId('productRows').innerHTML = visible.map(product => '<tr><td class="product-code">' + escapeText(product.code) + '</td><td><div class="product-name">' + escapeText(product.description) + '</div></td><td>' + escapeText(product.unit) + '</td><td class="money">' + currentPrice(product) + '</td><td>' + badge(product.status) + '</td><td class="stamp"><strong>' + escapeText(product.stamp) + '</strong></td><td><div class="row-actions"><button class="button compact" type="button" data-history="' + product.id + '">Prices</button><button class="button compact" type="button" data-edit-product="' + product.id + '">Edit</button><button class="button compact" type="button" data-delete-product="' + product.id + '">Delete</button></div></td></tr>').join('') || '<tr><td class="empty" colspan="7">No products found.</td></tr>';
+    }
+    function renderHistory() {
+      byId('historyTitle').textContent = 'Price History — ' + selectedProduct.code;
+      byId('historySubtitle').textContent = selectedProduct.description + ' · Unit: ' + selectedProduct.unit;
+      byId('historyRows').innerHTML = selectedProduct.prices.map(record => '<tr><td data-label="EFFECTIVE DATE">' + escapeText(record.date) + '</td><td data-label="UNIT PRICE" class="money">' + money(record.price) + '</td><td data-label="STATUS">' + badge(record.status) + '</td><td data-label="STAMP" class="stamp"><strong>' + escapeText(record.stamp) + '</strong></td><td data-label="ACTIONS"><div class="row-actions"><button class="button compact" type="button" data-edit-price="' + record.id + '">Edit</button><button class="button compact" type="button" data-delete-price="' + record.id + '">Delete</button></div></td></tr>').join('') || '<tr><td class="empty" colspan="5">No price records yet.</td></tr>';
+    }
+    function openProduct(product) {
+      editedProduct = product;
+      byId('productForm').reset();
+      byId('productCode').setCustomValidity('');
+      byId('productTitle').textContent = product ? 'Edit Product' : 'Add Product';
+      byId('productSubtitle').textContent = product ? 'Update product details' : 'Enter new product details';
+      if (product) { byId('productCode').value = product.code; byId('productDescription').value = product.description; byId('productUnit').value = product.unit; }
+      byId('productDialog').showModal();
+    }
+    function openPrice(record) {
+      editedPrice = record;
+      byId('priceForm').reset();
+      byId('priceTitle').textContent = record ? 'Edit Price' : 'Add Price';
+      byId('priceSubtitle').textContent = record ? 'Update effective unit price' : 'Set a new effective unit price';
+      byId('priceProductCode').value = selectedProduct.code;
+      if (record) { byId('effectiveDate').value = record.date; byId('unitPrice').value = record.price.toFixed(2); }
+      byId('priceForm').querySelector('[type="submit"]').textContent = record ? 'Update Price' : 'Save Price';
+      byId('priceDialog').showModal();
+    }
+    function confirmRemoval(kind, record) {
+      pendingDelete = { kind, record };
+      byId('confirmTitle').textContent = kind === 'product' ? 'Delete product?' : 'Delete price record?';
+      byId('confirmMessage').textContent = kind === 'product' ? 'Delete ' + record.code + ' from the catalogue?' : 'Delete the price record effective ' + record.date + '?';
+      byId('confirmDialog').showModal();
+    }
+    byId('productRows').addEventListener('click', event => {
+      const target = event.target.closest('button');
+      if (!target) return;
+      const id = Number(target.dataset.history || target.dataset.editProduct || target.dataset.deleteProduct);
+      const product = products.find(item => item.id === id);
+      if (target.dataset.history) { selectedProduct = product; renderHistory(); byId('historyDialog').showModal(); }
+      if (target.dataset.editProduct) openProduct(product);
+      if (target.dataset.deleteProduct) confirmRemoval('product', product);
+    });
+    byId('historyRows').addEventListener('click', event => {
+      const target = event.target.closest('button');
+      if (!target) return;
+      const record = selectedProduct.prices.find(item => item.id === Number(target.dataset.editPrice || target.dataset.deletePrice));
+      if (target.dataset.editPrice) openPrice(record);
+      if (target.dataset.deletePrice) confirmRemoval('price', record);
+    });
+    byId('addProduct').addEventListener('click', () => openProduct(null));
+    byId('addPrice').addEventListener('click', () => openPrice(null));
+    byId('productForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const code = byId('productCode').value.trim();
+      const description = byId('productDescription').value.trim();
+      const unit = byId('productUnit').value.trim();
+      if (!code || !description || !unit) { notify('Complete all product fields.'); return; }
+      if (products.some(product => product !== editedProduct && product.code.toLowerCase() === code.toLowerCase())) { byId('productCode').setCustomValidity('Product code already exists.'); byId('productCode').reportValidity(); return; }
+      const details = { code, description, unit, status: editedProduct ? editedProduct.status : 'Active', stamp: auditStamp(editedProduct ? 'EDITED' : 'CREATED', editedProduct ? 'system' : 'system'), date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) };
+      if (editedProduct) Object.assign(editedProduct, details); else products.push({ id: nextId++, ...details, prices: [] });
+      byId('productDialog').close(); renderProducts(); notify(editedProduct ? 'Product updated.' : 'Product added.');
+    });
+    byId('productCode').addEventListener('input', () => byId('productCode').setCustomValidity(''));
+    byId('priceForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const details = { date: byId('effectiveDate').value, price: Number(byId('unitPrice').value), status: editedPrice ? editedPrice.status : 'Active', stamp: auditStamp(editedPrice ? 'EDITED' : 'CREATED', 'system') };
+      if (editedPrice) Object.assign(editedPrice, details); else selectedProduct.prices.push({ id: nextId++, ...details });
+      byId('priceDialog').close(); renderHistory(); renderProducts(); notify(editedPrice ? 'Price updated.' : 'Price added.');
+    });
+    byId('confirmDelete').addEventListener('click', () => {
+      const list = pendingDelete.kind === 'product' ? products : selectedProduct.prices;
+      list.splice(list.indexOf(pendingDelete.record), 1);
+      byId('confirmDialog').close();
+      if (pendingDelete.kind === 'price') renderHistory();
+      renderProducts(); notify(pendingDelete.kind === 'product' ? 'Product deleted.' : 'Price record deleted.');
+    });
+    document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => byId(button.dataset.close).close()));
+    document.querySelectorAll('[data-filter]').forEach(button => button.addEventListener('click', () => { currentFilter = button.dataset.filter; document.querySelectorAll('[data-filter]').forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); }); renderProducts(); }));
+    byId('search').addEventListener('input', renderProducts);
+    document.querySelectorAll('[data-nav]').forEach(link => link.addEventListener('click', event => event.preventDefault()));
+    renderProducts();
+  </script>
+  <script>
+    (() => {
+      const sourceApp = document.querySelector('body > .app');
+      const sourceDialogs = ['historyDialog', 'productDialog', 'priceDialog', 'confirmDialog'].map(id => document.getElementById(id));
+      const roles = [
+        { key: 'SUPERADMIN', profile: 'SuperAdmin 1', initial: 'S', administration: true },
+        { key: 'ADMIN', profile: 'Admin 1', initial: 'A', administration: true },
+        { key: 'USER', profile: 'User 1', initial: 'U', administration: false }
+      ];
+      const sizes = [
+        { key: 'desktop', label: 'Desktop', width: 1360 },
+        { key: 'tablet', label: 'Tablet (768px)', width: 768 },
+        { key: 'mobile', label: 'Mobile (390px)', width: 390 }
+      ];
+      const stack = document.createElement('div');
+      stack.className = 'frame-stack';
+
+      function namespaceIds(root, prefix) {
+        const ids = new Map();
+        const elements = [...(root.hasAttribute('id') ? [root] : []), ...root.querySelectorAll('[id]')];
+        elements.forEach(element => {
+          ids.set(element.id, prefix + '-' + element.id);
+          element.id = prefix + '-' + element.id;
+        });
+        [root, ...root.querySelectorAll('*')].forEach(element => {
+          ['aria-labelledby', 'aria-describedby', 'aria-controls', 'data-close'].forEach(attribute => {
+            const value = element.getAttribute(attribute);
+            if (value) element.setAttribute(attribute, value.split(/\s+/).map(id => ids.get(id) || id).join(' '));
+          });
+        });
+      }
+
+      function escapeCell(value) {
+        return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+      }
+
+      function buildFrame(role, size) {
+        const prefix = role.key.toLowerCase() + '-' + size.key;
+        const frame = document.createElement('section');
+        frame.className = 'viewport-frame';
+        frame.dataset.roleFrame = role.key.toLowerCase();
+        frame.dataset.frameSize = size.key;
+        frame.setAttribute('aria-label', role.key + ' ' + size.label + ' Product Management page');
+        const label = document.createElement('h2');
+        label.className = 'viewport-label';
+        label.textContent = role.key + ' — ' + size.label;
+        const canvas = document.createElement('div');
+        canvas.className = 'frame-canvas';
+        const app = sourceApp.cloneNode(true);
+        app.classList.add('frame-app');
+        namespaceIds(app, prefix);
+        const navigation = app.querySelector('.navigation');
+        navigation.innerHTML = '<div class="nav-label">MAIN</div><a class="nav-link" href="#"><span class="nav-symbol" aria-hidden="true">📊</span>Dashboard</a><div class="nav-label">MODULES</div><a class="nav-link" href="#"><span class="nav-symbol" aria-hidden="true">👥</span>Customers</a><a class="nav-link active" href="#" aria-current="page"><span class="nav-symbol" aria-hidden="true">📦</span>Products</a><a class="nav-link" href="#"><span class="nav-symbol" aria-hidden="true">💼</span>Human Resources</a><a class="nav-link" href="#"><span class="nav-symbol" aria-hidden="true">📈</span>Sales</a><a class="nav-link" href="#"><span class="nav-symbol" aria-hidden="true">📋</span>Reports</a>' + (role.administration ? '<div><div class="nav-label">ADMINISTRATION</div><a class="nav-link" href="#"><span class="nav-symbol" aria-hidden="true">🔑</span>User Management</a></div>' : '');
+        const sidebar = app.querySelector('.sidebar');
+        const profile = document.createElement('div');
+        profile.className = 'profile';
+        profile.innerHTML = '<div class="profile-avatar" aria-hidden="true">' + role.initial + '</div><div><div class="profile-name">' + role.profile + '</div><div class="profile-role">' + role.key + '</div></div><button class="logout" type="button">Logout</button>';
+        sidebar.querySelector('.sidebar-footer').replaceWith(profile);
+        const topbar = app.querySelector('.topbar');
+        topbar.innerHTML = '<span class="topbar-brand"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</span><span class="topbar-title">Product Management</span><span class="role-badge">' + role.key + '</span>';
+        app.querySelector('.page-heading .eyebrow')?.remove();
+        app.querySelector('.content-header')?.remove();
+        app.querySelector('.table-footer')?.remove();
+        app.querySelector('.page-heading h1').textContent = 'Product Management';
+        const pageHeading = app.querySelector('.page-heading');
+        const toolbar = app.querySelector('.toolbar');
+        const controls = document.createElement('div');
+        controls.className = 'header-controls';
+        if (role.key === 'USER') toolbar.querySelector('.filters')?.remove();
+        controls.append(...toolbar.children);
+        controls.append(pageHeading.querySelector('.button.primary'));
+        pageHeading.append(controls);
+        toolbar.remove();
+        canvas.append(app);
+        const dialogs = {};
+        sourceDialogs.forEach(sourceDialog => {
+          const dialog = sourceDialog.cloneNode(true);
+          namespaceIds(dialog, prefix);
+          if (role.key === 'USER' && dialog.id.endsWith('-historyDialog')) {
+            dialog.classList.add('user-history');
+            dialog.querySelector('[id$="-priceFilters"]').remove();
+            dialog.querySelector('.history-table thead tr').innerHTML = '<th>EFFECTIVE DATE</th><th>UNIT PRICE</th><th>ACTIONS</th>';
+          }
+          if (dialog.id.endsWith('-productDialog')) {
+            const form = dialog.querySelector('form');
+            const actions = form.querySelector('.dialog-actions');
+            const cancel = actions.querySelector('[data-close]');
+            const submit = actions.querySelector('[type="submit"]');
+            cancel.classList.add('compact');
+            actions.classList.add('product-form-actions');
+            actions.replaceChildren(submit, cancel);
+          }
+          dialogs[dialog.id.split('-').slice(-1)[0]] = dialog;
+          canvas.append(dialog);
+        });
+        const notice = document.createElement('div');
+        notice.className = 'notice';
+        notice.setAttribute('role', 'status');
+        notice.setAttribute('aria-live', 'polite');
+        notice.hidden = true;
+        canvas.append(notice);
+        frame.append(label, canvas);
+        stack.append(frame);
+
+        const list = products.map(product => ({ ...product, prices: product.prices.map(price => ({ ...price })) }));
+        const search = app.querySelector('.search');
+        const filters = [...app.querySelectorAll('[data-filter]')];
+        const tableHead = app.querySelector('thead');
+        const tableBody = app.querySelector('tbody');
+        const productDialog = dialogs.productDialog;
+        const historyDialog = dialogs.historyDialog;
+        const priceDialog = dialogs.priceDialog;
+        const confirmDialog = dialogs.confirmDialog;
+        const priceFilterButtons = [...historyDialog.querySelectorAll('[data-price-filter]')];
+        const productFormFrame = productDialog.querySelector('form');
+        const productCode = productFormFrame.querySelector('[id$="productCode"]');
+        const productDescription = productFormFrame.querySelector('[id$="productDescription"]');
+        const productUnit = productFormFrame.querySelector('[id$="productUnit"]');
+        let currentFilter = 'Active';
+        let currentPriceFilter = 'Active';
+        let selectedProduct = null;
+        let editedProduct = null;
+        let editedPrice = null;
+        let pendingDelete = null;
+        let nextProductId = Math.max(100, ...list.map(product => product.id + 1));
+        let nextPriceId = Math.max(1000, ...list.flatMap(product => product.prices.map(price => price.id + 1)));
+        let noticeTimer;
+
+        const moneyValue = value => '$' + Number(value).toFixed(2);
+        const currentPriceValue = product => {
+          const active = product.prices.filter(price => price.status === 'Active').sort((first, second) => second.date.localeCompare(first.date));
+          return active.length ? moneyValue(active[0].price) : 'Not set';
+        };
+        const statusBadge = status => '<span class="badge ' + status.toLowerCase() + '">' + escapeCell(status) + '</span>';
+        const notifyFrame = message => {
+          notice.textContent = message;
+          notice.hidden = false;
+          clearTimeout(noticeTimer);
+          noticeTimer = setTimeout(() => { notice.hidden = true; }, 3000);
+        };
+
+        function renderProductsFrame() {
+          const query = search.value.trim().toLowerCase();
+          const visible = list.filter(product => (role.key === 'USER' || currentFilter === 'All' || product.status === currentFilter) && (product.code + ' ' + product.description + ' ' + product.account + ' ' + product.unit).toLowerCase().includes(query));
+          const userColumns = role.key === 'USER';
+          tableHead.innerHTML = '<tr><th>PROD CODE</th><th>DESCRIPTION</th><th>UNIT</th><th>CURRENT PRICE</th>' + (userColumns ? '' : '<th>STATUS</th><th>STAMP</th>') + '<th>ACTIONS</th></tr>';
+          tableBody.innerHTML = visible.map(product => '<tr><td data-label="PROD CODE" class="product-code">' + escapeCell(product.code) + '</td><td data-label="DESCRIPTION"><div class="product-name">' + escapeCell(product.description) + '</div></td><td data-label="UNIT">' + escapeCell(product.unit) + '</td><td data-label="CURRENT PRICE" class="money">' + currentPriceValue(product) + '</td>' + (userColumns ? '' : '<td data-label="STATUS">' + statusBadge(product.status) + '</td><td data-label="STAMP" class="stamp"><strong>' + escapeCell(product.stamp) + '</strong></td>') + '<td data-label="ACTIONS"><div class="row-actions"><button class="button compact" type="button" data-frame-history="' + product.id + '">Prices</button><button class="button compact" type="button" data-frame-edit-product="' + product.id + '">Edit</button><button class="button compact" type="button" data-frame-delete-product="' + product.id + '">Delete</button></div></td></tr>').join('') || '<tr><td class="empty" colspan="' + (userColumns ? '5' : '7') + '">No products found.</td></tr>';
+          if (role.key !== 'USER') {
+            app.querySelector('[data-filter="Active"] .filter-count').textContent = '(' + list.filter(product => product.status === 'Active').length + ')';
+            app.querySelector('[data-filter="Inactive"] .filter-count').textContent = '(' + list.filter(product => product.status === 'Inactive').length + ')';
+            app.querySelector('[data-filter="All"] .filter-count').textContent = '(' + list.length + ')';
+          }
+        }
+
+        function renderHistoryFrame() {
+          historyDialog.querySelector('#' + prefix + '-historyTitle').textContent = 'Price History — ' + selectedProduct.code;
+          historyDialog.querySelector('#' + prefix + '-historySubtitle').textContent = selectedProduct.description + ' · Unit: ' + selectedProduct.unit;
+          const userHistory = role.key === 'USER';
+          const visiblePrices = userHistory ? selectedProduct.prices : selectedProduct.prices.filter(record => currentPriceFilter === 'All' || record.status === currentPriceFilter);
+          historyDialog.querySelector('#' + prefix + '-historyRows').innerHTML = visiblePrices.map(record => '<tr><td data-label="EFFECTIVE DATE">' + escapeCell(record.date) + '</td><td data-label="UNIT PRICE" class="money">' + moneyValue(record.price) + '</td>' + (userHistory ? '' : '<td data-label="STATUS">' + statusBadge(record.status) + '</td><td data-label="STAMP" class="stamp"><strong>' + escapeCell(record.stamp) + '</strong></td>') + '<td data-label="ACTIONS"><div class="row-actions"><button class="button compact" type="button" data-frame-edit-price="' + record.id + '">Edit</button><button class="button compact" type="button" data-frame-delete-price="' + record.id + '">Delete</button></div></td></tr>').join('') || '<tr><td class="empty" colspan="' + (userHistory ? '3' : '5') + '">No price records yet.</td></tr>';
+        }
+
+        function openProductFrame(product) {
+          editedProduct = product;
+          productFormFrame.reset();
+          productCode.setCustomValidity('');
+          productDialog.querySelector('h2').textContent = product ? 'Edit Product' : 'Add Product';
+          productDialog.querySelector('.dialog-header p').textContent = product ? 'Update product details' : 'Enter new product details';
+          productFormFrame.querySelector('[type="submit"]').textContent = product ? 'Update Product' : 'Save Product';
+          productCode.value = product ? product.code : '';
+          productDescription.value = product ? product.description : '';
+          productUnit.value = product ? product.unit : '';
+          productDialog.showModal();
+        }
+
+        function openPriceFrame(record) {
+          editedPrice = record;
+          const priceForm = priceDialog.querySelector('form');
+          priceForm.reset();
+          priceDialog.querySelector('h2').textContent = record ? 'Edit Price' : 'Add Price';
+          priceDialog.querySelector('#' + prefix + '-priceSubtitle').textContent = record ? 'Update effective unit price' : 'Set a new effective unit price';
+          priceForm.querySelector('#' + prefix + '-priceProductCode').value = selectedProduct.code;
+          priceForm.querySelector('[type="submit"]').textContent = record ? 'Update Price' : 'Save Price';
+          if (record) {
+            priceForm.querySelector('[id$="effectiveDate"]').value = record.date;
+            priceForm.querySelector('[id$="unitPrice"]').value = record.price.toFixed(2);
+          }
+          priceDialog.showModal();
+        }
+
+        function confirmDeleteFrame(kind, record) {
+          pendingDelete = { kind, record };
+          confirmDialog.querySelector('h2').textContent = kind === 'product' ? 'Delete product?' : 'Delete price record?';
+          confirmDialog.querySelector('.confirm-copy').textContent = kind === 'product' ? 'Delete ' + record.code + ' from the catalogue?' : 'Delete the price record effective ' + record.date + '?';
+          confirmDialog.showModal();
+        }
+
+        app.querySelector('.page-heading .button.primary').addEventListener('click', () => openProductFrame(null));
+        search.addEventListener('input', renderProductsFrame);
+        filters.forEach(button => button.addEventListener('click', () => {
+          currentFilter = button.dataset.filter;
+          filters.forEach(item => {
+            item.classList.toggle('active', item === button);
+            item.setAttribute('aria-pressed', String(item === button));
+          });
+          renderProductsFrame();
+        }));
+        app.querySelectorAll('.sidebar .nav-link').forEach(link => link.addEventListener('click', event => event.preventDefault()));
+        tableBody.addEventListener('click', event => {
+          const button = event.target.closest('button');
+          if (!button) return;
+          const product = list.find(item => item.id === Number(button.dataset.frameHistory || button.dataset.frameEditProduct || button.dataset.frameDeleteProduct));
+          if (button.dataset.frameHistory) { selectedProduct = product; renderHistoryFrame(); historyDialog.showModal(); }
+          if (button.dataset.frameEditProduct) openProductFrame(product);
+          if (button.dataset.frameDeleteProduct) confirmDeleteFrame('product', product);
+        });
+        historyDialog.querySelector('[id$="addPrice"]').addEventListener('click', () => openPriceFrame(null));
+        priceFilterButtons.forEach(button => button.addEventListener('click', () => {
+          currentPriceFilter = button.dataset.priceFilter;
+          priceFilterButtons.forEach(item => {
+            item.classList.toggle('active', item === button);
+            item.setAttribute('aria-pressed', String(item === button));
+          });
+          if (selectedProduct) renderHistoryFrame();
+        }));
+        historyDialog.querySelector('[id$="historyRows"]').addEventListener('click', event => {
+          const button = event.target.closest('button');
+          if (!button) return;
+          const record = selectedProduct.prices.find(item => item.id === Number(button.dataset.frameEditPrice || button.dataset.frameDeletePrice));
+          if (button.dataset.frameEditPrice) openPriceFrame(record);
+          if (button.dataset.frameDeletePrice) confirmDeleteFrame('price', record);
+        });
+        productFormFrame.addEventListener('submit', event => {
+          event.preventDefault();
+          const code = productCode.value.trim();
+          const description = productDescription.value.trim();
+          const unit = productUnit.value.trim();
+          if (!code || !description || !unit) return;
+          if (list.some(product => product !== editedProduct && product.code.toLowerCase() === code.toLowerCase())) {
+            productCode.setCustomValidity('Product code already exists.');
+            productCode.reportValidity();
+            return;
+          }
+          const details = { code, description, unit, status: editedProduct ? editedProduct.status : 'Active', stamp: auditStamp(editedProduct ? 'EDITED' : 'CREATED', 'system'), date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) };
+          if (editedProduct) Object.assign(editedProduct, details);
+          else list.push({ id: nextProductId++, ...details, prices: [] });
+          productDialog.close();
+          renderProductsFrame();
+          notifyFrame(editedProduct ? 'Product updated.' : 'Product added.');
+        });
+        productCode.addEventListener('input', () => productCode.setCustomValidity(''));
+        priceDialog.querySelector('form').addEventListener('submit', event => {
+          event.preventDefault();
+          const priceForm = priceDialog.querySelector('form');
+          const details = { date: priceForm.querySelector('[id$="effectiveDate"]').value, price: Number(priceForm.querySelector('[id$="unitPrice"]').value), status: editedPrice ? editedPrice.status : 'Active', stamp: auditStamp(editedPrice ? 'EDITED' : 'CREATED', 'system') };
+          if (editedPrice) Object.assign(editedPrice, details);
+          else selectedProduct.prices.push({ id: nextPriceId++, ...details });
+          priceDialog.close();
+          renderHistoryFrame();
+          renderProductsFrame();
+          notifyFrame(editedPrice ? 'Price updated.' : 'Price added.');
+        });
+        confirmDialog.querySelector('[id$="confirmDelete"]').addEventListener('click', () => {
+          const targetList = pendingDelete.kind === 'product' ? list : selectedProduct.prices;
+          targetList.splice(targetList.indexOf(pendingDelete.record), 1);
+          confirmDialog.close();
+          if (pendingDelete.kind === 'price') renderHistoryFrame();
+          renderProductsFrame();
+          notifyFrame(pendingDelete.kind === 'product' ? 'Product deleted.' : 'Price record deleted.');
+        });
+        canvas.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => canvas.querySelector('#' + CSS.escape(button.dataset.close)).close()));
+        renderProductsFrame();
+        return frame;
+      }
+
+      const frames = [];
+      roles.forEach(role => sizes.forEach(size => frames.push(buildFrame(role, size))));
+      document.body.replaceChildren(stack);
+    })();
+  </script>
+</body>
+</html>

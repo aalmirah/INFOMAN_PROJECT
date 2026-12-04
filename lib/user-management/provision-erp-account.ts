@@ -16,6 +16,9 @@ type ProvisionErpAccountOptions = {
   profileRole: ProfileRole;
   status: ErpAccountStatus;
   isBlocked?: boolean;
+  email?: string;
+  firstName?: string | null;
+  lastName?: string | null;
 };
 
 function metadataValue(metadata: Record<string, unknown>, keys: string[]) {
@@ -50,6 +53,9 @@ export async function ensureErpAccount({
   profileRole,
   status,
   isBlocked,
+  email: requestedEmail,
+  firstName: requestedFirstName,
+  lastName: requestedLastName,
 }: ProvisionErpAccountOptions): Promise<void> {
   const supabase = getSupabaseAdminClient();
   const { data: authData, error: authError } =
@@ -60,10 +66,7 @@ export async function ensureErpAccount({
     throw new Error("Could not retrieve the user from Supabase Auth.");
   }
 
-  const email =
-    typeof authUser.email === "string"
-      ? authUser.email.trim().toLowerCase()
-      : "";
+  const email = (requestedEmail ?? authUser.email ?? "").trim().toLowerCase();
   if (!email) {
     throw new Error("The Auth user does not have an email address.");
   }
@@ -72,7 +75,15 @@ export async function ensureErpAccount({
     authUser.user_metadata && typeof authUser.user_metadata === "object"
       ? (authUser.user_metadata as Record<string, unknown>)
       : {};
-  const { firstName, lastName } = namesFromMetadata(metadata);
+  const metadataNames =
+    requestedFirstName?.trim() && requestedLastName?.trim()
+      ? {
+          firstName: requestedFirstName.trim(),
+          lastName: requestedLastName.trim(),
+        }
+      : namesFromMetadata(metadata);
+  const firstName = requestedFirstName?.trim() || metadataNames.firstName;
+  const lastName = requestedLastName?.trim() || metadataNames.lastName;
 
   const erpRoleName = ERP_ROLE_NAMES[profileRole];
   if (!erpRoleName) {

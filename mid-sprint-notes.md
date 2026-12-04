@@ -35,3 +35,25 @@ PR status below was checked against GitHub, the project board, and the current `
 - Helped identify and resolve conflict markers in `app/globals.css` and `proxy.ts` using VS Code and GitHub Web Editor workflows.
 - Guided process termination for port conflicts and dependency syncs (`@supabase/ssr`).
 - Confirmed database seeding and registration write checks against the Supabase development environment.
+
+
+---------------------------------------------------------------------------------------------------------------
+
+
+## Sprint 2 Mid-Sprint Check & Impediment Log (`S2-SM-03` / Issue #69)
+**As of:** 2026-11-30
+
+### Active Branches & Pull Request Progress
+- Checked active Sprint 2 branches and pull requests, including `DEV-04` product list/search/filter work (PR#112) and Sprint 1 retro follow-up documentation (`docs/s2-sm-02-retro-followup` for Issue #68).
+- Verified task scope boundaries so read-only list/search/filter work is reviewed cleanly separate from create/edit/delete CRUD tasks.
+
+### Roadblocks, Merge Conflicts & Environment Notes
+- **Merge conflicts & branch state:** No blocking merge conflicts on active branches; keep branches synced with `main` before merging.
+- **Test data & feature scope:** Product baseline currently has active records (`0` inactive), and delete/CRUD actions belong to separate upcoming tasks rather than `DEV-04`.
+- **Database & tooling:** No unaddressed local tooling blockers reported for ongoing review and documentation updates.
+
+### Impediment Log
+| ID | Area | Issue / Observation | Status | Next Action |
+| :--- | :--- | :--- | :--- | :--- |
+| IMP-S2-01 | Scope & QA | Inactive/soft-delete states depend on test data and future CRUD/delete tasks | Monitored | Document scope clearly on PRs and verify in follow-up tasks |
+| IMP-S2-02 | Workflow | Board and issue statuses need timely updates after PR merges | Active | Check off completed items and move issues to Done on Sprint 2 board |

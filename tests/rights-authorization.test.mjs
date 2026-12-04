@@ -38,7 +38,8 @@ const catalogue = {
 };
 
 function setup({ role = "user", profileChanges = {}, accountChanges = {}, granted = [],
-  inactiveRight, inactiveModule, session = true, databaseError, qaRight = false } = {}) {
+  inactiveRight, inactiveModule, session = true, email = "test@example.invalid",
+  databaseError, qaRight = false } = {}) {
   const moduleRows = Object.keys(catalogue).map((code, index) => ({
     module_id: index + 1, code, status: code === inactiveModule ? "Inactive" : "Active",
   }));
@@ -80,7 +81,10 @@ function setup({ role = "user", profileChanges = {}, accountChanges = {}, grante
   const dependencies = {
     "server-only": {},
     "@supabase/ssr": { createServerClient: () => ({
-      auth: { getUser: async () => ({ data: { user: session ? { id: actorId } : null }, error: null }) },
+      auth: { getUser: async () => ({
+        data: { user: session ? { id: actorId, email } : null },
+        error: null,
+      }) },
     }) },
     "next/headers": { cookies: async () => ({ getAll: () => [], set() {} }) },
     "@/lib/auth/profile": { getAuthProfile: async () => ({ profile, error: null }) },
@@ -146,4 +150,21 @@ test("authentication, profile, ERP link, and role are checked before authorizati
   }
   assert.equal((await setup({ databaseError: "role" }).authorizeActor()).status, 503);
   assert.equal((await setup({ databaseError: "rights" }).authorizeRight("customers.add")).status, 503);
+});
+
+test("actor identity uses a profile name or verified email and never a generic fallback", async () => {
+  const profileName = await setup().authorizeActor();
+  assert.equal(profileName.actor.name, "Test User");
+
+  const emailFallback = await setup({
+    profileChanges: { firstName: null, lastName: null },
+  }).authorizeActor();
+  assert.equal(emailFallback.actor.name, "test@example.invalid");
+
+  const missingIdentity = await setup({
+    profileChanges: { firstName: null, lastName: null },
+    email: null,
+  }).authorizeActor();
+  assert.equal(missingIdentity.allowed, false);
+  assert.equal(missingIdentity.status, 403);
 });

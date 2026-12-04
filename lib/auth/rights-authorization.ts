@@ -135,13 +135,22 @@ export async function authorizeActor(): Promise<ActorResult> {
         erpRole.name.toLowerCase() !== role) {
       return denied(403, "Your account role could not be verified.");
     }
+    const profileName = [profile.firstName, profile.lastName]
+      .map((part) => part?.trim() ?? "")
+      .filter((part) => part.length > 0)
+      .join(" ");
+    const actorName = profileName || user.email?.trim();
+    if (!actorName) {
+      return denied(403, "Your account does not have a usable identity.");
+    }
+
     return {
       allowed: true,
       actor: {
         authUserId: user.id,
         erpUserId: erpUser.user_id,
         role,
-        name: [profile.firstName, profile.lastName].filter(Boolean).join(" ") || user.email || "User",
+        name: actorName,
       },
     };
   } catch (error) {
