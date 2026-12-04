@@ -38,6 +38,7 @@ async function syncErpAccount(
   status: ErpAccountStatus,
   isBlocked: boolean | undefined,
   failureMessage: string,
+  account?: { firstName: string | null; lastName: string | null },
 ): Promise<Response | null> {
   try {
     await ensureErpAccount({
@@ -45,6 +46,8 @@ async function syncErpAccount(
       profileRole,
       status,
       isBlocked,
+      firstName: account?.firstName,
+      lastName: account?.lastName,
     });
     return null;
   } catch (error) {
@@ -90,7 +93,7 @@ export async function POST(
   const supabase = getSupabaseAdminClient();
   const { data: target, error: lookupError } = await supabase
     .from("profiles")
-    .select("id, role, approval_status, is_active, is_blocked, must_change_password")
+    .select("id, first_name, last_name, email, role, approval_status, is_active, is_blocked, must_change_password")
     .eq("id", userId)
     .maybeSingle();
 
@@ -102,7 +105,10 @@ export async function POST(
     return json({ error: "User not found." }, 404);
   }
 
-  if (target.id === result.actor.id) {
+  if (
+    target.id === result.actor.id &&
+    (action === "approve" || action === "reject")
+  ) {
     return json({ error: "You cannot change your own account." }, 403);
   }
 
@@ -136,6 +142,7 @@ export async function POST(
         "Active",
         undefined,
         "The account is approved, but its ERP account could not be synchronized. Contact an administrator.",
+        { firstName: target.first_name, lastName: target.last_name },
       );
       return syncError ?? json({
         success: true,
@@ -166,6 +173,7 @@ export async function POST(
       "Active",
       undefined,
       "The account was approved, but ERP account provisioning failed. Please retry or contact an administrator.",
+      { firstName: target.first_name, lastName: target.last_name },
     );
     if (syncError) return syncError;
     return json({ success: true, message: "Account approved." });
@@ -235,8 +243,43 @@ export async function POST(
     erpStatus,
     target.is_blocked,
     "The profile role was changed, but ERP account synchronization failed. Contact an administrator.",
+    { firstName: target.first_name, lastName: target.last_name },
   );
-  if (syncError) return syncError;
+  if (syncError) {
+    const { data: restoredProfile, error: rollbackError } = await supabase
+      .from("profiles")
+      .update({ role: previousRole })
+      .eq("id", userId)
+      .eq("role", nextRole)
+      .eq("approval_status", "approved")
+      .select("id")
+      .maybeSingle();
+
+    if (rollbackError || !restoredProfile) {
+      console.error("Role-change profile rollback failed.", {
+        code: rollbackError?.code,
+        profileFound: Boolean(restoredProfile),
+      });
+    } else {
+      const erpRollbackError = await syncErpAccount(
+        userId,
+        previousRole,
+        erpStatus,
+        target.is_blocked,
+        "ERP role rollback failed.",
+        { firstName: target.first_name, lastName: target.last_name },
+      );
+      if (erpRollbackError) {
+        console.error("Role-change ERP rollback could not be verified.", {
+          userId,
+        });
+      }
+    }
+
+    return json({
+      error: "ERP synchronization failed; the prior profile role was restored where possible. If access remains unavailable, have another Superadmin retry the account edit.",
+    }, 502);
+  }
   return json({
     success: true,
     message: promoting

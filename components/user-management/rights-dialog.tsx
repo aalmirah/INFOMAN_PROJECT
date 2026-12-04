@@ -6,6 +6,7 @@ import { isRecord, isRightsResponse, type RightsResponse } from "@/lib/user-mana
 type Props = {
   userId: string;
   userName: string;
+  userEmail: string;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -16,7 +17,7 @@ function message(value: unknown, fallback: string): string {
   return fallback;
 }
 
-export default function RightsDialog({ userId, userName, onClose, onSaved }: Props) {
+export default function RightsDialog({ userId, userName, userEmail, onClose, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [rights, setRights] = useState<RightsResponse | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
@@ -25,7 +26,6 @@ export default function RightsDialog({ userId, userName, onClose, onSaved }: Pro
   const hasChanges = rights !== null &&
     (selected.length !== rights.selected.length ||
       selected.some((id) => !rights.selected.includes(id)));
-  const totalRights = rights?.modules.reduce((total, module) => total + module.rights.length, 0) ?? 0;
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -93,7 +93,7 @@ export default function RightsDialog({ userId, userName, onClose, onSaved }: Pro
 
   return (
     <dialog
-      aria-describedby="um-rights-description um-rights-selection"
+      aria-describedby="um-rights-email"
       aria-labelledby="um-rights-title"
       className="um-rights-dialog"
       onCancel={(event) => {
@@ -104,15 +104,8 @@ export default function RightsDialog({ userId, userName, onClose, onSaved }: Pro
     >
       <header className="um-rights-header">
         <div>
-          <h2 id="um-rights-title">Rights for {userName}</h2>
-          <p id="um-rights-description">Configure fine-grained permissions per module.</p>
-          <p aria-live="polite" className="um-rights-selection" id="um-rights-selection">
-            {rights
-              ? `Selected ${selected.length} of ${totalRights}`
-              : error
-                ? "Rights selection unavailable."
-                : "Loading selected rights..."}
-          </p>
+          <h2 id="um-rights-title">Rights — {userName}</h2>
+          <p id="um-rights-email">{userEmail}</p>
         </div>
         <button aria-label="Close rights dialog" disabled={saving} onClick={close} type="button">×</button>
       </header>
@@ -165,14 +158,14 @@ export default function RightsDialog({ userId, userName, onClose, onSaved }: Pro
         })}
       </div>
       <footer className="um-rights-footer">
+        {rights && !rights.readOnly && (
+          <button className="button button-primary" disabled={saving || !hasChanges} onClick={() => void save()} type="button">
+            {saving ? "Saving..." : "Save Rights"}
+          </button>
+        )}
         <button className="button button-secondary" disabled={saving} onClick={close} type="button">
           {rights?.readOnly ? "Close" : "Cancel"}
         </button>
-        {rights && !rights.readOnly && (
-          <button className="button button-primary" disabled={saving || !hasChanges} onClick={() => void save()} type="button">
-            {saving ? "Saving..." : "Save rights"}
-          </button>
-        )}
       </footer>
     </dialog>
   );

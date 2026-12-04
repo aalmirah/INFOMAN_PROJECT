@@ -57,16 +57,24 @@ async function authorizeTarget(actor: Actor, userId: string) {
   ) {
     return { error: "You cannot manage this user's rights.", status: 403 } as const;
   }
-  if (
-    profile.approval_status !== "approved" || profile.is_active !== true ||
-    profile.is_blocked !== false || profile.must_change_password !== false
-  ) {
+  const activeEligible =
+    profile.approval_status === "approved" &&
+    profile.is_active === true &&
+    profile.is_blocked === false &&
+    profile.must_change_password === false;
+  const blockedUserEligible =
+    profile.role === "user" &&
+    profile.approval_status === "approved" &&
+    profile.is_active === true &&
+    profile.is_blocked === true &&
+    profile.must_change_password === false;
+  if (!activeEligible && !blockedUserEligible) {
     return { error: "Rights are available only for eligible active accounts.", status: 403 } as const;
   }
-  return { role: profile.role } as const;
+  return { role: profile.role, blockedUser: blockedUserEligible } as const;
 }
 
-async function getLinkedAccount(userId: string, role: string) {
+async function getLinkedAccount(userId: string, role: string, blockedUser = false) {
   const supabase = getSupabaseAdminClient();
   const { data, error } = await supabase.from("app_user")
     .select("user_id, role_id, status, is_blocked")
@@ -75,10 +83,14 @@ async function getLinkedAccount(userId: string, role: string) {
     console.error("Rights ERP account lookup failed.", { code: error.code });
     return null;
   }
-  if (
-    !isRecord(data) || !isRightId(data.user_id) || !isRightId(data.role_id) ||
-    data.status !== "Active" || data.is_blocked !== false
-  ) return null;
+  if (!isRecord(data) || !isRightId(data.user_id) || !isRightId(data.role_id)) {
+    return null;
+  }
+  const activeLinkedAccount = data.status === "Active" && data.is_blocked === false;
+  const blockedLinkedUser =
+    blockedUser && role === "user" &&
+    data.status === "Inactive" && data.is_blocked === true;
+  if (!activeLinkedAccount && !blockedLinkedUser) return null;
 
   const { data: erpRole, error: roleError } = await supabase.from("role")
     .select("name, status").eq("role_id", data.role_id).maybeSingle();
@@ -140,7 +152,7 @@ export async function GET(_request: Request, context: RouteContext): Promise<Res
 
   const [actorId, targetId, modules] = await Promise.all([
     getLinkedAccount(result.actor.id, result.actor.role),
-    getLinkedAccount(userId, target.role),
+    getLinkedAccount(userId, target.role, target.blockedUser),
     loadCatalogue(),
   ]);
   if (actorId === null || targetId === null) {

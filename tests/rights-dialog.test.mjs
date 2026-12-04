@@ -78,6 +78,7 @@ async function setup(t, fetchHandler) {
     root.render(React.createElement(RightsDialog, {
       userId: "test-user",
       userName: "Test User",
+      userEmail: "test@example.invalid",
       onClose: () => { calls.closed += 1; },
       onSaved: () => { calls.saved += 1; },
     }));
@@ -106,21 +107,24 @@ test("loading, module selection, unsaved changes and successful save", async (t)
     await load;
   });
 
-  assert.equal(document.querySelector("#um-rights-selection").textContent.trim(), "Selected 1 of 36");
+  assert.equal(document.querySelector("#um-rights-title").textContent, "Rights — Test User");
+  assert.equal(document.querySelector("#um-rights-email").textContent, "test@example.invalid");
+  assert.equal(document.querySelector("#um-rights-selection"), null);
+  assert.equal(document.body.textContent.includes("Configure fine-grained permissions per module."), false);
+  assert.equal(document.querySelectorAll(".um-rights-module").length, 5);
   const customer = document.querySelector(".um-rights-module");
   const moduleCheckbox = customer.querySelector("input");
   assert.equal(moduleCheckbox.indeterminate, true);
-  assert.equal(button(document, "Save rights").disabled, true);
+  assert.equal(button(document, "Save Rights").disabled, true);
   await act(async () => button(customer, "All").click());
   assert.equal(document.querySelector(".um-rights-module input").checked, true);
-  assert.equal(document.querySelector("#um-rights-selection").textContent.trim(), "Selected 3 of 36");
   assert.match(document.body.textContent, /unsaved changes/i);
   await act(async () => button(document.querySelector(".um-rights-module"), "None").click());
   assert.equal(document.querySelector(".um-rights-module input").checked, false);
   await act(async () => document.querySelectorAll(".um-rights-module input")[1].click());
   assert.equal(document.querySelector(".um-rights-module input").indeterminate, true);
   await act(async () => button(document.querySelector(".um-rights-module"), "All").click());
-  await act(async () => button(document, "Save rights").click());
+  await act(async () => button(document, "Save Rights").click());
   assert.deepEqual(savedBody.expected, [1]);
   assert.deepEqual(savedBody.selected, [1, 2, 3]);
   assert.equal(savedBody.catalogue.length, 36);
@@ -135,7 +139,7 @@ test("save errors preserve changes and cancellation closes without saving", asyn
       : Response.json({ modules, selected: [], readOnly: false }),
   );
   await act(async () => button(document.querySelector(".um-rights-module"), "All").click());
-  await act(async () => button(document, "Save rights").click());
+  await act(async () => button(document, "Save Rights").click());
   assert.match(document.querySelector('[role="alert"]').textContent, /Save failed/);
   assert.match(document.body.textContent, /unsaved changes/i);
   assert.equal(calls.saved, 0);
@@ -164,7 +168,7 @@ test("saving blocks edits and closing; a conflict preserves the selection", asyn
     options.method ? pendingSave : Response.json({ modules, selected: [], readOnly: false }),
   );
   await act(async () => button(document.querySelector(".um-rights-module"), "All").click());
-  await act(async () => button(document, "Save rights").click());
+  await act(async () => button(document, "Save Rights").click());
   assert.ok([...document.querySelectorAll('input[type="checkbox"]')].every((item) => item.disabled));
   assert.equal(button(document, "Saving...").disabled, true);
   assert.equal(button(document, "Cancel").disabled, true);
@@ -179,7 +183,7 @@ test("saving blocks edits and closing; a conflict preserves the selection", asyn
   });
   assert.match(document.querySelector('[role="alert"]').textContent, /Rights changed/);
   assert.equal(document.querySelector(".um-rights-module input").checked, true);
-  assert.equal(button(document, "Save rights").disabled, false);
+  assert.equal(button(document, "Save Rights").disabled, false);
   assert.equal(calls.saved, 0);
 });
 
@@ -188,7 +192,7 @@ test("Superadmin rights are checked and read-only", async (t) => {
   const { document } = await setup(t, async () => response);
   assert.match(document.body.textContent, /full system access/);
   assert.ok([...document.querySelectorAll('input[type="checkbox"]')].every((item) => item.checked && item.disabled));
-  assert.equal([...document.querySelectorAll("button")].some((item) => item.textContent === "Save rights"), false);
+  assert.equal([...document.querySelectorAll("button")].some((item) => item.textContent === "Save Rights"), false);
 });
 
 test("loading failure is reported", async (t) => {

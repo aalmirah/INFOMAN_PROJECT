@@ -14,17 +14,38 @@ operating systems. No Docker is required.
 |-- db
 |   |-- README.md
 |   |-- migrations
+|   |   |-- 001_hope_base_tables.sql
+|   |   |-- 002_hope_sample_data.sql
+|   |   |-- 003_user_management.sql
+|   |   |-- 003_user_management.md
+|   |   |-- 004_password_reset_token.sql
+|   |   |-- 004_password_reset_token.md
+|   |   |-- 005_customer_product_active_views.sql
+|   |   |-- 006_customers_products_access.sql
+|   |   |-- 006_customers_products_access.md
+|   |   |-- 007_customer_product_validation.sql
+|   |   |-- 007_customer_product_validation.md
+|   |   `-- README.md
 |   |-- scripts
 |   |   |-- migrate.js
-|   |   `-- seed.js
+|   |   |-- seed.js
+|   |   `-- verify.js
 |   `-- seeds
+|       `-- 001_default_roles_modules_rights.sql
 `-- node_modules/                 (local only; ignored by Git)
 ```
 
-`db/migrations` contains numbered, additive changes for an existing project
-schema; it does not initialize or seed the base schema. The older
-`database/schema.sql` is a separate, destructive bootstrap script. Do not copy
-that script into this workflow without a reviewed migration plan.
+`db/migrations` is the numbered, forward-only PostgreSQL workflow. Migration
+001 creates the HOPE base tables, migration 002 adds the sample data, and later
+migrations add user management, password reset tokens, and Sprint 2
+customer/product access and validation. Keep the older `database/` SQL
+separate: `database/schema.sql` is a destructive bootstrap script, not part of
+this migration workflow. Do not copy it into or run it alongside this workflow
+without a reviewed migration plan.
+
+Customer payment-term and product-unit lookup tables, input constraints,
+error codes, and verification are documented in
+[migrations/007_customer_product_validation.md](migrations/007_customer_product_validation.md).
 
 ## Team database approach
 
@@ -34,13 +55,11 @@ that script into this workflow without a reviewed migration plan.
 | (b) One shared hosted free-tier database | Easy to compare integration results; no local server install | Shared credentials/data, network limits, free-tier changes, and destructive-command risk |
 | (c) Local for daily work, shared for integration | Safe local development plus a common integration target | Requires both setups and careful protection of the shared database |
 
-**Default: (a), local PostgreSQL for each student.** It is the simplest and
-safest beginner setup. Use PostgreSQL 16 or newer, and use the exact same
-migration files and filename order everywhere. The migrations, rather than
-manual database edits, define the schema, so running them against another
-PostgreSQL development database produces the same schema. The team can add a
-shared integration database later without changing the migration files; never
-use `db:reset` against a shared database.
+**Default: (a), local PostgreSQL for each student.** Supabase is also
+PostgreSQL; the same migrations work there without Supabase-specific features.
+Use PostgreSQL 16 or newer and the same migration files in filename order.
+Migrations, not manual database edits, define the schema. Never use
+`db:reset` against a shared database.
 
 ## Setup
 
@@ -138,7 +157,19 @@ npm run db:migrate
 
 The runner applies each pending numbered migration in its own transaction.
 Review each migration's preconditions and confirm the configured database is
-the intended development database before running this command.
+the intended development database before running this command. On a new
+project database, the expected output is:
+
+```text
+Applied 001_hope_base_tables.sql
+Applied 002_hope_sample_data.sql
+Applied 003_user_management.sql
+Applied 004_password_reset_token.sql
+Applied 005_customer_product_active_views.sql
+Applied 006_customers_products_access.sql
+Applied 007_customer_product_validation.sql
+Migrations complete. Applied 7 migration(s).
+```
 
 ### 7. Load seed data
 
@@ -146,26 +177,50 @@ the intended development database before running this command.
 npm run db:seed
 ```
 
-Expected before seed files have been added:
+Expected:
 
 ```text
-No seed files found.
+Ran 001_default_roles_modules_rights.sql
+Seeding complete. Ran 1 seed file(s).
 ```
 
-Each future seed file must be repeat-safe (for example, use
-`INSERT ... ON CONFLICT DO NOTHING`). Seed files run in filename order, each
-in its own transaction.
+Seeds are repeat-safe and run in filename order, each in its own transaction.
 
-### 8. Verify migration status and server version
+### 8. Verify migrations, sample data, and server version
 
 ```text
 npm run db:status
+npm run db:verify
 ```
 
-To confirm the connected database version, connect using the same settings
-from `.env` and run `SHOW server_version;` in `psql`. Expected: PostgreSQL
-`16` or newer. Once migrations exist, status lists each as `applied` or
-`pending` and ends with the number pending.
+Expected status after setup:
+
+```text
+applied  001_hope_base_tables.sql
+applied  002_hope_sample_data.sql
+applied  003_user_management.sql
+applied  004_password_reset_token.sql
+applied  005_customer_product_active_views.sql
+applied  006_customers_products_access.sql
+applied  007_customer_product_validation.sql
+Status complete. 0 pending.
+```
+
+`db:verify` prints `PASS` lines for the guide fixture and role-based view
+checks. Expected key values: C-001..C-005 and P-001..P-005 are present; C-004
+and P-004 are Inactive; P-003 current price is 28.00; P-004 has no current
+price; sales totals are T-001 234.50, T-002 140.00, T-003 510.00; active sales
+total 884.50. It also checks User views hide `status` and `stamp` and that
+DELETE/TRUNCATE are rejected without changing fixture data. Constraint tests
+report PASS for valid legacy/guide values and print SQLSTATE plus database
+error message for rejected values, including `Net 99`, `bananas`, empty names,
+negative prices, missing effective dates, and malformed codes. All test writes
+are rolled back.
+
+To confirm the connected database version, run `SHOW server_version;` in
+`psql` using the connection settings from `.env`. Expected: PostgreSQL `16` or
+newer. The status command lists migrations as `applied` or `pending` and ends
+with the number pending.
 
 ## Available commands
 
@@ -174,6 +229,11 @@ from `.env` and run `SHOW server_version;` in `psql`. Expected: PostgreSQL
 | `npm run db:migrate` | Apply pending numbered SQL migrations in filename order |
 | `npm run db:status` | Show applied and pending migrations |
 | `npm run db:seed` | Run repeat-safe SQL seed files in filename order |
+| `npm run db:verify` | Verify sample data, prices, sales totals, role filters, and soft-delete guards |
+| `npm run db:seed:team` | Bootstrap teammate accounts from a local ignored CSV |
+| `npm run db:seed:demo` | Add optional development demo accounts |
+| `npm run db:issue-setup-links` | Issue password-setup links in development |
+| `npm run db:check-sql-secrets` | Check staged SQL for accidental credential material |
 | `npm run db:reset` | Drop and recreate the configured development database after confirmation |
 
 Each migration runs in its own transaction. The runner records the migration
