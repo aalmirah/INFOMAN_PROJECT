@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="HOPE, Inc. ERP ADMIN product management empty state">
+  <title>Product Management | HOPE, Inc. ERP ADMIN</title>
+  <style>
+    :root {
+      --color-black: #000000;
+      --color-pink: #FCAFC1;
+      --color-teal: #3D7584;
+      --color-teal-light: #89B8BF;
+      --color-white: #FFFFFF;
+      --sidebar-width: 256px;
+      --font-family-base: Inter, "Segoe UI", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body { color: var(--color-black); background: var(--color-white); font: 400 14px/1.5 var(--font-family-base); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--color-pink); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .showcase-intro { max-width: 1488px; margin: 0 auto; padding: 28px 24px 0; }
+    .eyebrow { margin-bottom: 5px; color: var(--color-teal); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+    .showcase-intro h1 { margin: 0; font-size: 27px; line-height: 1.2; }
+    .page-subtitle { margin-top: 6px; font-weight: 400; }
+    .state-pages { display: grid; max-width: 1488px; gap: 30px; margin: 0 auto; padding: 24px 24px 40px; }
+    .state-page { min-width: 0; }
+    .state-page-heading { max-width: 1440px; margin: 0 auto 16px; padding: 0 4px 10px; border-bottom: 1px solid var(--color-teal-light); }
+    .state-page-heading h2 { margin: 0; font-size: 20px; }
+    .state-page-heading p { margin-top: 4px; font-weight: 400; }
+    .management-view-heading { max-width: 1440px; margin: 0 auto 12px; font-size: 17px; }
+    .pov-stack { display: grid; justify-items: center; gap: 22px; }
+    .pov-card { width: 100%; min-width: 0; max-width: 1440px; margin: 0 auto; overflow: hidden; border: 1px solid var(--color-teal-light); border-radius: 4px; background: var(--color-white); container-type: inline-size; }
+    .pov-card[data-device="tablet"] { max-width: 768px; }
+    .pov-card[data-device="mobile"] { max-width: 390px; }
+    .viewport-label { display: flex; min-height: 40px; align-items: center; padding: 0 24px; border-bottom: 1px solid var(--color-teal-light); font-size: 12px; font-weight: 700; }
+    .topbar { display: grid; min-height: 64px; align-items: center; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; padding: 0 32px; border-bottom: 1px solid var(--color-teal-light); }
+    .topbar-title { min-width: 0; font-size: 16px; font-weight: 700; }
+    .role-badge { padding: 6px 12px; border: 1.5px solid var(--color-teal); border-radius: 4px; background: var(--color-teal-light); color: var(--color-black); font-size: 12px; font-weight: 700; }
+    .app-shell { display: grid; min-width: 0; align-items: start; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+    .sidebar { min-width: 0; height: max-content; align-self: start; padding: 24px 16px; background: var(--color-teal); }
+    .sidebar-brand { display: block; padding: 2px 12px 16px; border-bottom: 1px solid var(--color-teal-light); color: var(--color-white); font-size: 16px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+    .navigation { display: grid; align-content: start; gap: 6px; }
+    .nav-group-title { grid-column: 1 / -1; margin: 10px 12px 0; color: var(--color-white); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .nav-link { display: flex; min-height: 42px; align-items: center; padding: 0 12px; border-radius: 4px; color: var(--color-white); font-weight: 500; text-decoration: none; }
+    .nav-link:hover, .nav-link.active { background: var(--color-teal-light); color: var(--color-black); }
+    .nav-link.active { font-weight: 700; }
+    .workspace { min-width: 0; }
+    .main { width: 100%; max-width: 1440px; margin: 0 auto; padding: 38px 40px 48px; }
+    .content-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 24px; line-height: 1.25; }
+    p { margin: 0; }
+    .toolbar { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 12px; }
+    .filters { display: flex; flex: 0 0 auto; gap: 3px; padding: 3px; border-radius: 999px; background: var(--color-white); }
+    .filter { min-height: 38px; padding: 0 13px; border: 1px solid var(--color-teal-light); border-radius: 999px; background: var(--color-white); color: var(--color-black); font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .filter.active { border-color: var(--color-teal); background: var(--color-teal); color: var(--color-white); }
+    .search { width: 220px; min-width: 170px; min-height: 42px; padding: 8px 12px; border: 1px solid var(--color-teal-light); border-radius: 4px; background: var(--color-white); color: var(--color-black); }
+    .search::placeholder { color: var(--color-black); opacity: .7; }
+    .button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; padding: 0 16px; border: 1px solid var(--color-teal); border-radius: 4px; background: var(--color-teal); color: var(--color-white); font-weight: 700; white-space: nowrap; }
+    .button:hover { background: var(--color-teal-light); color: var(--color-black); }
+    .button.danger { border-color: var(--color-pink); background: var(--color-pink); color: var(--color-black); }
+    .table-wrap { min-width: 0; border: 1px solid var(--color-teal-light); border-radius: 4px; background: var(--color-white); }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+    th { padding: 14px 12px; border-bottom: 1px solid var(--color-teal-light); color: var(--color-black); font-size: 11px; font-weight: 700; text-transform: uppercase; overflow-wrap: anywhere; }
+    td { padding: 0; }
+    .empty-state { display: flex; min-height: 300px; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; text-align: center; }
+    .box-icon { width: 46px; height: 46px; margin-bottom: 14px; color: var(--color-teal); }
+    .empty-state h2 { margin: 0; font-size: 18px; line-height: 1.3; }
+    .empty-state p { max-width: 480px; margin-top: 7px; color: var(--color-black); font-weight: 400; }
+    .supporting-states { max-width: 1440px; margin: 0 auto; padding: 40px; border-top: 1px solid var(--color-teal-light); }
+    .support-section + .support-section { margin-top: 36px; }
+    .support-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--color-teal-light); }
+    .support-heading h2 { margin: 0; font-size: 20px; }
+    .support-heading > strong { color: var(--color-teal); font-size: 12px; }
+    .support-heading p { margin-top: 4px; font-weight: 400; }
+    .support-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .support-card { min-width: 0; border: 1px solid var(--color-teal-light); border-radius: 4px; background: var(--color-white); }
+    .support-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 0; }
+    .support-card-header h3 { margin: 0; font-size: 15px; }
+    .support-card-header span { font-size: 12px; font-weight: 600; }
+    .support-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; }
+    .support-toolbar .filters { border: 1px solid var(--color-teal-light); }
+    .support-toolbar .filter { min-height: 32px; padding-inline: 9px; font-size: 11px; }
+    .support-toolbar .search { flex: 1 1 160px; width: auto; min-width: 130px; min-height: 38px; }
+    .support-empty { display: flex; min-height: 190px; flex-direction: column; align-items: center; justify-content: center; padding: 20px; border-top: 1px solid var(--color-teal-light); text-align: center; }
+    .support-empty h3 { margin: 8px 0 4px; font-size: 16px; }
+    .support-empty p { max-width: 360px; margin-bottom: 12px; font-weight: 400; }
+    .support-icon { width: 28px; height: 28px; color: var(--color-teal); }
+    .alert-stack { display: grid; gap: 10px; }
+    .alert { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid var(--color-teal-light); border-radius: 4px; }
+    .alert.error { border-color: var(--color-pink); background: var(--color-pink); }
+    .alert.info { background: var(--color-teal-light); }
+    .alert-copy { min-width: 0; flex: 1; }
+    .alert-copy strong { display: block; }
+    .alert-copy p { margin-top: 3px; font-weight: 400; }
+    .alert-dismiss { width: 32px; height: 32px; border: 0; background: transparent; color: var(--color-black); font-size: 20px; line-height: 1; }
+    .support-section[aria-labelledby="validation-heading"] { width: min(1010px, calc(100vw - 48px)); margin-left: -16px; }
+    .support-section[aria-labelledby="validation-heading"] > .support-heading { margin-bottom: 12px; padding: 14px 0 8px; }
+    .support-section[aria-labelledby="validation-heading"] > .support-heading h2 { font-size: 18px; line-height: 1.2; }
+    .support-section[aria-labelledby="validation-heading"] > .support-heading p { margin-top: 3px; color: rgb(0 0 0 / 62%); font-size: 10px; line-height: 1.4; font-weight: 400; }
+    .validation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .validation-card { min-width: 0; padding: 16px 16px 20px; border: 1px solid var(--color-teal-light); border-radius: 4px; background: var(--color-white); box-shadow: 0 2px 6px rgb(0 0 0 / 6%); }
+    .validation-card h3 { margin: 0; font-size: 14px; line-height: 1.3; }
+    .validation-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .validation-header p { margin-top: 3px; color: rgb(0 0 0 / 62%); font-size: 10px; line-height: 1.4; font-weight: 400; }
+    .validation-card > .validation-header { margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid var(--color-teal-light); }
+    .form-close { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; padding: 0; border: 1px solid var(--color-teal-light); border-radius: 4px; background: var(--color-white); color: var(--color-black); font-size: 16px; line-height: 1; }
+    .form-close:hover { border-color: var(--color-pink); background: var(--color-pink); }
+    .validation-card > p { margin-bottom: 12px; font-weight: 400; }
+    .field { display: block; margin-top: 16px; font-size: 11px; line-height: 1.2; font-weight: 600; }
+    .field input { display: block; width: 100%; min-height: 32px; margin-top: 4px; padding: 6px 8px; border: 1px solid var(--color-teal-light); border-radius: 4px; background: var(--color-white); color: var(--color-black); font-size: 11px; line-height: 1.3; font-weight: 400; }
+    .field input[aria-invalid="true"] { border: 1px solid #C94A7C; background: rgb(252 175 193 / 6%); box-shadow: 0 0 0 3px rgba(201, 74, 124, 0.16); }
+    .field-error { display: block; margin-top: 3px; color: rgb(0 0 0 / 72%); font-size: 10px; line-height: 1.2; font-weight: 400; }
+    .error-highlight { color: #B81D56; font-weight: 600; }
+    .form-actions { display: flex; gap: 8px; margin-top: 18px; }
+    .form-actions .button { min-height: 32px; flex: 1; padding-inline: 10px; font-size: 11px; }
+    .form-actions .button.cancel { flex: 0 0 auto; border-color: var(--color-teal-light); background: var(--color-white); color: var(--color-black); }
+    .form-actions .button.cancel:hover { border-color: var(--color-teal); background: var(--color-teal-light); }
+    .price-card { grid-column: 1; }
+    .records-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .record-list { border: 1px solid var(--color-teal-light); border-radius: 4px; }
+    .record-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px; }
+    .record-row + .record-row { border-top: 1px solid var(--color-teal-light); }
+    .record-row p { margin-top: 3px; font-weight: 400; }
+    .record-row .button { border-color: var(--color-teal-light); background: var(--color-white); color: var(--color-black); }
+    .record-row .button:hover { border-color: var(--color-teal); background: var(--color-teal-light); }
+    .status-badge { display: inline-flex; margin-left: 6px; padding: 2px 8px; border: 1px solid var(--color-teal); border-radius: 4px; background: var(--color-teal-light); font-size: 11px; font-weight: 700; }
+    .status-badge.inactive { border-color: var(--color-pink); background: var(--color-pink); }
+    .record-result { margin-top: 8px; font-weight: 400; }
+    dialog { width: min(460px, calc(100% - 32px)); padding: 0; border: 1px solid var(--color-teal); border-radius: 4px; color: var(--color-black); }
+    dialog::backdrop { background: rgb(0 0 0 / 45%); }
+    .dialog-content { padding: 22px; }
+    .dialog-content h2 { margin: 0 0 10px; font-size: 20px; }
+    .dialog-content p { margin-top: 8px; font-weight: 400; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .dialog-actions .button.cancel { background: var(--color-white); color: var(--color-black); }
+    @container (max-width: 1024px) {
+      .topbar { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding-inline: 16px; }
+      .app-shell { grid-template-columns: 180px minmax(0, 1fr); }
+      .main { padding: 26px 18px 34px; }
+      .content-heading { align-items: flex-start; flex-direction: column; gap: 14px; }
+      .toolbar { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+      .search { flex: 1 1 170px; }
+    }
+    @container (max-width: 700px) {
+      .topbar { min-height: 54px; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 14px; }
+      .topbar-title { grid-column: 1; grid-row: 1; font-size: 14px; }
+      .role-badge { grid-column: 2; grid-row: 1; }
+      .app-shell { min-height: 0; grid-template-columns: minmax(0, 1fr); }
+      .sidebar { padding: 10px 12px; }
+      .navigation { display: flex; flex-wrap: wrap; gap: 4px; }
+      .nav-group-title { flex: 0 0 100%; margin: 5px 7px 0; }
+      .nav-link { min-height: 36px; padding: 0 9px; font-size: 11px; }
+      .main { padding: 22px 12px 30px; }
+      .toolbar { display: grid; grid-template-columns: minmax(0, 1fr); }
+      .filters, .search, .toolbar .button { width: 100%; }
+      .filter { flex: 1 1 auto; padding-inline: 8px; }
+      table { display: block; }
+      thead { display: block; }
+      thead tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 6px; }
+      th { padding: 9px 6px; border: 1px solid var(--color-teal-light); text-align: center; }
+      tbody, tbody tr, td { display: block; }
+      .empty-state { min-height: 220px; }
+    }
+    @media (max-width: 1080px) {
+      :root { --sidebar-width: 220px; }
+      .main { padding: 32px 24px 40px; }
+      .content-heading { align-items: flex-start; flex-direction: column; gap: 14px; }
+      .toolbar { width: 100%; justify-content: flex-start; }
+      .search { flex: 1 1 170px; }
+    }
+    @media (max-width: 720px) {
+      .topbar { min-height: 54px; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 16px; }
+      .topbar-title { grid-column: 1; grid-row: 1; font-size: 14px; }
+      .role-badge { grid-column: 2; grid-row: 1; }
+      .app-shell { min-height: 0; grid-template-columns: minmax(0, 1fr); }
+      .sidebar { padding: 10px 12px; }
+      .navigation { display: flex; flex-wrap: wrap; gap: 4px; }
+      .nav-link { min-height: 36px; padding: 0 9px; font-size: 12px; }
+      .main { padding: 24px 16px 36px; }
+      .toolbar { align-items: stretch; flex-wrap: wrap; }
+      .filters { width: 100%; }
+      .filter { flex: 1 1 auto; padding-inline: 8px; }
+      .search, .button { width: 100%; }
+      table { display: block; }
+      thead { display: block; }
+      thead tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 6px; }
+      th { padding: 9px 6px; border: 1px solid var(--color-teal-light); text-align: center; }
+      tbody, tbody tr, td { display: block; }
+      .empty-state { min-height: 230px; }
+    }
+    @media (max-width: 420px) {
+      .viewport-label { padding-inline: 16px; }
+      .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+      .main { padding-inline: 12px; }
+      .filters { gap: 1px; }
+      .filter { font-size: 11px; }
+    }
+    @media (max-width: 720px) {
+      .supporting-states { padding: 28px 16px; }
+      .support-grid, .validation-grid, .records-grid { grid-template-columns: minmax(0, 1fr); }
+      .support-section[aria-labelledby="validation-heading"] { width: auto; margin-left: 0; }
+      .support-section[aria-labelledby="validation-heading"] .form-actions .button { width: auto; }
+      .price-card { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="showcase-intro"><p class="eyebrow">SPRINT 2 / UIX-04</p><h1>Management states</h1><p class="page-subtitle">Customer &amp; Product Management</p></header>
+  <main class="state-pages" id="state-pages" aria-label="ADMIN UIX-04 management views">
+    <section class="state-page" id="product-page" data-page-view="product" aria-labelledby="product-page-heading">
+      <header class="state-page-heading"><h2 id="product-page-heading">Empty tables</h2><p>Product Management</p></header>
+      <h3 class="management-view-heading">Product Management</h3>
+      <div class="pov-stack" data-pov-stack="product"></div>
+    </section>
+    <section class="state-page" id="customer-page" data-page-view="customer" aria-labelledby="customer-page-heading" hidden>
+      <header class="state-page-heading"><h2 id="customer-page-heading">Empty tables</h2><p>Customer Management</p></header>
+      <h3 class="management-view-heading">Customer Management</h3>
+      <div class="pov-stack" data-pov-stack="customer"></div>
+    </section>
+  </main>
+  <template id="screen-template">
+  <div class="viewport-label">ADMIN — Desktop</div>
+  <header class="topbar">
+    <span class="topbar-title" id="topbar-title">Product Management</span>
+    <span class="role-badge">ADMIN</span>
+  </header>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="sidebar-brand" href="#product-page" data-view-link="product">HOPE, INC. ERP</a>
+      <nav class="navigation" aria-label="ADMIN navigation">
+        <span class="nav-group-title">MAIN</span>
+        <a class="nav-link" href="#dashboard">Dashboard</a>
+        <span class="nav-group-title">MODULES</span>
+        <a class="nav-link" href="#customer-view" data-view-link="customer">Customers</a>
+        <a class="nav-link active" href="#product-view" data-view-link="product" aria-current="page">Products</a>
+        <a class="nav-link" href="#human-resources">Human Resources</a>
+        <a class="nav-link" href="#sales">Sales</a>
+        <a class="nav-link" href="#reports">Reports</a>
+        <span class="nav-group-title">ADMINISTRATION</span>
+        <a class="nav-link" href="#user-management">User Management</a>
+      </nav>
+    </aside>
+    <div class="workspace">
+      <section class="main" id="product-view" data-view="product" aria-labelledby="product-heading">
+        <div class="content-heading">
+          <h1 id="product-heading">Product Management</h1>
+          <div class="toolbar">
+            <div class="filters" role="group" aria-label="Product status filter">
+              <button class="filter" type="button" aria-pressed="false">Active (0)</button>
+              <button class="filter" type="button" aria-pressed="false">Inactive (0)</button>
+              <button class="filter active" type="button" aria-pressed="true">All (0)</button>
+            </div>
+            <input class="search" type="search" aria-label="Search products" placeholder="Search products...">
+            <button class="button" type="button" data-open-form="product">+ Add Product</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table aria-label="Product management table">
+            <colgroup><col style="width:13%"><col style="width:23%"><col style="width:11%"><col style="width:18%"><col style="width:11%"><col style="width:11%"><col style="width:13%"></colgroup>
+            <thead><tr><th scope="col">PROD CODE</th><th scope="col">DESCRIPTION</th><th scope="col">UNIT</th><th scope="col">CURRENT PRICE</th><th scope="col">STATUS</th><th scope="col">STAMP</th><th scope="col">ACTIONS</th></tr></thead>
+            <tbody><tr><td colspan="7"><div class="empty-state"><svg class="box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v8l9 5 9-5V8M12 13v8"/></svg><h2>No products yet</h2><p>There are currently no records to display. Click '+ Add Product' to create your first entry.</p></div></td></tr></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="main" id="customer-view" data-view="customer" aria-labelledby="customer-heading" hidden>
+        <div class="content-heading">
+          <h1 id="customer-heading">Customer Management</h1>
+          <div class="toolbar">
+            <div class="filters" role="group" aria-label="Customer status filter">
+              <button class="filter" type="button" aria-pressed="false">Active (0)</button>
+              <button class="filter" type="button" aria-pressed="false">Inactive (0)</button>
+              <button class="filter active" type="button" aria-pressed="true">All (0)</button>
+            </div>
+            <input class="search" type="search" aria-label="Search customers" placeholder="Search customers...">
+            <button class="button" type="button" data-open-form="customer">+ Add Customer</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table aria-label="Customer management table">
+            <colgroup><col style="width:13%"><col style="width:23%"><col style="width:18%"><col style="width:14%"><col style="width:11%"><col style="width:10%"><col style="width:11%"></colgroup>
+            <thead><tr><th scope="col">CUST NO</th><th scope="col">CUSTOMER NAME</th><th scope="col">ADDRESS</th><th scope="col">PAY TERMS</th><th scope="col">STATUS</th><th scope="col">STAMP</th><th scope="col">ACTIONS</th></tr></thead>
+            <tbody><tr><td colspan="7"><div class="empty-state"><svg class="box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v8l9 5 9-5V8M12 13v8"/></svg><h2>No customers yet</h2><p>There are currently no customer records to display.</p></div></td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+  </template>
+  <section class="supporting-states" aria-label="Additional UIX-04 states">
+    <section class="support-section" aria-labelledby="filtered-heading">
+      <header class="support-heading"><div><h2 id="filtered-heading">Filtered</h2><p>Customer and product search results</p></div></header>
+      <div class="support-grid">
+        <article class="support-card" data-filtered="customer">
+          <header class="support-card-header"><h3>Customers</h3><span>Filtered</span></header>
+          <div class="support-toolbar"><div class="filters" role="group" aria-label="Filtered customer status"><button class="filter active" type="button" aria-pressed="true">Active (0)</button><button class="filter" type="button" aria-pressed="false">Inactive (0)</button><button class="filter" type="button" aria-pressed="false">All (0)</button></div><input class="search" type="search" aria-label="Search customers" placeholder="Search customers..."></div>
+          <div class="support-empty"><svg class="support-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><h3>No matching records found</h3><p>No customers match your current search or filters.</p><button class="button" type="button" data-clear="customer">Clear filters</button></div>
+        </article>
+        <article class="support-card" data-filtered="product">
+          <header class="support-card-header"><h3>Products</h3><span>Filtered</span></header>
+          <div class="support-toolbar"><div class="filters" role="group" aria-label="Filtered product status"><button class="filter active" type="button" aria-pressed="true">Active (0)</button><button class="filter" type="button" aria-pressed="false">Inactive (0)</button><button class="filter" type="button" aria-pressed="false">All (0)</button></div><input class="search" type="search" aria-label="Search products" placeholder="Search products..."></div>
+          <div class="support-empty"><svg class="support-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><h3>No matching records found</h3><p>No products match your current search or filters.</p><button class="button" type="button" data-clear="product">Reset search</button></div>
+        </article>
+      </div>
+    </section>
+    <section class="support-section" aria-labelledby="alerts-heading">
+      <header class="support-heading"><div><h2 id="alerts-heading">Alerts</h2></div></header>
+      <div class="alert-stack">
+        <div class="alert error" role="alert"><div class="alert-copy"><strong>Unable to save changes</strong><p>The connection was interrupted. Check your network and try again.</p></div><button class="alert-dismiss" type="button" data-dismiss aria-label="Dismiss error alert">&times;</button></div>
+        <div class="alert info" role="status"><div class="alert-copy"><strong>Inactive record</strong><p>This record is archived and remains available for audit history.</p></div><button class="alert-dismiss" type="button" data-dismiss aria-label="Dismiss inactive record notice">&times;</button></div>
+      </div>
+    </section>
+    <section class="support-section" aria-labelledby="validation-heading">
+      <header class="support-heading"><div><h2 id="validation-heading">Form validation</h2><p>Customer and product details</p></div><strong>03</strong></header>
+      <div class="validation-grid">
+        <form class="validation-card" data-validation="customer" novalidate><header class="validation-header"><div><h3>Add Customer</h3><p>Enter new customer details</p></div><button class="form-close" type="button" data-close-form aria-label="Close Add Customer">&times;</button></header><label class="field">Customer No.<input name="code" required aria-invalid="true" aria-describedby="customer-code-error" placeholder="e.g. C-001"><span class="field-error" id="customer-code-error"><span>Customer No. </span><span class="error-highlight">is required.</span></span></label><label class="field">Customer Name<input name="name" required aria-invalid="true" aria-describedby="customer-name-error" placeholder="Company or person name"><span class="field-error" id="customer-name-error"><span>Customer Name </span><span class="error-highlight">is required.</span></span></label><label class="field">Address<input name="address" required aria-invalid="true" aria-describedby="customer-address-error" placeholder="Full address"><span class="field-error" id="customer-address-error"><span>Address </span><span class="error-highlight">is required.</span></span></label><label class="field">Payment Terms<input name="terms" required aria-invalid="true" aria-describedby="customer-terms-error" placeholder="e.g. Net 30, COD, Prepaid"><span class="field-error" id="customer-terms-error"><span class="error-highlight">Payment Terms are required.</span></span></label><div class="form-actions"><button class="button" type="submit">Save Customer</button><button class="button cancel" type="button" data-close-form>Cancel</button></div><p class="record-result" role="status" hidden></p></form>
+        <form class="validation-card" data-validation="product" novalidate><header class="validation-header"><div><h3>Add Product</h3><p>Enter new product details</p></div><button class="form-close" type="button" data-close-form aria-label="Close Add Product">&times;</button></header><label class="field">Product Code<input name="code" required value="P-001" aria-invalid="true" aria-describedby="product-code-error" placeholder="e.g. P-001"><span class="field-error error-highlight" id="product-code-error">This product code already exists. Enter a unique code.</span></label><label class="field">Description<input name="description" required aria-invalid="true" aria-describedby="product-description-error" placeholder="Product description"><span class="field-error" id="product-description-error"><span>Description </span><span class="error-highlight">is required.</span></span></label><label class="field">Unit<input name="unit" required aria-invalid="true" aria-describedby="product-unit-error" placeholder="e.g. pcs, box, kg, liter"><span class="field-error" id="product-unit-error"><span>Unit </span><span class="error-highlight">is required.</span></span></label><div class="form-actions"><button class="button" type="submit">Save Product</button><button class="button cancel" type="button" data-close-form>Cancel</button></div><p class="record-result" role="status" hidden></p></form>
+        <form class="validation-card price-card" data-validation="price" novalidate><header class="validation-header"><div><h3>Add Price</h3><p>Enter a unit price.</p></div></header><label class="field">Unit Price<input name="price" type="number" min="0" step="0.01" required value="-25" aria-invalid="true" aria-describedby="price-error" placeholder="0.00"><span class="field-error error-highlight" id="price-error">Enter a unit price of zero or greater.</span></label><div class="form-actions"><button class="button" type="submit">Save Price</button><button class="button cancel" type="reset">Reset</button></div><p class="record-result" role="status" hidden></p></form>
+      </div>
+    </section>
+    <section class="support-section" aria-labelledby="records-heading">
+      <header class="support-heading"><div><h2 id="records-heading">Record status and restore</h2></div></header>
+      <div class="records-grid">
+        <section aria-labelledby="customer-delete-heading"><header class="support-heading"><div><h2 id="customer-delete-heading">Record status</h2><p>Customer management</p></div><strong>04</strong></header><div class="record-list"><div class="record-row"><div><strong>C-001 — Acme Corporation <span class="status-badge" id="customer-delete-status">Active</span></strong><p>Customer record</p></div><button class="button" type="button" data-record="customer-delete">Delete</button></div></div><p class="record-result" id="customer-delete-result" role="status" hidden></p></section>
+        <section aria-labelledby="product-delete-heading"><header class="support-heading"><div><h2 id="product-delete-heading">Record status</h2><p>Product management</p></div><strong>05</strong></header><div class="record-list"><div class="record-row"><div><strong>P-001 — Industrial Widget A <span class="status-badge" id="product-delete-status">Active</span></strong><p>Product record</p></div><button class="button" type="button" data-record="product-delete">Delete</button></div></div><p class="record-result" id="product-delete-result" role="status" hidden></p></section>
+        <section aria-labelledby="customer-restore-heading"><header class="support-heading"><div><h2 id="customer-restore-heading">Restore record</h2><p>Customer management</p></div><strong>06</strong></header><div class="record-list"><div class="record-row"><div><strong>C-002 — Globex Industries <span class="status-badge inactive" id="customer-restore-status">Inactive</span></strong><p>Customer record</p></div><button class="button" type="button" data-record="customer-restore">Restore</button></div></div><p class="record-result" id="customer-restore-result" role="status" hidden></p></section>
+        <section aria-labelledby="product-restore-heading"><header class="support-heading"><div><h2 id="product-restore-heading">Restore record</h2><p>Product management</p></div><strong>07</strong></header><div class="record-list"><div class="record-row"><div><strong>P-002 — Steel Bracket Heavy <span class="status-badge inactive" id="product-restore-status">Inactive</span></strong><p>Product record</p></div><button class="button" type="button" data-record="product-restore">Restore</button></div></div><p class="record-result" id="product-restore-result" role="status" hidden></p></section>
+      </div>
+    </section>
+  </section>
+  <dialog id="record-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-description dialog-note"><div class="dialog-content"><h2 id="dialog-title"></h2><p id="dialog-description"></p><p id="dialog-note"></p><div class="dialog-actions"><button class="button cancel" type="button" data-dialog-close>Cancel</button><button class="button" type="button" id="dialog-confirm"></button></div></div></dialog>
+  <script>
+    const screenTemplate = document.getElementById('screen-template');
+    const deviceTypes = ['desktop', 'tablet', 'mobile'];
+
+    function namespaceScreenIds(root, prefix) {
+      const ids = new Map();
+      root.querySelectorAll('[id]').forEach(element => {
+        ids.set(element.id, prefix + element.id);
+        element.id = prefix + element.id;
+      });
+      root.querySelectorAll('[aria-labelledby], [aria-describedby]').forEach(element => {
+        ['aria-labelledby', 'aria-describedby'].forEach(attribute => {
+          const value = element.getAttribute(attribute);
+          if (value) element.setAttribute(attribute, value.split(/\s+/).map(id => ids.get(id) || id).join(' '));
+        });
+      });
+    }
+
+    ['product', 'customer'].forEach(viewName => {
+      const stack = document.querySelector('[data-pov-stack="' + viewName + '"]');
+      const title = viewName === 'product' ? 'Product Management' : 'Customer Management';
+      deviceTypes.forEach(device => {
+        const fragment = screenTemplate.content.cloneNode(true);
+        const label = fragment.querySelector('.viewport-label');
+        const topbar = fragment.querySelector('.topbar');
+        const shell = fragment.querySelector('.app-shell');
+        const selectedView = shell.querySelector('[data-view="' + viewName + '"]');
+        shell.querySelectorAll('[data-view]').forEach(view => { if (view !== selectedView) view.remove(); });
+        selectedView.hidden = false;
+        label.textContent = 'ADMIN — ' + device.charAt(0).toUpperCase() + device.slice(1);
+        topbar.querySelector('.topbar-title').textContent = title;
+        const heading = selectedView.querySelector('h1');
+        heading.textContent = title;
+        const customerLink = shell.querySelector('[data-view-link="customer"]');
+        const productLink = shell.querySelector('[data-view-link="product"]');
+        customerLink.href = '#customer-page';
+        productLink.href = '#product-page';
+        customerLink.classList.toggle('active', viewName === 'customer');
+        productLink.classList.toggle('active', viewName === 'product');
+        if (viewName === 'customer') customerLink.setAttribute('aria-current', 'page');
+        else customerLink.removeAttribute('aria-current');
+        if (viewName === 'product') productLink.setAttribute('aria-current', 'page');
+        else productLink.removeAttribute('aria-current');
+        namespaceScreenIds(fragment, viewName + '-' + device + '-');
+        const card = document.createElement('article');
+        card.className = 'pov-card';
+        card.dataset.device = device;
+        card.append(label, topbar, shell);
+        stack.append(card);
+      });
+    });
+
+    document.querySelectorAll('.filters').forEach(filters => {
+      filters.addEventListener('click', event => {
+        const selected = event.target.closest('.filter');
+        if (!selected) return;
+        filters.querySelectorAll('.filter').forEach(button => {
+          const active = button === selected;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+      });
+    });
+
+    function showManagementPage(viewName, updateUrl) {
+      document.querySelectorAll('[data-page-view]').forEach(page => { page.hidden = page.dataset.pageView !== viewName; });
+      if (updateUrl) history.replaceState(null, '', '#' + viewName + '-page');
+    }
+
+    document.querySelectorAll('[data-view-link]').forEach(link => {
+      link.addEventListener('click', event => {
+        event.preventDefault();
+        showManagementPage(link.dataset.viewLink, true);
+      });
+    });
+    showManagementPage(location.hash === '#customer-page' ? 'customer' : 'product', false);
+
+    document.querySelectorAll('[data-open-form]').forEach(button => {
+      button.addEventListener('click', () => {
+        const form = document.querySelector('[data-validation="' + button.dataset.openForm + '"]');
+        if (form) form.hidden = false;
+        form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        form?.querySelector('input')?.focus({ preventScroll: true });
+      });
+    });
+
+    document.querySelectorAll('[data-close-form]').forEach(button => {
+      button.addEventListener('click', () => { button.closest('.validation-card').hidden = true; });
+    });
+
+    document.querySelectorAll('[data-dismiss]').forEach(button => {
+      button.addEventListener('click', () => { button.closest('.alert').hidden = true; });
+    });
+
+    document.querySelectorAll('[data-clear]').forEach(button => {
+      button.addEventListener('click', () => {
+        const card = button.closest('[data-filtered]');
+        const type = card.dataset.filtered;
+        card.querySelector('.search').value = '';
+        card.querySelectorAll('.filter').forEach((filter, index) => {
+          const active = index === 0;
+          filter.classList.toggle('active', active);
+          filter.setAttribute('aria-pressed', String(active));
+        });
+        card.querySelector('.support-empty h3').textContent = type === 'customer' ? 'No customers yet' : 'No products yet';
+        card.querySelector('.support-empty p').textContent = 'There are currently no records to display.';
+        button.hidden = true;
+      });
+    });
+
+    const duplicateCodes = { customer: 'C-001', product: 'P-001' };
+    function renderValidationMessage(error, prefix, emphasis) {
+      error.replaceChildren();
+      if (prefix) error.append(document.createTextNode(prefix));
+      const highlighted = document.createElement('span');
+      highlighted.className = 'error-highlight';
+      highlighted.textContent = emphasis;
+      error.append(highlighted);
+    }
+
+    function validateForm(form) {
+      let valid = true;
+      form.querySelectorAll('input[required]').forEach(input => {
+        const error = document.getElementById(input.getAttribute('aria-describedby'));
+        const type = form.dataset.validation;
+        const duplicate = input.name === 'code' && input.value.trim().toUpperCase() === duplicateCodes[type];
+        const invalid = !input.value.trim() || !input.validity.valid || duplicate;
+        if (input.name === 'code' && duplicate) {
+          renderValidationMessage(error, '', type === 'customer'
+            ? 'This customer number already exists. Enter a unique number.'
+            : 'This product code already exists. Enter a unique code.');
+        } else if (invalid) {
+          const requiredMessages = {
+            code: type === 'customer' ? ['Customer No. ', 'is required.'] : ['Product Code ', 'is required.'],
+            name: ['Customer Name ', 'is required.'],
+            address: ['Address ', 'is required.'],
+            terms: ['Payment Terms ', 'are required.'],
+            description: ['Description ', 'is required.'],
+            unit: ['Unit ', 'is required.']
+          };
+          const message = requiredMessages[input.name];
+          if (message) renderValidationMessage(error, message[0], message[1]);
+        }
+        if (input.name === 'price' && !input.validity.valid) renderValidationMessage(error, '', 'Enter a unit price of zero or greater.');
+        input.setAttribute('aria-invalid', String(invalid));
+        error.hidden = !invalid;
+        if (invalid) valid = false;
+      });
+      return valid;
+    }
+
+    document.querySelectorAll('[data-validation]').forEach(form => {
+      validateForm(form);
+      form.addEventListener('input', () => { validateForm(form); form.querySelector('.record-result').hidden = true; });
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const valid = validateForm(form);
+        const result = form.querySelector('.record-result');
+        result.textContent = valid ? 'Details are valid. No changes were saved in this showcase.' : '';
+        result.hidden = !valid;
+        if (!valid) form.querySelector('[aria-invalid="true"]')?.focus();
+      });
+      form.addEventListener('reset', () => setTimeout(() => { validateForm(form); form.querySelector('.record-result').hidden = true; }, 0));
+    });
+
+    const records = {
+      'customer-delete': { name: 'C-001 — Acme Corporation', type: 'Customer', active: true },
+      'product-delete': { name: 'P-001 — Industrial Widget A', type: 'Product', active: true },
+      'customer-restore': { name: 'C-002 — Globex Industries', type: 'Customer', active: false },
+      'product-restore': { name: 'P-002 — Steel Bracket Heavy', type: 'Product', active: false }
+    };
+    const recordDialog = document.getElementById('record-dialog');
+    let selectedRecord = '';
+    document.querySelectorAll('[data-record]').forEach(button => {
+      button.addEventListener('click', () => {
+        selectedRecord = button.dataset.record;
+        const record = records[selectedRecord];
+        const action = record.active ? 'Delete' : 'Restore';
+        document.getElementById('dialog-title').textContent = action + ' ' + record.type;
+        document.getElementById('dialog-description').textContent = 'Are you sure you want to ' + action.toLowerCase() + ' ' + record.name + '?';
+        document.getElementById('dialog-note').textContent = record.active
+          ? 'This record will be marked Inactive and retained for audit history.'
+          : 'This record will be returned to Active status.';
+        const confirm = document.getElementById('dialog-confirm');
+        confirm.textContent = record.active ? 'Confirm Delete' : 'Restore Record';
+        confirm.classList.toggle('danger', record.active);
+        recordDialog.showModal();
+      });
+    });
+    document.querySelectorAll('[data-dialog-close]').forEach(button => button.addEventListener('click', () => recordDialog.close()));
+    document.getElementById('dialog-confirm').addEventListener('click', () => {
+      const record = records[selectedRecord];
+      record.active = !record.active;
+      const status = document.getElementById(selectedRecord + '-status');
+      status.textContent = record.active ? 'Active' : 'Inactive';
+      status.classList.toggle('inactive', !record.active);
+      document.querySelector('[data-record="' + selectedRecord + '"]').textContent = record.active ? 'Delete' : 'Restore';
+      const result = document.getElementById(selectedRecord + '-result');
+      result.textContent = record.name + ' is now ' + (record.active ? 'Active' : 'Inactive') + '.';
+      result.hidden = false;
+      recordDialog.close();
+    });
+  </script>
+</body>
+</html>
