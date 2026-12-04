@@ -87,15 +87,12 @@ async function markApprovalEmailReady(
   }
 }
 
-async function markApprovalEmailReadyAndDispatch(
-  supabase: ReturnType<typeof getSupabaseAdminClient>,
-  eventId: string,
+async function dispatchAccountEmailOutboxSafely(
+  notification: "approval" | "rejection",
 ): Promise<void> {
-  if (!(await markApprovalEmailReady(supabase, eventId))) return;
-
   try {
     const summary = await dispatchAccountEmailOutbox();
-    console.info("Account approval email dispatch completed.", {
+    console.info(`Account ${notification} email dispatch completed.`, {
       claimed: summary.claimed,
       sent: summary.sent,
       retryScheduled: summary.retryScheduled,
@@ -103,10 +100,18 @@ async function markApprovalEmailReadyAndDispatch(
       leaseLost: summary.leaseLost,
     });
   } catch {
-    console.error("Account approval email dispatch failed.", {
+    console.error(`Account ${notification} email dispatch failed.`, {
       message: "The dispatcher could not complete.",
     });
   }
+}
+
+async function markApprovalEmailReadyAndDispatch(
+  supabase: ReturnType<typeof getSupabaseAdminClient>,
+  eventId: string,
+): Promise<void> {
+  if (!(await markApprovalEmailReady(supabase, eventId))) return;
+  await dispatchAccountEmailOutboxSafely("approval");
 }
 
 export async function POST(
@@ -264,7 +269,11 @@ export async function POST(
     if (typeof eventId !== "string" || eventId.length === 0) {
       return json({ error: "Only pending accounts can be rejected." }, 409);
     }
-    return json({ success: true, message: "Account rejected. The user will be told on their next sign-in." });
+    await dispatchAccountEmailOutboxSafely("rejection");
+    return json({
+      success: true,
+      message: "Account rejected. A rejection notification was queued for delivery.",
+    });
   }
 
   const promoting = action === "promote";

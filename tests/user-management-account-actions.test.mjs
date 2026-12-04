@@ -502,12 +502,17 @@ function setupSuperadminAction(
   targetProfile,
   lastSuperadmin = false,
   provisioningError = null,
-  { outboxEvents: initialOutboxEvents = [], rpcResponses = {} } = {},
+  {
+    outboxEvents: initialOutboxEvents = [],
+    rpcResponses = {},
+    dispatcherError = null,
+  } = {},
 ) {
   const calls = [];
   const erpCalls = [];
   const rpcCalls = [];
   const operationOrder = [];
+  const logEntries = [];
   let dispatcherCallCount = 0;
   const outboxEvents = initialOutboxEvents.map((event) => ({ ...event }));
   const supabase = profileClient(targetProfile, calls);
@@ -602,6 +607,7 @@ function setupSuperadminAction(
         status: "queued",
         created_at: "2026-01-01T00:00:00.000Z",
       });
+      operationOrder.push("rejection-rpc");
       return { data: eventId, error: null };
     }
 
@@ -628,6 +634,7 @@ function setupSuperadminAction(
       dispatchAccountEmailOutbox: async () => {
         dispatcherCallCount += 1;
         operationOrder.push("dispatch");
+        if (dispatcherError) throw dispatcherError;
         return {
           claimed: 1,
           sent: 1,
@@ -658,7 +665,13 @@ function setupSuperadminAction(
       isSameOriginRequest: () => true,
       readJsonRequestBody: (request) => request.json(),
     },
-  }, { Response, console: { error() {}, info() {} } });
+  }, {
+    Response,
+    console: {
+      error(...args) { logEntries.push(["error", ...args]); },
+      info(...args) { logEntries.push(["info", ...args]); },
+    },
+  });
 
   return {
     calls,
@@ -666,6 +679,7 @@ function setupSuperadminAction(
     rpcCalls,
     operationOrder,
     outboxEvents,
+    logEntries,
     get dispatcherCallCount() { return dispatcherCallCount; },
     get lastCheckCount() { return lastCheckCount; },
     post(userId = targetProfile.id, action = "demote") {
@@ -854,8 +868,9 @@ test("Rejecting a pending User uses the transactional rejection RPC", async () =
 
   assert.equal(response.status, 200);
   assert.equal((await response.json()).message,
-    "Account rejected. The user will be told on their next sign-in.");
+    "Account rejected. A rejection notification was queued for delivery.");
   assert.equal(pending.approval_status, "rejected");
+  assert.equal(action.dispatcherCallCount, 1);
   assert.deepEqual(action.rpcCalls.map(({ name, args }) => ({
     name,
     args: { ...args },
@@ -868,6 +883,33 @@ test("Rejecting a pending User uses the transactional rejection RPC", async () =
   }]);
   assert.equal(action.outboxEvents[0].notification_type, "account_rejected");
   assert.equal(action.outboxEvents[0].status, "queued");
+  assert.ok(
+    action.operationOrder.indexOf("rejection-rpc") <
+      action.operationOrder.indexOf("dispatch"),
+  );
+});
+
+test("A rejection dispatcher failure does not undo or fail the rejection", async () => {
+  const pending = { ...profile(targetId, "user"), approval_status: "pending" };
+  const action = setupSuperadminAction(pending, false, null, {
+    dispatcherError: new Error("SMTP credential must not be logged"),
+  });
+  const response = await action.post(targetId, "reject");
+
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).message,
+    "Account rejected. A rejection notification was queued for delivery.");
+  assert.equal(pending.approval_status, "rejected");
+  assert.equal(action.outboxEvents[0].status, "queued");
+  assert.equal(action.dispatcherCallCount, 1);
+  assert.ok(action.logEntries.some(([level, message]) =>
+    level === "error" &&
+    message === "Account rejection email dispatch failed.",
+  ));
+  assert.equal(
+    JSON.stringify(action.logEntries).includes("SMTP credential"),
+    false,
+  );
 });
 
 test("Approval and rejection treat a missing outbox event ID as a conflict", async () => {

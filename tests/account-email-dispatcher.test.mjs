@@ -53,19 +53,39 @@ function claimedEvent(overrides = {}) {
   };
 }
 
+function batchEvents(count) {
+  return Array.from({ length: count }, (_, index) => {
+    const sequence = String(index + 1).padStart(12, "0");
+    return claimedEvent({
+      event_id: `66666666-6666-4666-8666-${sequence}`,
+      lease_token: `77777777-7777-4777-8777-${sequence}`,
+      notification_type: index % 2 === 0
+        ? "account_approved"
+        : "account_rejected",
+      recipient_email: `recipient-${index + 1}@example.invalid`,
+    });
+  });
+}
+
 function setupDispatcher({
   events = [claimedEvent()],
   sendError = null,
+  sendErrorByEmail = {},
   linkError = null,
   finalizeResult = true,
   reclaimedLeaseToken = null,
+  claimError = null,
+  claimErrorOnCall = 1,
+  invalidClaimResult = undefined,
 } = {}) {
   const calls = [];
   const approvalEmails = [];
   const rejectionEmails = [];
   const generatedEmails = [];
   const deliveryOrder = [];
+  const deliveryAttempts = [];
   const pending = [...events];
+  let claimCount = 0;
   const supabase = {
     auth: {
       admin: {
@@ -82,20 +102,27 @@ function setupDispatcher({
     async rpc(name, args) {
       calls.push({ name, args });
       if (name === "claim_account_email_outbox") {
-        const event = pending.shift();
-        if (event && reclaimedLeaseToken) {
+        claimCount += 1;
+        if (claimError && claimCount === claimErrorOnCall) {
+          return { data: null, error: claimError };
+        }
+        if (invalidClaimResult !== undefined) {
+          return { data: invalidClaimResult, error: null };
+        }
+        const batch = pending.splice(0, args.p_limit);
+        if (reclaimedLeaseToken) {
           return {
-            data: [{
+            data: batch.map((event) => ({
               ...event,
               status: "sending",
               attempt_count: event.attempt_count + 1,
               lease_token: reclaimedLeaseToken,
               lease_expires_at: new Date(Date.now() + 120_000).toISOString(),
-            }],
+            })),
             error: null,
           };
         }
-        return { data: event ? [event] : [], error: null };
+        return { data: batch, error: null };
       }
       if (name === "renew_account_email_outbox_lease") {
         return { data: new Date(Date.now() + 120_000).toISOString(), error: null };
@@ -105,9 +132,11 @@ function setupDispatcher({
         return { data: finalizeResult, error: null };
       }
       if (name === "retry_account_email_outbox") {
+        deliveryOrder.push("retry");
         return { data: finalizeResult, error: null };
       }
       if (name === "fail_account_email_outbox") {
+        deliveryOrder.push("fail");
         return { data: finalizeResult, error: null };
       }
       throw new Error(`Unexpected RPC: ${name}`);
@@ -121,12 +150,16 @@ function setupDispatcher({
       EmailDeliveryError: MockEmailDeliveryError,
       async sendApprovalEmail(...args) {
         approvalEmails.push(args);
+        deliveryAttempts.push(args[0]);
         deliveryOrder.push("approval");
+        if (sendErrorByEmail[args[0]]) throw sendErrorByEmail[args[0]];
         if (sendError) throw sendError;
       },
       async sendRejectionEmail(...args) {
         rejectionEmails.push(args);
+        deliveryAttempts.push(args[0]);
         deliveryOrder.push("rejection");
+        if (sendErrorByEmail[args[0]]) throw sendErrorByEmail[args[0]];
         if (sendError) throw sendError;
       },
     },
@@ -144,6 +177,8 @@ function setupDispatcher({
     rejectionEmails,
     generatedEmails,
     deliveryOrder,
+    deliveryAttempts,
+    pending,
     dispatch: dispatcher.dispatchAccountEmailOutbox,
   };
 }
@@ -173,6 +208,174 @@ test("Approval delivery generates and sends a recovery setup link before marking
   assert.ok(sentCall);
   assert.equal(sentCall.args.p_lease_token, leaseToken);
   assert.deepEqual(action.deliveryOrder, ["approval", "mark-sent"]);
+});
+
+test("Multiple queued approval and rejection events are processed sequentially", async () => {
+  const events = batchEvents(4);
+  const action = setupDispatcher({ events });
+  const summary = await action.dispatch();
+
+  assert.deepEqual({ ...summary }, {
+    claimed: 4,
+    sent: 4,
+    retryScheduled: 0,
+    permanentlyFailed: 0,
+    leaseLost: 0,
+  });
+  assert.deepEqual(action.deliveryAttempts, events.map((event) => event.recipient_email));
+  const claimCalls = action.calls.filter(({ name }) =>
+    name === "claim_account_email_outbox",
+  );
+  assert.equal(claimCalls.length, events.length + 1);
+  assert.ok(claimCalls.every(({ args }) => args.p_limit === 1));
+  assert.deepEqual(
+    action.calls
+      .filter(({ name }) => name === "mark_account_email_outbox_sent")
+      .map(({ args }) => args.p_event_id),
+    events.map((event) => event.event_id),
+  );
+  for (const event of events) {
+    const finalizedAt = action.calls.findIndex(({ name, args }) =>
+      name === "mark_account_email_outbox_sent" &&
+      args.p_event_id === event.event_id,
+    );
+    const nextClaimAt = action.calls.findIndex(
+      (call, index) =>
+        index > finalizedAt && call.name === "claim_account_email_outbox",
+    );
+    assert.ok(finalizedAt >= 0);
+    assert.ok(nextClaimAt > finalizedAt);
+  }
+});
+
+test("A dispatcher invocation claims no more than 60 events", async () => {
+  const action = setupDispatcher({ events: batchEvents(61) });
+  const summary = await action.dispatch();
+  const claimCalls = action.calls.filter(({ name }) =>
+    name === "claim_account_email_outbox",
+  );
+
+  assert.equal(summary.claimed, 60);
+  assert.equal(summary.sent, 60);
+  assert.equal(action.deliveryAttempts.length, 60);
+  assert.equal(action.pending.length, 1);
+  assert.equal(claimCalls.length, 60);
+  assert.ok(claimCalls.every(({ args }) => args.p_limit === 1));
+});
+
+test("One failed delivery does not stop remaining events and summary tracks outcomes", async () => {
+  const events = batchEvents(4);
+  const action = setupDispatcher({
+    events,
+    sendErrorByEmail: {
+      [events[0].recipient_email]: new MockEmailDeliveryError(
+        "Temporary delivery failure.",
+        true,
+      ),
+      [events[1].recipient_email]: new MockEmailDeliveryError(
+        "Permanent delivery failure.",
+        false,
+      ),
+    },
+  });
+  const summary = await action.dispatch();
+
+  assert.deepEqual({ ...summary }, {
+    claimed: 4,
+    sent: 2,
+    retryScheduled: 1,
+    permanentlyFailed: 1,
+    leaseLost: 0,
+  });
+  assert.deepEqual(action.deliveryAttempts, events.map((event) => event.recipient_email));
+  assert.deepEqual(
+    action.calls
+      .filter(({ name }) => [
+        "retry_account_email_outbox",
+        "fail_account_email_outbox",
+        "mark_account_email_outbox_sent",
+      ].includes(name))
+      .map(({ name, args }) => [name, args.p_event_id]),
+    [
+      ["retry_account_email_outbox", events[0].event_id],
+      ["fail_account_email_outbox", events[1].event_id],
+      ["mark_account_email_outbox_sent", events[2].event_id],
+      ["mark_account_email_outbox_sent", events[3].event_id],
+    ],
+  );
+});
+
+test("An empty queue returns a zero summary after one single-event claim", async () => {
+  const action = setupDispatcher({ events: [] });
+  const summary = await action.dispatch();
+  const claims = action.calls.filter(({ name }) =>
+    name === "claim_account_email_outbox",
+  );
+
+  assert.deepEqual({ ...summary }, {
+    claimed: 0,
+    sent: 0,
+    retryScheduled: 0,
+    permanentlyFailed: 0,
+    leaseLost: 0,
+  });
+  assert.equal(claims.length, 1);
+  assert.equal(claims[0].args.p_limit, 1);
+  assert.equal(action.deliveryAttempts.length, 0);
+});
+
+test("Concurrent invocations receive distinct event claims", async () => {
+  const events = batchEvents(61);
+  const action = setupDispatcher({ events });
+  const summaries = await Promise.all([
+    action.dispatch(),
+    action.dispatch(),
+  ]);
+  const claims = action.calls.filter(({ name }) =>
+    name === "claim_account_email_outbox",
+  );
+
+  assert.equal(summaries.reduce((total, summary) => total + summary.sent, 0), 61);
+  assert.ok(summaries.every((summary) =>
+    summary.claimed > 0 && summary.claimed <= 60,
+  ));
+  assert.equal(action.deliveryAttempts.length, 61);
+  assert.equal(new Set(action.deliveryAttempts).size, 61);
+  assert.ok(claims.length === 62 || claims.length === 63);
+  assert.equal(new Set(claims.map(({ args }) => args.p_worker_id)).size, 2);
+  assert.ok(claims.every(({ args }) => args.p_limit === 1));
+});
+
+test("Claim failures and invalid claim results are surfaced", async () => {
+  const failedClaim = setupDispatcher({
+    events: [claimedEvent(), claimedEvent({
+      event_id: "88888888-8888-4888-8888-888888888888",
+      lease_token: "99999999-9999-4999-8999-999999999999",
+      recipient_email: "next@example.invalid",
+    })],
+    claimError: { code: "NETWORK_ERROR" },
+    claimErrorOnCall: 2,
+  });
+  await assert.rejects(
+    failedClaim.dispatch(),
+    /Account email dispatch could not claim work/,
+  );
+  assert.deepEqual(failedClaim.deliveryAttempts, ["recipient@example.invalid"]);
+  assert.equal(
+    failedClaim.calls.filter(({ name }) =>
+      name === "mark_account_email_outbox_sent",
+    ).length,
+    1,
+  );
+
+  const invalidClaim = setupDispatcher({
+    invalidClaimResult: { event_id: eventId },
+  });
+  await assert.rejects(
+    invalidClaim.dispatch(),
+    /Account email dispatch could not claim work/,
+  );
+  assert.equal(invalidClaim.deliveryAttempts.length, 0);
 });
 
 test("Rejection delivery uses snapshots when the profile has been deleted", async () => {

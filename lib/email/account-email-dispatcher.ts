@@ -9,7 +9,7 @@ import {
   sendRejectionEmail,
 } from "@/lib/email/approval-email";
 
-const MAX_EVENTS_PER_RUN = 1;
+const MAX_EVENTS_PER_RUN = 60;
 const MAX_ATTEMPTS = 8;
 const CLAIM_LEASE_SECONDS = 120;
 const MAX_RETRY_SECONDS = 60 * 60;
@@ -407,7 +407,6 @@ export async function dispatchAccountEmailOutbox(): Promise<DispatchSummary> {
   };
 
   const workerId = randomUUID();
-
   while (summary.claimed < MAX_EVENTS_PER_RUN) {
     let data: unknown;
     let claimFailed = false;
@@ -436,16 +435,22 @@ export async function dispatchAccountEmailOutbox(): Promise<DispatchSummary> {
       throw new Error("Account email dispatch could not claim work.");
     }
 
-    if (!Array.isArray(data)) {
+    if (!Array.isArray(data) || data.length > 1) {
       console.error("Account email outbox claim returned an invalid result.");
       throw new Error("Account email dispatch could not claim work.");
     }
 
     if (data.length === 0) break;
 
+    const rawEvent = data[0];
     summary.claimed += 1;
-
-    const outcome = await processClaimedEvent(supabase, data[0]);
+    let outcome: "sent" | "retry" | "failed" | "lease_lost";
+    try {
+      outcome = await processClaimedEvent(supabase, rawEvent);
+    } catch {
+      console.error("Account email event processing failed unexpectedly.");
+      outcome = "lease_lost";
+    }
 
     if (outcome === "sent") summary.sent += 1;
     else if (outcome === "retry") summary.retryScheduled += 1;
