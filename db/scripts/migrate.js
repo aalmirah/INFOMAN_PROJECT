@@ -9,7 +9,10 @@ const dotenv = require('dotenv');
 const { Client } = require('pg');
 
 const ROOT = path.resolve(__dirname, '../..');
-const MIGRATIONS_DIR = path.join(ROOT, 'db', 'migrations');
+const MIGRATION_STREAMS = {
+  application: path.join(ROOT, 'db', 'migrations'),
+  hope: path.join(ROOT, 'db', 'migrations', 'hope'),
+};
 dotenv.config({ path: path.join(ROOT, '.env'), quiet: true });
 
 function requiredEnv(name) {
@@ -93,8 +96,17 @@ async function ensureMigrationTable(client) {
   `);
 }
 
-async function migrationState(client) {
-  const files = await sqlFiles(MIGRATIONS_DIR);
+function migrationDirectory(stream) {
+  const directory = MIGRATION_STREAMS[stream];
+  if (!directory) {
+    throw new Error(`Unknown migration stream "${stream}". Use "application" or "hope".`);
+  }
+  return directory;
+}
+
+async function migrationState(client, stream) {
+  const directory = migrationDirectory(stream);
+  const files = await sqlFiles(directory);
   const appliedResult = await client.query(
     'SELECT filename, checksum FROM schema_migrations ORDER BY filename',
   );
@@ -103,13 +115,16 @@ async function migrationState(client) {
 
   for (const filename of applied.keys()) {
     if (!available.has(filename)) {
-      throw new Error(`Applied migration "${filename}" is missing from db/migrations.`);
+      throw new Error(
+        `Applied migration "${filename}" is not in the "${stream}" migration stream. ` +
+        'Use a separate development database for each migration stream.',
+      );
     }
   }
 
   const state = [];
   for (const filename of files) {
-    const contents = await fs.readFile(path.join(MIGRATIONS_DIR, filename));
+    const contents = await fs.readFile(path.join(directory, filename));
     const checksum = sha256(contents);
     const existing = applied.get(filename);
     if (existing && existing !== checksum) {
@@ -122,11 +137,11 @@ async function migrationState(client) {
   return state;
 }
 
-async function migrate() {
+async function migrate(stream) {
   const client = await connect();
   try {
     await ensureMigrationTable(client);
-    const state = await migrationState(client);
+    const state = await migrationState(client, stream);
     const pending = state.filter((migration) => !migration.applied);
     if (pending.length === 0) {
       console.log('Database is up to date. No pending migrations.');
@@ -154,11 +169,11 @@ async function migrate() {
   }
 }
 
-async function status() {
+async function status(stream) {
   const client = await connect();
   try {
     await ensureMigrationTable(client);
-    const state = await migrationState(client);
+    const state = await migrationState(client, stream);
     if (state.length === 0) {
       console.log('No migration files found.');
       return;
@@ -233,10 +248,17 @@ async function reset() {
 
 async function main() {
   const command = process.argv[2];
-  if (command === 'migrate') return migrate();
-  if (command === 'status') return status();
-  if (command === 'reset') return reset();
-  throw new Error('Usage: npm run db:migrate | db:status | db:reset');
+  const streamIndex = process.argv.indexOf('--stream');
+  const stream = streamIndex === -1 ? 'application' : process.argv[streamIndex + 1];
+  if (streamIndex !== -1 && !stream) {
+    throw new Error('The --stream option requires "application" or "hope".');
+  }
+  if (command === 'migrate') return migrate(stream);
+  if (command === 'status') return status(stream);
+  if (command === 'reset' && streamIndex === -1) return reset();
+  throw new Error(
+    'Usage: node db/scripts/migrate.js migrate|status [--stream application|hope] | reset',
+  );
 }
 
 main().catch((error) => {

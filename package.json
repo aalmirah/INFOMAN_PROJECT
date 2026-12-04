@@ -10,13 +10,20 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "node db/scripts/migrate.js migrate",
     "db:status": "node db/scripts/migrate.js status",
+    "db:application:migrate": "node db/scripts/migrate.js migrate --stream application",
+    "db:application:status": "node db/scripts/migrate.js status --stream application",
+    "db:hope:migrate": "node db/scripts/migrate.js migrate --stream hope",
+    "db:hope:status": "node db/scripts/migrate.js status --stream hope",
     "db:reset": "node db/scripts/migrate.js reset",
     "db:seed": "node db/scripts/seed.js",
+    "db:hope:seed": "node db/scripts/seed.js",
     "db:seed:team": "node db/scripts/seed-team.js",
     "db:seed:demo": "node db/scripts/seed-demo.js",
     "db:issue-setup-links": "node db/scripts/issue-setup-links.js",
     "db:check-sql-secrets": "node db/scripts/check-sql-secrets.js",
-    "db:verify": "node db/scripts/verify.js"
+    "db:verify": "node db/scripts/verify.js",
+    "db:hope:verify": "node db/scripts/verify.js",
+    "db:hope:verify:delete-checks": "node db/scripts/verify-delete-checks.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
