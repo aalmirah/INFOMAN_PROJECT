@@ -129,7 +129,18 @@ WHERE s.status = 'Active';
 ## Development rollback
 
 There is no down migration. For a disposable local HOPE database only, check
-out the pre-008 revision, run `npm run db:reset`, then
-`npm run db:hope:migrate` and `npm run db:hope:seed` to rebuild without this
-migration. Do not reset a shared or hosted database; correct a shared
-database with a new forward migration instead.
+out the pre-merge HOPE-only revision and rebuild from that migration stream.
+The prior HOPE-only revision is `0577180`; with `.env` pointing to the
+disposable HOPE database and the configured local reset credentials, run:
+
+```text
+git switch --detach 0577180
+npm.cmd run db:reset
+npm.cmd run db:migrate
+npm.cmd run db:seed
+git switch feature/sprint2-dba-03-constraints
+```
+
+`db:reset` permanently drops the configured database and asks for its exact
+name; never use it for a shared or hosted database. Correct a shared database
+with a new forward migration instead.
