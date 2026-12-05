@@ -23,7 +23,7 @@ INSERT INTO public.jobhistory
 VALUES
   ('Q-902', 'Q901', CURRENT_DATE - 100, 40000, 'Q901', 'Active'),
   ('Q-902', 'Q901', CURRENT_DATE - 30, 50000, 'Q901', 'Active'),
-  ('Q-902', 'Q902', CURRENT_DATE - 30, 55000, 'Q902', 'Active'),
+  ('Q-902', 'Q902', CURRENT_DATE - 30, 55000, 'Q902', 'Inactive'),
   ('Q-902', 'Q902', CURRENT_DATE - 1, 60000, 'Q902', 'Inactive'),
   ('Q-902', 'Q902', CURRENT_DATE + 20, 65000, 'Q902', 'Active'),
   ('Q-903', 'Q901', CURRENT_DATE - 120, 40000, 'Q901', 'Active'),

@@ -84,6 +84,6 @@ For focused edge-case verification, run
 `tests/s3-dba-01-employee-current-assignment.sql` with `psql` after migration
 009 is applied. The script runs in a transaction and rolls back all fixtures.
 It checks the provided `E-001` sample assignment, multiple effective dates,
-same-date tie handling, inactive history, future assignments, missing
-history, inactive employees, separated employees, one-row-per-employee
-behavior, actor filtering, and metadata visibility.
+same-date inactive history, future assignments, missing history, inactive
+employees, separated employees, one-row-per-employee behavior, actor
+filtering, and metadata visibility.
