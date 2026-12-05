@@ -401,8 +401,9 @@ export default function RegisterPage() {
   return (
     <AuthPageFrame
       activeLink="register"
-      closeHref="/login"
+      closeHref="/"
       description="Join Hope Inc. ERP"
+      modal
       title="Create your account"
     >
 

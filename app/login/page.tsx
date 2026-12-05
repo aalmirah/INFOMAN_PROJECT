@@ -256,8 +256,9 @@ export default function LoginPage() {
   return (
     <AuthPageFrame
       activeLink="login"
-      closeHref="/register"
+      closeHref="/"
       description="Welcome back. Enter your account info."
+      modal
       title="Sign in"
     >
         <form className="form-stack" onSubmit={handleSubmit}>

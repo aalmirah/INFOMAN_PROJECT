@@ -502,13 +502,148 @@ function setupSuperadminAction(
   targetProfile,
   lastSuperadmin = false,
   provisioningError = null,
+  {
+    outboxEvents: initialOutboxEvents = [],
+    rpcResponses = {},
+    dispatcherError = null,
+  } = {},
 ) {
   const calls = [];
   const erpCalls = [];
+  const rpcCalls = [];
+  const operationOrder = [];
+  const logEntries = [];
+  let dispatcherCallCount = 0;
+  const outboxEvents = initialOutboxEvents.map((event) => ({ ...event }));
   const supabase = profileClient(targetProfile, calls);
+  const profileFrom = supabase.from.bind(supabase);
+  supabase.from = (table) => {
+    if (table !== "account_email_outbox") return profileFrom(table);
+
+    const filters = [];
+    let orderBy = null;
+    let rowLimit = Infinity;
+    return {
+      select() { return this; },
+      eq(column, value) {
+        filters.push({ column, value });
+        return this;
+      },
+      order(column, { ascending = true } = {}) {
+        orderBy = { column, ascending };
+        return this;
+      },
+      limit(value) {
+        rowLimit = value;
+        return this;
+      },
+      async maybeSingle() {
+        let matches = outboxEvents.filter((event) =>
+          filters.every(({ column, value }) => event[column] === value),
+        );
+        if (orderBy) {
+          matches = matches.sort((left, right) => {
+            const comparison = String(left[orderBy.column] ?? "").localeCompare(
+              String(right[orderBy.column] ?? ""),
+            );
+            return orderBy.ascending ? comparison : -comparison;
+          });
+        }
+        return { data: matches.slice(0, rowLimit)[0] ?? null, error: null };
+      },
+    };
+  };
+  supabase.rpc = async (name, args) => {
+    rpcCalls.push({ name, args });
+    if (Object.hasOwn(rpcResponses, name)) {
+      const response = rpcResponses[name];
+      if (name === "mark_account_approval_email_ready") {
+        operationOrder.push(
+          response.error || response.data !== true
+            ? "readiness-failed"
+            : "readiness-ready",
+        );
+      }
+      return response;
+    }
+
+    if (name === "approve_pending_user_with_email") {
+      if (
+        targetProfile.role !== "user" ||
+        targetProfile.approval_status !== "pending" ||
+        targetProfile.is_active !== true ||
+        targetProfile.is_blocked !== false
+      ) {
+        return { data: null, error: null };
+      }
+      const eventId = "33333333-3333-4333-8333-333333333333";
+      targetProfile.approval_status = "approved";
+      targetProfile.must_change_password = true;
+      outboxEvents.push({
+        event_id: eventId,
+        profile_id: targetProfile.id,
+        profile_id_snapshot: targetProfile.id,
+        notification_type: "account_approved",
+        status: "awaiting_provisioning",
+        created_at: "2026-01-01T00:00:00.000Z",
+      });
+      return { data: eventId, error: null };
+    }
+
+    if (name === "reject_pending_user_with_email") {
+      if (
+        targetProfile.role !== "user" ||
+        targetProfile.approval_status !== "pending"
+      ) {
+        return { data: null, error: null };
+      }
+      const eventId = "44444444-4444-4444-8444-444444444444";
+      targetProfile.approval_status = "rejected";
+      outboxEvents.push({
+        event_id: eventId,
+        profile_id: targetProfile.id,
+        profile_id_snapshot: targetProfile.id,
+        notification_type: "account_rejected",
+        status: "queued",
+        created_at: "2026-01-01T00:00:00.000Z",
+      });
+      operationOrder.push("rejection-rpc");
+      return { data: eventId, error: null };
+    }
+
+    if (name === "mark_account_approval_email_ready") {
+      const event = outboxEvents.find((item) =>
+        item.event_id === args.p_event_id &&
+        item.profile_id === targetProfile.id &&
+        item.profile_id_snapshot === targetProfile.id &&
+        item.notification_type === "account_approved" &&
+        item.status === "awaiting_provisioning",
+      );
+      if (event) event.status = "queued";
+      const ready = Boolean(event);
+      operationOrder.push(ready ? "readiness-ready" : "readiness-failed");
+      return { data: ready, error: null };
+    }
+
+    throw new Error(`Unexpected RPC: ${name}`);
+  };
   let lastCheckCount = 0;
   const route = compile("../app/api/superadmin/users/[userId]/route.ts", {
     "@/lib/supabase/admin": { getSupabaseAdminClient: () => supabase },
+    "@/lib/email/account-email-dispatcher": {
+      dispatchAccountEmailOutbox: async () => {
+        dispatcherCallCount += 1;
+        operationOrder.push("dispatch");
+        if (dispatcherError) throw dispatcherError;
+        return {
+          claimed: 1,
+          sent: 1,
+          retryScheduled: 0,
+          permanentlyFailed: 0,
+          leaseLost: 0,
+        };
+      },
+    },
     "@/lib/auth/superadmin": {
       getSuperadminActor: async () => ({
         actor: { id: actorId, role: "superadmin" },
@@ -522,6 +657,7 @@ function setupSuperadminAction(
     "@/lib/user-management/provision-erp-account": {
       ensureErpAccount: async (options) => {
         erpCalls.push({ ...options });
+        operationOrder.push("erp-provisioning");
         if (provisioningError) throw provisioningError;
       },
     },
@@ -529,11 +665,22 @@ function setupSuperadminAction(
       isSameOriginRequest: () => true,
       readJsonRequestBody: (request) => request.json(),
     },
-  }, { Response, console: { error() {} } });
+  }, {
+    Response,
+    console: {
+      error(...args) { logEntries.push(["error", ...args]); },
+      info(...args) { logEntries.push(["info", ...args]); },
+    },
+  });
 
   return {
     calls,
     erpCalls,
+    rpcCalls,
+    operationOrder,
+    outboxEvents,
+    logEntries,
+    get dispatcherCallCount() { return dispatcherCallCount; },
     get lastCheckCount() { return lastCheckCount; },
     post(userId = targetProfile.id, action = "demote") {
       const request = new Request(`http://localhost/api/superadmin/users/${userId}`, {
@@ -592,6 +739,33 @@ test("Approving a pending User provisions an ERP account only after approval", a
     firstName: "Test",
     lastName: "Person",
   }]);
+  assert.deepEqual(action.rpcCalls.map(({ name, args }) => ({
+    name,
+    args: { ...args },
+  })), [
+    {
+      name: "approve_pending_user_with_email",
+      args: {
+        p_actor_auth_user_id: actorId,
+        p_target_auth_user_id: targetId,
+      },
+    },
+    {
+      name: "mark_account_approval_email_ready",
+      args: { p_event_id: "33333333-3333-4333-8333-333333333333" },
+    },
+  ]);
+  assert.equal(action.outboxEvents[0].status, "queued");
+  assert.equal(action.dispatcherCallCount, 1);
+  assert.ok(
+    action.operationOrder.indexOf("erp-provisioning") <
+      action.operationOrder.indexOf("readiness-ready"),
+  );
+  assert.ok(
+    action.operationOrder.indexOf("readiness-ready") <
+      action.operationOrder.indexOf("dispatch"),
+  );
+  assert.equal(action.calls.some((call) => call.update), false);
 });
 
 test("Approval does not report success when ERP provisioning fails", async () => {
@@ -602,16 +776,162 @@ test("Approval does not report success when ERP provisioning fails", async () =>
   assert.equal(response.status, 502);
   assert.match((await response.json()).error, /ERP account provisioning failed/);
   assert.equal(pending.approval_status, "approved");
+  assert.equal(action.outboxEvents[0].status, "awaiting_provisioning");
+  assert.equal(
+    action.rpcCalls.some(({ name }) => name === "mark_account_approval_email_ready"),
+    false,
+  );
 });
 
 test("An approved User can retry ERP provisioning without changing approval", async () => {
+  const approved = profile(targetId, "user");
+  const eventId = "55555555-5555-4555-8555-555555555555";
+  const action = setupSuperadminAction(approved, false, null, {
+    outboxEvents: [{
+      event_id: eventId,
+      profile_id: targetId,
+      profile_id_snapshot: targetId,
+      notification_type: "account_approved",
+      status: "awaiting_provisioning",
+      created_at: "2026-01-01T00:00:00.000Z",
+    }],
+  });
+  const response = await action.post(targetId, "approve");
+
+  assert.equal(response.status, 200);
+  assert.equal(action.erpCalls.length, 1);
+  assert.equal(approved.approval_status, "approved");
+  assert.equal(
+    action.rpcCalls.some(({ name }) => name === "approve_pending_user_with_email"),
+    false,
+  );
+  const readinessCall = action.rpcCalls.at(-1);
+  assert.deepEqual({
+    name: readinessCall.name,
+    args: { ...readinessCall.args },
+  }, {
+    name: "mark_account_approval_email_ready",
+    args: { p_event_id: eventId },
+  });
+  assert.equal(action.outboxEvents[0].status, "queued");
+  assert.equal(action.dispatcherCallCount, 1);
+  assert.ok(
+    action.operationOrder.indexOf("readiness-ready") <
+      action.operationOrder.indexOf("dispatch"),
+  );
+});
+
+test("Approved-account repair does not create an approval event when none is awaiting", async () => {
   const approved = profile(targetId, "user");
   const action = setupSuperadminAction(approved);
   const response = await action.post(targetId, "approve");
 
   assert.equal(response.status, 200);
   assert.equal(action.erpCalls.length, 1);
-  assert.equal(approved.approval_status, "approved");
+  assert.equal(action.outboxEvents.length, 0);
+  assert.equal(action.dispatcherCallCount, 0);
+  assert.equal(
+    action.rpcCalls.some(({ name }) =>
+      name === "approve_pending_user_with_email" ||
+      name === "mark_account_approval_email_ready",
+    ),
+    false,
+  );
+});
+
+test("Approval dispatch is skipped when the readiness RPC fails or returns false", async () => {
+  const readinessResponses = [
+    { data: false, error: null },
+    { data: null, error: { code: "database_unavailable" } },
+  ];
+
+  for (const readinessResponse of readinessResponses) {
+    const pending = { ...profile(targetId, "user"), approval_status: "pending" };
+    const action = setupSuperadminAction(pending, false, null, {
+      rpcResponses: {
+        mark_account_approval_email_ready: readinessResponse,
+      },
+    });
+    const response = await action.post(targetId, "approve");
+
+    assert.equal(response.status, 200);
+    assert.equal(action.dispatcherCallCount, 0);
+    assert.ok(action.operationOrder.includes("readiness-failed"));
+    assert.equal(action.operationOrder.includes("dispatch"), false);
+  }
+});
+
+test("Rejecting a pending User uses the transactional rejection RPC", async () => {
+  const pending = { ...profile(targetId, "user"), approval_status: "pending" };
+  const action = setupSuperadminAction(pending);
+  const response = await action.post(targetId, "reject");
+
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).message,
+    "Account rejected. A rejection notification was queued for delivery.");
+  assert.equal(pending.approval_status, "rejected");
+  assert.equal(action.dispatcherCallCount, 1);
+  assert.deepEqual(action.rpcCalls.map(({ name, args }) => ({
+    name,
+    args: { ...args },
+  })), [{
+    name: "reject_pending_user_with_email",
+    args: {
+      p_actor_auth_user_id: actorId,
+      p_target_auth_user_id: targetId,
+    },
+  }]);
+  assert.equal(action.outboxEvents[0].notification_type, "account_rejected");
+  assert.equal(action.outboxEvents[0].status, "queued");
+  assert.ok(
+    action.operationOrder.indexOf("rejection-rpc") <
+      action.operationOrder.indexOf("dispatch"),
+  );
+});
+
+test("A rejection dispatcher failure does not undo or fail the rejection", async () => {
+  const pending = { ...profile(targetId, "user"), approval_status: "pending" };
+  const action = setupSuperadminAction(pending, false, null, {
+    dispatcherError: new Error("SMTP credential must not be logged"),
+  });
+  const response = await action.post(targetId, "reject");
+
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).message,
+    "Account rejected. A rejection notification was queued for delivery.");
+  assert.equal(pending.approval_status, "rejected");
+  assert.equal(action.outboxEvents[0].status, "queued");
+  assert.equal(action.dispatcherCallCount, 1);
+  assert.ok(action.logEntries.some(([level, message]) =>
+    level === "error" &&
+    message === "Account rejection email dispatch failed.",
+  ));
+  assert.equal(
+    JSON.stringify(action.logEntries).includes("SMTP credential"),
+    false,
+  );
+});
+
+test("Approval and rejection treat a missing outbox event ID as a conflict", async () => {
+  const pendingApproval = { ...profile(targetId, "user"), approval_status: "pending" };
+  const approval = setupSuperadminAction(pendingApproval, false, null, {
+    rpcResponses: {
+      approve_pending_user_with_email: { data: null, error: null },
+    },
+  });
+  const approvalResponse = await approval.post(targetId, "approve");
+  assert.equal(approvalResponse.status, 409);
+  assert.equal(approval.erpCalls.length, 0);
+
+  const pendingRejection = { ...profile(targetId, "user"), approval_status: "pending" };
+  const rejection = setupSuperadminAction(pendingRejection, false, null, {
+    rpcResponses: {
+      reject_pending_user_with_email: { data: null, error: null },
+    },
+  });
+  const rejectionResponse = await rejection.post(targetId, "reject");
+  assert.equal(rejectionResponse.status, 409);
+  assert.equal(pendingRejection.approval_status, "pending");
 });
 
 test("Promoting an approved User synchronizes the ERP role", async () => {
