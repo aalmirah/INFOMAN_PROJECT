@@ -1,17 +1,28 @@
 ﻿# Sprint 2 Review and Retrospective Report (S2-SM-05)
 
-## Completed Sprint 2 Deliverables
-- Updated `main` with Sprint 2 documentation, DBA schema/query specs, testing reports, and UI/UX artifacts.
-- Implemented user management and RBAC permission updates along with account email/outbox logic.
-- Aligned active price checks with Philippine local date (`Asia/Manila`) rules while keeping timestamps in UTC.
-- Added and updated automated test suites across API protection, rights management, account actions, and visibility.
+- **Issue:** #71 (`[S2-SM-05] Sprint 2 review and retrospective report`)
+- **Date:** December 6, 2026
 
-## Team Retrospective
-- **What went well:** Strong team collaboration across frontend, backend, and database work, plus clear PR reviews.
-- **What to improve:** Align `.env` database credentials and date/timezone rules earlier so database testing isn't blocked.
+## 1. Sprint 2 Review (Completed Deliverables)
+- **Database & Queries:** Added and updated Sprint 2 database specs, schema/migration work, and query/view definitions.
+- **Auth, Users & Permissions:** Implemented user management, RBAC permission updates, and account email/outbox logic.
+- **Business Logic & Timezone Rules:** Aligned active price checks with `Asia/Manila` local date rules while keeping stored timestamps in UTC.
+- **UI/UX & Testing:** Completed UI/UX artifacts/reviews and added automated tests covering API protection, rights management, account flows, and visibility.
+
+## 2. Team Retrospective
+### What Went Well
+- Steady teamwork across database, application logic, UI/UX, and testing tasks.
+- Clearer review flow through branches and pull requests.
+
+### What to Improve
+- Align `.env` database connection settings and date/timezone rules earlier in the sprint so testing is not delayed.
+- Keep sprint wrap-up documentation and PRs tracked cleanly on their intended branches.
+
+## 3. Wrap-Up & Action Items
+- [ ] Complete all checklist items on Issue #71.
+- [ ] Post the Sprint 2 review and retrospective summary comment on Issue #71.
+- [ ] Set the Issue #71 board status to **Done** and close the issue.
+- [ ] Keep Sprint 3 branch work isolated until ready for its own PR.
 
 ## Status
-Sprint 2 wrap-up complete.
-
-## PR Verification Note
-- Sprint 2 review and retrospective report prepared for S2-SM-05 grading and closure tracking.
+Sprint 2 review and retrospective report prepared for S2-SM-05.
