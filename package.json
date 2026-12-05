@@ -14,6 +14,8 @@
     "db:application:status": "node db/scripts/migrate.js status --stream application",
     "db:hope:migrate": "node db/scripts/migrate.js migrate --stream hope",
     "db:hope:status": "node db/scripts/migrate.js status --stream hope",
+    "db:hope:backup": "node db/scripts/backup-hope.js backup",
+    "db:hope:restore": "node db/scripts/backup-hope.js restore",
     "db:reset": "node db/scripts/migrate.js reset",
     "db:seed": "node db/scripts/seed.js",
     "db:hope:seed": "node db/scripts/seed.js",

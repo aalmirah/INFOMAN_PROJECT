@@ -4,6 +4,7 @@ out/
 build/
 *.tsbuildinfo
 next-env.d.ts
+db/backups/
 
 .env*
 !.env.example

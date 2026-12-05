@@ -18,6 +18,9 @@ database error codes in
 Migration 008 adds customer/product soft-delete blockers, child-restore
 guards, audit stamps/log entries, and child-count helpers; see
 [`008_customer_product_delete_checks.md`](008_customer_product_delete_checks.md).
+Migration 013 replaces redundant single-column HR filter and timeline indexes
+with query-shaped composites; see
+[`013_hr_query_indexes.md`](013_hr_query_indexes.md).
 
 ## Source and assumptions
 
