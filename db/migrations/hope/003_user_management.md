@@ -6,7 +6,7 @@
 |---|---|
 | IDs and names | Identity `bigint` IDs; unique role/module/right codes; unique role and module names |
 | Login identity | `app_user.email` is trimmed/lowercased on write, checked lowercase, and indexed uniquely case-insensitively |
-| Employee link | Optional unique `app_user.employee_empno` FK; login identity is not `SALES.empno` |
+| Employee link | Optional one-to-one `app_user.employee_empno` FK, enforced by migration 011; login identity is not `SALES.empno` |
 | Permission lifecycle | Composite `(user_id, right_id)` key; `Inactive` preserves a row; re-grant reactivates it |
 | Authorization | Superadmin gets active rights implicitly; application checks Admin/Superadmin before grant/revoke; a database trigger also checks the transaction actor |
 | Effective rights | `v_user_effective_rights` returns each active catalogue right for a user with a `granted` boolean; indexed active assignments support the lookup |
@@ -69,6 +69,11 @@ one-to-one link when a login belongs to an employee; administrators or
 service accounts may have no employee link. Audit actor identity should use
 `app_user.user_id` (or its authenticated identity), not infer the actor from
 `SALES.empno`.
+
+Migration 011 enforces one login per employee while preserving multiple
+unlinked accounts. Physical employee deletion and changes to a linked
+employee's `empno` are restricted; soft-deleting an employee by setting
+`status = 'Inactive'` does not remove or deactivate the login association.
 
 ## Authorization and soft-delete behavior
 
