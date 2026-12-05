@@ -143,6 +143,12 @@ end-to-end authorization, permission changes, and audit logging have passed
 isolated QA. SQL proposals in `docs/` must not be executed without separate
 approval.
 
+The forward migration
+[`supabase/migration/dev08_user_management_permissions.sql`](./supabase/migration/dev08_user_management_permissions.sql)
+restricts the Rights save RPC to regular User targets and allows verified Admin
+actors to use the transactional approval/rejection RPCs. It has not been applied
+to Supabase; Admin approvals require a DB administrator to review and apply it.
+
 The [atomic rights save proposal](./docs/dev07_atomic_rights_save_proposal.sql)
 uses the existing permissions and audit tables. The updated RPC definition was
 applied to MAIN (project reference `ijfucrcvvuwqdfwiqtzh`) and HOPE-ERP-QA

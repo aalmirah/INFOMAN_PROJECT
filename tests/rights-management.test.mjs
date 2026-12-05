@@ -194,19 +194,18 @@ test("GET loads the five modules and active permissions through the UUID link", 
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
 
-test("unlinked accounts fail closed; Superadmin rights are read-only", async () => {
+test("unlinked accounts fail closed and privileged-role targets are denied", async () => {
   const missing = await setup({ linked: false }).GET(getRequest(), context);
   assert.equal(missing.status, 503);
-  const route = setup({ actorRole: "superadmin", targetRole: "superadmin" });
-  const response = await route.GET(getRequest(), context);
-  const body = await response.json();
-  assert.equal(response.status, 200);
-  assert.equal(body.readOnly, true);
-  assert.equal(body.selected.length, 36);
-  assert.ok(!route.calls.some((call) => call.table === "user_permission"));
-  const save = await route.PUT(putRequest(selection), context);
-  assert.equal(save.status, 403);
-  assert.ok(!route.calls.some((call) => call.rpc));
+  for (const actorRole of ["admin", "superadmin"]) {
+    for (const targetRole of ["admin", "superadmin"]) {
+      const route = setup({ actorRole, targetRole });
+      assert.equal((await route.GET(getRequest(), context)).status, 403);
+      assert.equal((await route.PUT(putRequest(selection), context)).status, 403);
+      assert.ok(!route.calls.some((call) => call.table === "user_permission"));
+      assert.ok(!route.calls.some((call) => call.rpc));
+    }
+  }
 });
 
 test("incomplete catalogue and mismatched target role fail closed", async () => {
@@ -265,10 +264,61 @@ test("unauthorized or ineligible saves never call the permission RPC", async () 
   }
 });
 
-test("Superadmin can save Admin rights through the atomic RPC", async () => {
-  const route = setup({ actorRole: "superadmin", targetRole: "admin" });
-  assert.equal((await route.PUT(putRequest(selection), context)).status, 200);
-  assert.equal(route.calls.find((call) => call.rpc).args.p_actor_auth_id, actorId);
+test("Neither Admin nor Superadmin can manage their own rights", async () => {
+  for (const actorRole of ["admin", "superadmin"]) {
+    const route = setup({ actorRole });
+    const selfContext = { params: Promise.resolve({ userId: actorId }) };
+    const selfRequest = new Request(`http://localhost/api/user-management/${actorId}/rights`);
+    const get = await route.GET(selfRequest, selfContext);
+    const save = await route.PUT(putRequest(selection), selfContext);
+    assert.equal(get.status, 403);
+    assert.equal(save.status, 403);
+    assert.equal(route.calls.length, 0);
+  }
+});
+
+test("forward migration restricts rights targets and validates approval actors", () => {
+  const migration = fs.readFileSync(
+    fileURLToPath(new URL("../supabase/migration/dev08_user_management_permissions.sql", import.meta.url)),
+    "utf8",
+  );
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.assert_account_email_admin_or_superadmin/);
+  assert.match(migration, /v_actor_profile\.role NOT IN \('admin', 'superadmin'\)/);
+  assert.match(migration, /v_actor_profile\.approval_status IS DISTINCT FROM 'approved'/);
+  assert.match(migration, /v_actor_profile\.is_active IS DISTINCT FROM true/);
+  assert.match(migration, /v_actor_profile\.is_blocked IS DISTINCT FROM false/);
+  assert.match(migration, /v_actor_profile\.must_change_password IS DISTINCT FROM false/);
+  assert.match(migration, /v_actor\.status IS DISTINCT FROM 'Active'/);
+  assert.match(migration, /v_actor\.is_blocked IS DISTINCT FROM false/);
+  assert.match(migration, /v_actor_role\.status IS DISTINCT FROM 'Active'/);
+  assert.match(migration, /PERFORM public\.assert_account_email_admin_or_superadmin\(p_actor_auth_user_id\)/);
+  assert.match(migration, /v_target_profile\.role IS DISTINCT FROM 'user'/);
+  assert.doesNotMatch(migration, /CREATE OR REPLACE FUNCTION public\.assert_account_email_superadmin/);
+});
+
+test("forward migration restricts rights saving to service_role", () => {
+  const migration = fs.readFileSync(
+    fileURLToPath(new URL("../supabase/migration/dev08_user_management_permissions.sql", import.meta.url)),
+    "utf8",
+  );
+  const saveFunction = migration.match(
+    /CREATE OR REPLACE FUNCTION public\.dev07_save_user_permissions\([\s\S]*?\$function\$;/,
+  )?.[0];
+  assert.ok(saveFunction, "rights-saving function must exist in the migration");
+  assert.match(saveFunction, /BEGIN\s+IF auth\.role\(\) IS DISTINCT FROM 'service_role' THEN/);
+  assert.match(
+    migration,
+    /ALTER FUNCTION public\.dev07_save_user_permissions\(uuid, uuid, bigint\[\], bigint\[\], bigint\[\]\)\s+OWNER TO postgres;/,
+  );
+  assert.match(
+    migration,
+    /REVOKE EXECUTE ON FUNCTION public\.dev07_save_user_permissions\(uuid, uuid, bigint\[\], bigint\[\], bigint\[\]\)\s+FROM PUBLIC, anon, authenticated;/,
+  );
+  assert.match(
+    migration,
+    /GRANT EXECUTE ON FUNCTION public\.dev07_save_user_permissions\(uuid, uuid, bigint\[\], bigint\[\], bigint\[\]\)\s+TO service_role;/,
+  );
+  assert.match(saveFunction, /v_target_profile\.role IS DISTINCT FROM 'user'/);
 });
 
 test("save rejects origin and invalid input, and surfaces database conflicts", async () => {

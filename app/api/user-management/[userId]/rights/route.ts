@@ -14,13 +14,13 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type RouteContext = { params: Promise<{ userId: string }> };
 type Actor = { id: string; role: "admin" | "superadmin" };
-type TargetRole = "user" | "admin" | "superadmin";
+type TargetRole = "user";
 type ModuleRow = { module_id: number; code: RightsModuleCode; name: string };
 type RightRow = { right_id: number; module_id: number; label: string };
 type PermissionRow = { right_id: number };
 
 function isTargetRole(value: unknown): value is TargetRole {
-  return value === "user" || value === "admin" || value === "superadmin";
+  return value === "user";
 }
 
 function isModuleRow(value: unknown): value is ModuleRow {
@@ -42,6 +42,9 @@ function isUuid(value: string): boolean {
 }
 
 async function authorizeTarget(actor: Actor, userId: string) {
+  if (actor.id === userId) {
+    return { error: "You cannot manage your own rights.", status: 403 } as const;
+  }
   const supabase = getSupabaseAdminClient();
   const { data: profile, error } = await supabase.from("profiles")
     .select("id, role, approval_status, is_active, is_blocked, must_change_password")
@@ -52,8 +55,7 @@ async function authorizeTarget(actor: Actor, userId: string) {
   }
   if (!profile) return { error: "User not found.", status: 404 } as const;
   if (
-    !isTargetRole(profile.role) ||
-    (actor.role === "admin" && profile.role !== "user")
+    !isTargetRole(profile.role)
   ) {
     return { error: "You cannot manage this user's rights.", status: 403 } as const;
   }
@@ -166,22 +168,19 @@ export async function GET(_request: Request, context: RouteContext): Promise<Res
     return Response.json({ error: "The rights catalogue is unavailable." }, { status: 503 });
   }
   const catalogue = modules.flatMap((module) => module.rights.map((right) => right.id));
-  let selected = catalogue;
-  if (target.role !== "superadmin") {
-    const { data, error } = await getSupabaseAdminClient().from("user_permission")
-      .select("right_id").eq("user_id", targetId).eq("status", "Active")
-      .in("right_id", catalogue);
-    if (error || !Array.isArray(data) || !data.every(isPermissionRow)) {
-      console.error("Rights assignments lookup failed.", { code: error?.code });
-      return Response.json({ error: "Could not load permissions." }, { status: 502 });
-    }
-    selected = data.map((row) => row.right_id);
-    if (!isIdList(selected) || selected.some((id) => !catalogue.includes(id))) {
-      console.error("Rights assignments returned invalid data.");
-      return Response.json({ error: "Could not load permissions." }, { status: 502 });
-    }
+  const { data, error } = await getSupabaseAdminClient().from("user_permission")
+    .select("right_id").eq("user_id", targetId).eq("status", "Active")
+    .in("right_id", catalogue);
+  if (error || !Array.isArray(data) || !data.every(isPermissionRow)) {
+    console.error("Rights assignments lookup failed.", { code: error?.code });
+    return Response.json({ error: "Could not load permissions." }, { status: 502 });
   }
-  return Response.json({ modules, selected, readOnly: target.role === "superadmin" }, {
+  const selected = data.map((row) => row.right_id);
+  if (!isIdList(selected) || selected.some((id) => !catalogue.includes(id))) {
+    console.error("Rights assignments returned invalid data.");
+    return Response.json({ error: "Could not load permissions." }, { status: 502 });
+  }
+  return Response.json({ modules, selected, readOnly: false }, {
     headers: { "Cache-Control": "no-store" },
   });
 }
@@ -209,9 +208,6 @@ export async function PUT(request: Request, context: RouteContext): Promise<Resp
   }
   const target = await authorizeTarget(result.actor, userId);
   if ("error" in target) return Response.json({ error: target.error }, { status: target.status });
-  if (target.role === "superadmin") {
-    return Response.json({ error: "Superadmins have full access and cannot be edited." }, { status: 403 });
-  }
   const { data, error } = await getSupabaseAdminClient().rpc("dev07_save_user_permissions", {
     p_actor_auth_id: result.actor.id,
     p_target_auth_id: userId,
