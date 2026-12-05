@@ -188,7 +188,7 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
   }, [editingUser]);
 
   useEffect(() => {
-    if (list.actorRole !== "superadmin") return;
+    if (list.actorRole !== "admin" && list.actorRole !== "superadmin") return;
     const controller = new AbortController();
     fetch("/api/superadmin/pending", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -491,7 +491,7 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
           </button>
         </header>
 
-        {list.actorRole === "superadmin" && (
+        {(list.actorRole === "admin" || list.actorRole === "superadmin") && (
           <section className="table-card um-pending" aria-labelledby="um-pending-title">
             <div className="table-toolbar">
               <div>
@@ -501,8 +501,9 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
                 </p>
               </div>
             </div>
-            {pendingError && <p className="um-error-banner" role="alert">{pendingError}</p>}
-            {pending.length === 0 ? (
+            {pendingError ? (
+              <p className="um-error-banner" role="alert">{pendingError}</p>
+            ) : pending.length === 0 ? (
               <p className="um-state-cell">No accounts are waiting for approval.</p>
             ) : (
               <div className="table-wrap">
@@ -974,13 +975,8 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
                   <input
                     autoComplete="email"
                     maxLength={320}
-                    onChange={(event) =>
-                      setEditForm((current) => ({
-                        ...current,
-                        email: event.target.value,
-                      }))
-                    }
                     required
+                    readOnly
                     type="email"
                     value={editForm.email}
                   />
