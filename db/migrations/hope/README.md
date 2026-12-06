@@ -19,6 +19,11 @@ Migration 008 adds customer/product soft-delete blockers, child-restore
 guards, audit stamps/log entries, and child-count helpers; see
 [`008_customer_product_delete_checks.md`](008_customer_product_delete_checks.md).
 
+Migration 012 verifies employee, department, and job foreign keys, blocks
+employee soft deletion while sales are active, and preserves historical
+references during status changes; see
+[`012_hr_delete_checks.md`](012_hr_delete_checks.md).
+
 ## Source and assumptions
 
 The supplied source was compared with the tracked legacy bootstrap SQL in
