@@ -194,7 +194,39 @@ Seeding complete. Ran 1 seed file(s).
 
 Seeds are repeat-safe and run in filename order, each in its own transaction.
 
-### 8. Verify migrations, sample data, and server version
+### 8. Load HR development demo data
+
+After applying HOPE migrations and loading the role/module/right seed above,
+run:
+
+```text
+npm run db:hope:seed:hr-demo
+```
+
+This development-only command requires `DB_ENV=development` and a local
+database host (or an explicitly allowed development host). It adds four
+departments, seven jobs, seven employees, and 13 job-history entries covering
+promotions, transfers, salary changes, a separated employee, an inactive
+employee with active history, an employee with only inactive history, and an
+employee with no history. It also creates linked Admin and User demo accounts
+and example HR permissions. The accounts have no password; use the existing
+development setup-link flow if sign-in is needed. The seed does not modify
+`002_hope_sample_data.sql`, the base role/right seed, or the general demo seed.
+Existing department, job, employee, and history rows with the same keys are
+left unchanged; demo account details are refreshed on rerun and the
+permissions are reactivated if needed.
+
+Run the rollback-only fixture check with `psql` against the seeded HOPE
+database:
+
+```text
+psql -h localhost -p 5432 -U infoman_app -d infoman_hope -f tests/s3-dba-05-hr-demo-seed.sql
+```
+
+The check validates the scenario data, employee links, and effective
+permission differences between the demo Admin and User.
+
+### 9. Verify migrations, sample data, and server version
 
 ```text
 npm run db:hope:status
@@ -243,6 +275,7 @@ rejection, and the unchanged 884.50 active-sales total.
 | `npm run db:hope:migrate` | Apply standalone HOPE migrations |
 | `npm run db:hope:status` | Show HOPE migration status |
 | `npm run db:hope:seed` | Load repeat-safe HOPE role/module/right seed data |
+| `npm run db:hope:seed:hr-demo` | Add HR demo records, linked development accounts, and sample permissions |
 | `npm run db:hope:verify` | Verify HOPE fixtures, prices, totals, role filters, and constraints |
 | `npm run db:hope:verify:delete-checks` | Verify delete/restore rules and audit behavior; rollback test writes |
 | `npm run db:migrate` / `npm run db:status` | Backward-compatible aliases for the application stream |
