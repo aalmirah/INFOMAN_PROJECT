@@ -76,6 +76,15 @@ Differences and resolutions:
   exactly T-001 + T-002 + T-003; the task did not separately specify T-004's
   status.
 
+## Sprint 3 app-user employee link
+
+Migration 011 enforces a nullable, one-to-one link from
+`app_user.employee_empno` to `employee.empno`. Linked employees cannot be
+physically deleted or have their identifier changed; soft deletion preserves
+the link. See
+[`011_app_user_employee_link.md`](011_app_user_employee_link.md) for the
+referential rules and rollback-only verification.
+
 ## Audit compatibility
 
 Both the source SQL and live schema export contain `audit_log`, `audit_user()`,
