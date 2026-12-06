@@ -19,6 +19,11 @@ Migration 008 adds customer/product soft-delete blockers, child-restore
 guards, audit stamps/log entries, and child-count helpers; see
 [`008_customer_product_delete_checks.md`](008_customer_product_delete_checks.md).
 
+Migration 009 adds role-filtered employee current-assignment views based on
+effective job-history dates. See
+[`009_employee_current_assignment.md`](009_employee_current_assignment.md)
+for the selection rules, sample queries, and rollback-only verification.
+
 ## Source and assumptions
 
 The supplied source was compared with the tracked legacy bootstrap SQL in
