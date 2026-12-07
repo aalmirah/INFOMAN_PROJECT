@@ -3758,10 +3758,28 @@
   table-layout: fixed;
 }
 
+.employee-lastname-value {
+  white-space: nowrap;
+}
+
+.employee-date-value {
+  white-space: nowrap;
+}
+
+.department-admin-table th:nth-child(1),
+.department-admin-table th:nth-child(5) {
+  white-space: nowrap;
+}
+
 @media (min-width: 64.0625rem) {
-  .department-user-table th:nth-child(1) { width: 30%; }
-  .department-user-table th:nth-child(2) { width: 45%; }
-  .department-user-table th:nth-child(3) { width: 25%; }
+  .department-user-table th:nth-child(1) { width: 12%; }
+  .department-user-table th:nth-child(2) { width: 16%; }
+  .department-user-table th:nth-child(3) { width: 16%; }
+  .department-user-table th:nth-child(4) { width: 8%; }
+  .department-user-table th:nth-child(5) { width: 12%; }
+  .department-user-table th:nth-child(6) { width: 12%; }
+  .department-user-table th:nth-child(7) { width: 12%; }
+  .department-user-table th:nth-child(8) { width: 12%; }
   .department-user-table th:nth-child(2),
   .department-user-table td:nth-child(2) { text-align: left; }
 }
@@ -3783,6 +3801,111 @@
 }
 
 @media (max-width: 64rem) {
+  .employee-list-panel,
+  .employee-list-panel .customer-list-heading-row,
+  .employee-list-panel .customer-heading-controls,
+  .employee-list-panel .department-status-tabs,
+  .employee-list-panel .department-search-field,
+  .employee-list-panel .department-table-wrap,
+  .employee-list-panel .department-table,
+  .employee-list-panel .department-table tbody,
+  .employee-list-panel .department-table tbody tr,
+  .employee-list-panel .department-table tbody td {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .employee-list-panel .customer-list-heading-row,
+  .employee-list-panel .customer-heading-controls,
+  .employee-list-panel .department-table-wrap,
+  .employee-list-panel .department-table,
+  .employee-list-panel .department-table tbody {
+    width: 100%;
+  }
+
+  .employee-list-panel .customer-heading-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-left: 0;
+  }
+
+  .employee-list-panel .customer-heading-controls--admin {
+    flex-wrap: wrap;
+  }
+
+  .employee-list-panel .department-status-tabs {
+    display: grid;
+    flex: 0 0 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    white-space: normal;
+  }
+
+  .employee-list-panel .department-status-tabs .customer-status-tab {
+    display: flex;
+    min-width: 0;
+    justify-content: center;
+    gap: 0;
+    padding-right: var(--space-1);
+    padding-left: var(--space-1);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .employee-list-panel .department-search-field {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .employee-list-panel .department-search-field .table-search {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .employee-list-panel .department-table-wrap {
+    overflow-x: visible;
+  }
+
+  .employee-list-panel .department-table tbody {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+
+  .employee-list-panel .department-table tbody tr,
+  .employee-list-panel .department-table tbody td {
+    width: 100%;
+  }
+
+  .employee-list-panel .department-cell-value {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .employee-list-panel .employee-lastname-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .employee-date-value {
+    white-space: nowrap;
+  }
+
+  .employee-list-panel .department-stamp {
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .department-row-actions {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
   .department-management,
   .department-list-card,
   .department-list-heading-row,
@@ -4066,5 +4189,11 @@
 
   .department-dialog-actions {
     gap: var(--space-2);
+  }
+}
+
+@media (min-width: 40.0625rem) and (max-width: 47.99rem) {
+  .employee-list-panel .employee-list-table tbody {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   }
 }

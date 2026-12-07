@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import JobManagement from "@/components/human-resources/job-management";
+import EmployeeManagement from "@/components/human-resources/employee-management";
 
 type DepartmentStatus = "all" | "active" | "inactive";
 type DepartmentAction = "edit" | "delete" | "restore";
@@ -377,10 +378,7 @@ export default function DepartmentManagement() {
       {activeTab === "Jobs" ? (
         <JobManagement />
       ) : activeTab === "Employees" ? (
-        <section className="table-card" role="tabpanel">
-          <h2>Employees</h2>
-          <p>Employee management is not part of this release.</p>
-        </section>
+        <EmployeeManagement />
       ) : (
         <section
           aria-label="Department list"

@@ -39,6 +39,8 @@ vm.runInThisContext(`(function(exports, require) { ${compiled}\n})`)(
   exports,
   (name) => name === "@/components/human-resources/job-management"
     ? { default: jobExports.default }
+    : name === "@/components/human-resources/employee-management"
+      ? { default: () => null }
     : require(name),
 );
 const DepartmentManagement = exports.default;
