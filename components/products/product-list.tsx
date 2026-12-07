@@ -264,6 +264,10 @@ export default function ProductList() {
       setActionError("Product Code is required and must be at most 6 characters.");
       return;
     }
+    if (!description) {
+      setActionError("Description is required.");
+      return;
+    }
     if (Array.from(description).length > 30) {
       setActionError("Description must be at most 30 characters.");
       return;
@@ -590,7 +594,8 @@ export default function ProductList() {
                   onChange={(event) =>
                     setForm((current) => ({ ...current, description: event.target.value }))
                   }
-                  placeholder="Optional"
+                  placeholder="Enter description"
+                  required
                   value={form.description}
                 />
               </label>

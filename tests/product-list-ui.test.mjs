@@ -249,7 +249,7 @@ test("Product empty state clears search and explicit status filters", async (t) 
   ]);
 });
 
-test("Add Product form submits trimmed fields and exposes only allowed units", async (t) => {
+test("Add Product requires a Description, trims fields, and exposes only allowed units", async (t) => {
   const requests = [];
   const products = [];
   const document = await setup(t, async (input, init = {}) => {
@@ -258,7 +258,7 @@ test("Add Product form submits trimmed fields and exposes only allowed units", a
     if (method === "POST") {
       products.push({
         prodcode: "NEW001",
-        description: null,
+        description: "New product",
         unit: null,
         currentPrice: null,
         is_deleted: false,
@@ -280,7 +280,8 @@ test("Add Product form submits trimmed fields and exposes only allowed units", a
   const description = document.querySelector('input[maxlength="30"]');
   const unit = document.querySelector('input[maxlength="3"]');
   assert.equal(productCode.required, true);
-  assert.equal(description.required, false);
+  assert.equal(description.required, true);
+  assert.equal(unit.required, false);
   assert.equal(unit.placeholder, "pc, ea, mtr, pkg, or ltr");
   await act(async () => changeInput(productCode, " NEW001 "));
   await act(async () => changeInput(description, "   "));
@@ -291,10 +292,20 @@ test("Add Product form submits trimmed fields and exposes only allowed units", a
     );
   });
 
+  assert.equal(requests.length, 1);
+  assert.match(document.querySelector('[role="alert"]').textContent, /Description is required/);
+
+  await act(async () => changeInput(description, " New product "));
+  await act(async () => {
+    document.querySelector("form").dispatchEvent(
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+    );
+  });
+
   assert.equal(requests[1].method, "POST");
   assert.deepEqual(requests[1].body, {
     prodcode: "NEW001",
-    description: null,
+    description: "New product",
     unit: null,
   });
   assert.equal("actorName" in requests[1].body, false);
@@ -357,8 +368,9 @@ test("Edit Product follows the Customer dialog design and keeps Product Code rea
   assert.equal(productCode.disabled, false);
   assert.equal(productCode.placeholder, "e.g. PC0001");
   const description = document.querySelector('input[maxlength="30"]');
-  assert.equal(description.required, false);
+  assert.equal(description.required, true);
   const unit = document.querySelector('input[maxlength="3"]');
+  assert.equal(unit.required, false);
   assert.equal(unit.placeholder, "pc, ea, mtr, pkg, or ltr");
   const buttons = [...document.querySelectorAll(".customer-dialog-actions button")];
   assert.deepEqual(buttons.map((button) => button.textContent.trim()), ["Update Product", "Cancel"]);
@@ -372,6 +384,15 @@ test("Edit Product follows the Customer dialog design and keeps Product Code rea
   });
   assert.match(document.querySelector('[role="alert"]').textContent, /Description must be at most 30 characters/);
   assert.equal(document.querySelector('[role="dialog"]') !== null, true);
+
+  await act(async () => changeInput(description, "   "));
+  await act(async () => {
+    document.querySelector("form").dispatchEvent(
+      new window.Event("submit", { bubbles: true, cancelable: true }),
+    );
+  });
+  assert.match(document.querySelector('[role="alert"]').textContent, /Description is required/);
+  assert.equal(requests.length, 1);
 
   await act(async () => changeInput(description, "Updated item"));
   await act(async () => changeInput(unit, "mtr"));
