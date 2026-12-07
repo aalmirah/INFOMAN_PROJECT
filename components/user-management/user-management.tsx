@@ -647,7 +647,7 @@ export default function UserManagement({ sidebar }: { sidebar: ReactNode }) {
           )}
 
           <div className="table-wrap" aria-busy={isLoading}>
-            <table className="user-management-table">
+            <table className="user-management-table um-directory-table">
               <caption className="um-visually-hidden">
                 User account directory
               </caption>

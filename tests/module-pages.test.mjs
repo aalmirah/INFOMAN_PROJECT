@@ -85,6 +85,7 @@ function setup({ role = "user", granted = [], authenticated = true, failedTable 
     console: { error() {} },
   });
   const redirect = (path) => { throw new Error(`redirect:${path}`); };
+  const DepartmentManagementStub = () => null;
   const modules = compile("../lib/dashboard/modules.ts", {});
   const dependencies = {
     "react/jsx-runtime": jsx,
@@ -115,6 +116,9 @@ function setup({ role = "user", granted = [], authenticated = true, failedTable 
         "@/components/dashboard/module-page": { default: modulePage },
         "@/components/customers/customer-list": { default: () => null },
         "@/components/products/product-list": { default: () => null },
+        "@/components/human-resources/department-management": {
+          default: DepartmentManagementStub,
+        },
       }).default;
       const element = route();
       return element.type(element.props);
@@ -138,6 +142,10 @@ test("each direct module URL requires an active permission for that module", asy
       assert.ok(page.some((node) => node?.props?.children === "Customer Management"), path);
     } else if (path === "products") {
       assert.ok(page.some((node) => node?.props?.children != null), path);
+    } else if (path === "human-resources") {
+      assert.ok(page.some((node) =>
+        node?.type?.name === "DepartmentManagementStub",
+      ), path);
     } else {
       assert.ok(page.includes(right), path);
     }

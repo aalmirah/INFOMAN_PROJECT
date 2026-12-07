@@ -93,6 +93,11 @@ test("regular product table renders exactly the five required columns", async (t
   });
   const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
   assert.deepEqual(headers, ["Prod Code", "Description", "Unit", "Current Price", "Actions"]);
+  assert.equal(
+    document.querySelector('input[type="search"]').placeholder,
+    "Search by code or name...",
+  );
+  assert.equal(document.querySelector("tbody tr td").classList.contains("record-identifier"), true);
   assert.equal(document.body.textContent.includes("$454.54"), true);
 });
 

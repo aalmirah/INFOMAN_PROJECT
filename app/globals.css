@@ -2340,6 +2340,16 @@
   vertical-align: middle;
 }
 
+.um-directory-table th,
+.um-directory-table td {
+  padding: 14px;
+}
+
+.record-identifier {
+  color: #3D7584;
+  font-weight: 700;
+}
+
 .user-management-table th {
   background: var(--color-secondary-50);
   color: var(--color-text-secondary);
@@ -3697,5 +3707,364 @@
 
   .dashboard-sidebar-logout {
     flex: 0 0 auto;
+  }
+}
+
+.hr-section-tabs {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.hr-section-tab {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font: var(--font-button);
+}
+
+.hr-section-tab.is-active {
+  border-bottom-color: var(--color-primary-600);
+  color: var(--color-primary-700);
+}
+
+.hr-section-tab:hover:not(.is-active) {
+  color: var(--color-primary-700);
+}
+
+@media (max-width: 40rem) {
+  .hr-section-tabs {
+    overflow-x: auto;
+  }
+
+  .hr-section-tab {
+    flex: 0 0 auto;
+  }
+}
+
+.department-card-label {
+  display: none;
+}
+
+.department-user-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+@media (min-width: 64.0625rem) {
+  .department-user-table th:nth-child(1) { width: 30%; }
+  .department-user-table th:nth-child(2) { width: 45%; }
+  .department-user-table th:nth-child(3) { width: 25%; }
+  .department-user-table th:nth-child(2),
+  .department-user-table td:nth-child(2) { text-align: left; }
+}
+
+.department-table .customer-status-badge {
+  box-sizing: border-box;
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 1.75rem;
+  padding: var(--space-1) var(--space-3);
+  justify-self: start;
+}
+
+.department-search-field {
+  width: 11rem;
+  min-width: 9rem;
+  flex: 0 1 11rem;
+}
+
+@media (max-width: 64rem) {
+  .department-management,
+  .department-list-card,
+  .department-list-heading-row,
+  .department-table-wrap {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .department-list-heading-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .department-section-title {
+    white-space: normal;
+  }
+
+  .department-heading-controls,
+  .department-management .customer-heading-controls--admin {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-left: 0;
+    overflow: visible;
+  }
+
+  .department-management .department-status-tabs {
+    display: grid;
+    flex: 0 0 100%;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .department-status-tabs .customer-status-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .department-search-field {
+    display: flex;
+    align-items: center;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .department-search-field .table-search {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .department-add-button {
+    width: auto;
+    max-width: 100%;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .department-table-wrap,
+  .department-management .customer-heading-controls--admin,
+  .department-management .customer-status-tabs {
+    overflow-x: visible;
+  }
+
+  .department-table {
+    width: 100%;
+    min-width: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .department-admin-table {
+    table-layout: fixed;
+  }
+
+  .department-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .department-table tbody {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-4);
+  }
+
+  .department-table tbody tr {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-surface);
+  }
+
+  .department-table tbody tr:hover {
+    background: var(--color-bg-surface);
+  }
+
+  .department-table tbody tr:last-child td,
+  .department-table tbody td {
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .department-table tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  .department-table tbody td {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(7.5rem, 0.4fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    background: transparent;
+  }
+
+  .department-admin-table td:nth-child(4),
+  .department-stamp {
+    overflow-wrap: anywhere;
+  }
+
+  .department-card-label {
+    display: block;
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .department-cell-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .department-row-actions {
+    min-width: 0;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .department-row-actions .customer-action-button {
+    max-width: 100%;
+    flex: 1 1 6rem;
+    white-space: normal;
+  }
+
+  .department-hr-tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .department-hr-tabs .hr-section-tab {
+    flex: 1 1 7rem;
+    white-space: normal;
+  }
+
+  .department-modal-layer {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    padding: var(--space-4);
+  }
+
+  .department-dialog {
+    box-sizing: border-box;
+    width: min(100%, 32.5rem);
+    min-width: 0;
+    max-height: calc(100dvh - 2rem);
+    overflow-x: hidden;
+  }
+
+  .department-dialog *,
+  .department-dialog form,
+  .department-dialog-actions {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .department-dialog-actions {
+    flex-wrap: wrap;
+  }
+
+  .department-dialog-actions button {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .department-dialog-actions .button-primary {
+    flex: 1 1 12rem;
+  }
+
+  .department-confirmation-message {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .department-list-heading-row {
+    gap: var(--space-3);
+  }
+
+  .department-heading-controls,
+  .department-management .customer-heading-controls--admin {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .department-management .department-status-tabs {
+    display: grid;
+    flex: 0 0 100%;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+  }
+
+  .department-status-tabs .customer-status-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    gap: 0;
+    padding-right: var(--space-1);
+    padding-left: var(--space-1);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .department-add-button {
+    width: auto;
+    flex: 0 0 auto;
+    padding-right: var(--space-2);
+    padding-left: var(--space-2);
+    white-space: nowrap;
+  }
+
+  .department-table tbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .department-table tbody td {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-3);
+  }
+
+  .department-modal-layer {
+    padding: var(--space-3);
+  }
+
+  .department-dialog {
+    padding: var(--space-4);
+  }
+
+  .department-dialog-actions {
+    gap: var(--space-2);
   }
 }
