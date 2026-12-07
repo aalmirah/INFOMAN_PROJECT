@@ -29,10 +29,13 @@ function compile(path, dependencies) {
   return exports;
 }
 
-function load(path, status, role) {
+function load(path, status, role, { supabase = null } = {}) {
   const denied = async () => ({ actor: null, status, error: "Denied" });
   const admin = {
-    getSupabaseAdminClient: () => { throw new Error("Denied request reached the database"); },
+    getSupabaseAdminClient: () => {
+      if (supabase) return supabase;
+      throw new Error("Denied request reached the database");
+    },
   };
   const permissions = compile("../lib/user-management/permissions.ts", {});
   let userManagement = { getUserManagementActor: denied };
@@ -55,8 +58,20 @@ function load(path, status, role) {
     "@/lib/supabase/admin": admin,
     "@/lib/auth/user-management": userManagement,
     "@/lib/auth/superadmin": superadmin,
+    "@/lib/email/account-email-dispatcher": {
+      dispatchAccountEmailOutbox: async () => ({
+        claimed: 0,
+        sent: 0,
+        retryScheduled: 0,
+        permanentlyFailed: 0,
+        leaseLost: 0,
+      }),
+    },
     "@/lib/user-management/permissions": permissions,
-    "@/lib/user-management/request": { isSameOriginRequest: () => true },
+    "@/lib/user-management/request": {
+      isSameOriginRequest: () => true,
+      readJsonRequestBody: (request) => request.json(),
+    },
     "@/lib/user-management/rights": {},
     "@/lib/user-management/provision-erp-account": {},
   });
@@ -73,14 +88,50 @@ test("each protected API rejects unauthenticated and unauthorized requests befor
   }
 });
 
-test("API role guards reject Users and prevent Admin access to Superadmin endpoints", async () => {
-  for (const role of ["user", "admin"]) {
+test("API role guards reject regular Users", async () => {
+  for (const role of ["user"]) {
     for (const [path, method] of routes) {
-      if (role === "admin" && !path.includes("/superadmin/")) continue;
       const handler = load(path, 403, role)[method];
       const request = new Request("http://localhost/api/test", { method });
       const result = await handler(request, { params: Promise.resolve({ userId: "test" }) });
       assert.equal(result.status, 403, `${role}: ${method} ${path}`);
     }
+  }
+});
+
+test("Admins may view Pending Approvals but cannot promote or demote accounts", async () => {
+  const pendingSupabase = {
+    from(table) {
+      assert.equal(table, "profiles");
+      const query = {
+        select() { return this; },
+        eq() { return this; },
+        order() { return this; },
+        limit() { return this; },
+        then(resolve, reject) {
+          return Promise.resolve({ data: [], error: null }).then(resolve, reject);
+        },
+      };
+      return query;
+    },
+  };
+  const pending = await load(
+    "../app/api/superadmin/pending/route.ts",
+    200,
+    "admin",
+    { supabase: pendingSupabase },
+  ).GET(new Request("http://localhost/api/superadmin/pending"));
+  assert.equal(pending.status, 200);
+
+  const userId = "22222222-2222-4222-8222-222222222222";
+  for (const action of ["promote", "demote"]) {
+    const handler = load("../app/api/superadmin/users/[userId]/route.ts", 403, "admin").POST;
+    const request = new Request(`http://localhost/api/superadmin/users/${userId}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const response = await handler(request, { params: Promise.resolve({ userId }) });
+    assert.equal(response.status, 403);
   }
 });

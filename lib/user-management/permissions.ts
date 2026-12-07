@@ -26,5 +26,9 @@ export function canShowRightsButton(
   actor: UserManagementActor,
   profile: ManagedProfile,
 ): boolean {
-  return profile.role === "user" && canManageProfile(actor, profile);
+  return (
+    profile.id !== actor.id &&
+    profile.role === "user" &&
+    canManageProfile(actor, profile)
+  );
 }

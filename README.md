@@ -135,6 +135,33 @@ sales totals remain restricted until a suitable read permission is confirmed.
 Count failures are shown as unavailable rather than as zero. Dashboard and
 module pages refresh access on focus and every 30 seconds while visible.
 
+### Sprint 3 Department list
+
+The Human Resources page includes internal Employees, Jobs, and Departments
+tabs; only Department listing and CRUD are implemented in this task.
+Department mutations require `DEPARTMENT_ADD`, `DEPARTMENT_EDIT`, and
+`DEPARTMENT_DELETE` rights.
+[`supabase/migration/dev09_department_actor_mutations.sql`](./supabase/migration/dev09_department_actor_mutations.sql)
+has already been applied successfully to the production INFOMAN Supabase
+project. It was manually applied through the Supabase SQL Editor and verified;
+do not reapply it to production. Any future deployment requires the team's
+normal review and approval.
+
+The migration targets the legacy `public.department` schema, with `deptcode`
+as its primary key and `deptname`, `is_deleted`, and `stamp` columns. It
+expects the five existing triggers: `department_aiu_audit`,
+`department_bd_block`, `department_biu_stamp`, `department_bt_block`, and
+`department_bu_check`. The migration adds only the actor-aware mutation
+function and grants; the existing triggers continue to generate audit records
+and stamps.
+
+The standalone HOPE migration stream has a separate, status-based Department
+schema and is incompatible with this legacy schema. Its migration 010
+preflight intentionally fails on the status-based schema, which uses `status`
+instead of `is_deleted`. Do not apply
+[`db/migrations/hope/010_department_actor_mutations.sql`](./db/migrations/hope/010_department_actor_mutations.sql)
+to that schema or bypass its preflight.
+
 ### DEV07 Rights Management
 
 Rights Management is disabled by default. Keep
@@ -142,6 +169,12 @@ Rights Management is disabled by default. Keep
 end-to-end authorization, permission changes, and audit logging have passed
 isolated QA. SQL proposals in `docs/` must not be executed without separate
 approval.
+
+The forward migration
+[`supabase/migration/dev08_user_management_permissions.sql`](./supabase/migration/dev08_user_management_permissions.sql)
+restricts the Rights save RPC to regular User targets and allows verified Admin
+actors to use the transactional approval/rejection RPCs. It has not been applied
+to Supabase; Admin approvals require a DB administrator to review and apply it.
 
 The [atomic rights save proposal](./docs/dev07_atomic_rights_save_proposal.sql)
 uses the existing permissions and audit tables. The updated RPC definition was

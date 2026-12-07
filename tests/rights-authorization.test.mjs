@@ -88,6 +88,7 @@ function setup({ role = "user", profileChanges = {}, accountChanges = {}, grante
     }) },
     "next/headers": { cookies: async () => ({ getAll: () => [], set() {} }) },
     "@/lib/auth/profile": { getAuthProfile: async () => ({ profile, error: null }) },
+    "@/lib/supabase/auth-user-fetch": { authUserFetch: fetch },
     "@/lib/supabase/admin": { getSupabaseAdminClient: () => admin },
     "@/lib/user-management/rights": { isRightsModuleCode: (code) => Object.hasOwn(catalogue, code) },
   };

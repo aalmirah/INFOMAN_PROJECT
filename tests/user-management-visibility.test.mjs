@@ -177,6 +177,7 @@ async function renderUserManagement(
     actorRole = "admin",
     deferListRefresh = false,
     unblockedStatus = "active",
+    pendingAccounts = [],
   } = {},
 ) {
   const dom = new JSDOM("<!doctype html><html><body><main></main></body></html>", {
@@ -192,6 +193,7 @@ async function renderUserManagement(
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
   let listFetchCount = 0;
+  let pendingFetchCount = 0;
   let releaseListRefresh;
   const deferredListRefresh = new Promise((resolve) => {
     releaseListRefresh = resolve;
@@ -213,7 +215,8 @@ async function renderUserManagement(
       return Response.json({ modules: rightsModules, selected: [1, 3], readOnly: false });
     }
     if (requestUrl === "/api/superadmin/pending") {
-      return Response.json({ pending: [] });
+      pendingFetchCount += 1;
+      return Response.json({ pending: pendingAccounts });
     }
     if (requestUrl.startsWith("/api/user-management/") && init.method === "PATCH") {
       const { isBlocked } = JSON.parse(init.body);
@@ -246,6 +249,7 @@ async function renderUserManagement(
   return {
     document: dom.window.document,
     get listFetchCount() { return listFetchCount; },
+    get pendingFetchCount() { return pendingFetchCount; },
     resolveListRefresh() { releaseListRefresh(makeListResponse()); },
   };
 }
@@ -337,6 +341,7 @@ test("Add User opens the shared modal with a User-only role and pending status",
   );
   assert.equal(dialog.querySelectorAll("select")[1].value, "pending");
   assert.equal(dialog.querySelectorAll("select")[1].disabled, true);
+  assert.equal(dialog.querySelector('input[type="email"]').readOnly, false);
   assert.deepEqual(
     [...dialog.querySelectorAll(".um-account-dialog-footer button")]
       .map((button) => button.textContent.trim()),
@@ -373,6 +378,7 @@ test("Edit User uses the shared modal and retains Superadmin role and status opt
       .map((label) => label.textContent),
     ["First Name", "Last Name", "Email", "Role", "Status"],
   );
+  assert.equal(dialog.querySelector('input[type="email"]').readOnly, true);
   assert.deepEqual(
     [...dialog.querySelectorAll("select")[0].options].map((option) => option.value),
     ["superadmin", "admin", "user"],
@@ -459,6 +465,105 @@ test("Unblock preserves the API's mapped status for a disapproved account", asyn
     expectedAction: "Block",
     unblockedStatus: "rejected",
   });
+});
+
+const pendingAccounts = [{
+    id: "pending-user",
+    firstName: "Pending",
+    lastName: "Person",
+    email: "pending@example.invalid",
+    createdAt: "2026-01-01T00:00:00Z",
+  }];
+
+async function assertPendingApprovalsVisible(t, actorRole) {
+  const rendered = await renderUserManagement(t, {
+    id: "active-user",
+    firstName: "Active",
+    lastName: "User",
+    email: "active@example.invalid",
+    role: "user",
+    accountStatus: "active",
+    rightsEligible: true,
+    createdAt: "2026-01-01T00:00:00Z",
+  }, { actorRole, pendingAccounts });
+  await act(async () => new Promise((resolve) => setImmediate(resolve)));
+  assert.ok(rendered.document.querySelector("#um-pending-title"));
+  assert.ok(rendered.pendingFetchCount >= 1);
+  const pendingActions = [...rendered.document.querySelectorAll(".um-pending .um-actions button")]
+    .map((button) => button.textContent.trim());
+  assert.deepEqual(pendingActions, ["Approve", "Reject"]);
+}
+
+test("Admin can view and act on pending User approvals", async (t) => {
+  await assertPendingApprovalsVisible(t, "admin");
+});
+
+test("Superadmin can view and act on pending User approvals", async (t) => {
+  await assertPendingApprovalsVisible(t, "superadmin");
+});
+
+test("Admin cannot manage Admin accounts in the directory", async (t) => {
+  const { document } = await renderUserManagement(t, {
+    id: "target-admin",
+    firstName: "Target",
+    lastName: "Account",
+    email: "target@example.invalid",
+    role: "admin",
+    accountStatus: "active",
+    rightsEligible: false,
+    createdAt: "2026-01-01T00:00:00Z",
+  }, { actorRole: "admin" });
+  assert.deepEqual(
+    [...document.querySelectorAll(".um-actions button")].map((button) =>
+      button.textContent.trim()),
+    [],
+  );
+  assert.ok(document.querySelector('[aria-label="No actions available"]'));
+});
+
+test("Admin cannot manage Superadmin accounts in the directory", async (t) => {
+  const { document } = await renderUserManagement(t, {
+    id: "target-superadmin",
+    firstName: "Target",
+    lastName: "Account",
+    email: "target@example.invalid",
+    role: "superadmin",
+    accountStatus: "active",
+    rightsEligible: false,
+    createdAt: "2026-01-01T00:00:00Z",
+  }, { actorRole: "admin" });
+  assert.deepEqual(
+    [...document.querySelectorAll(".um-actions button")].map((button) =>
+      button.textContent.trim()),
+    [],
+  );
+  assert.ok(document.querySelector('[aria-label="No actions available"]'));
+});
+
+async function assertSuperadminCanManageTarget(t, role) {
+  const { document } = await renderUserManagement(t, {
+    id: `target-${role}`,
+    firstName: "Target",
+    lastName: "Account",
+    email: "target@example.invalid",
+    role,
+    accountStatus: "active",
+    rightsEligible: false,
+    createdAt: "2026-01-01T00:00:00Z",
+  }, { actorRole: "superadmin" });
+  assert.deepEqual(
+    [...document.querySelectorAll(".um-actions button")].map((button) =>
+      button.textContent.trim()),
+    ["Block", "Edit"],
+  );
+}
+
+test("Superadmin can manage Admin accounts in the directory", async (t) => {
+  await assertSuperadminCanManageTarget(t, "admin");
+});
+
+test("Superadmin can manage other Superadmin accounts in the directory", async (t) => {
+  await assertSuperadminCanManageTarget(t, "superadmin");
 });
 
 test("Admin all-list includes Admin accounts while User filter remains restricted", async () => {

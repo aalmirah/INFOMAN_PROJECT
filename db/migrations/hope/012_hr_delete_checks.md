@@ -1,8 +1,16 @@
 # S3-DBA-04: Employee, department, and job delete checks
 
 Migration `012_hr_delete_checks.sql` verifies the existing HR foreign keys and
-adds an employee soft-delete blocker for active sales. It runs transactionally
-through `npm run db:hope:migrate`.
+adds an employee soft-delete blocker for active sales.
+
+The current HOPE migration directory also contains legacy Department migration
+010, whose preflight intentionally rejects the standalone status-based HOPE
+schema. Because the migration runner discovers every SQL file in this
+directory, `npm run db:hope:migrate` cannot currently apply the full stream to
+that schema. Do not run that command against a standalone HOPE database until
+migration 010 is separated or explicitly excluded. Task 4 was validated on an
+isolated PostgreSQL database by applying the compatible HOPE migrations
+through 009, then 012; this does not verify the blocked full-stream runner.
 
 ## Relationships and delete rules
 
