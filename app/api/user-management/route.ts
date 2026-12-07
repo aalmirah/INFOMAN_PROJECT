@@ -148,8 +148,10 @@ export async function GET(request: Request): Promise<Response> {
       role: profile.role,
       accountStatus,
       rightsEligible:
-        accountStatus === "active" &&
-        profile.must_change_password === false,
+        profile.role === "user" &&
+        profile.approval_status === "approved" &&
+        profile.is_active === true &&
+        typeof profile.must_change_password === "boolean",
       createdAt: profile.created_at,
     };
   });

@@ -27,19 +27,23 @@ const profiles = [
 }));
 let nextRightId = 1;
 const rightsModules = [
-  ["CUSTOMER", "Customer", 3],
+  ["CUSTOMER", "Customer", 2],
   ["PRODUCT", "Product", 6],
   ["HR", "Human Resources", 13],
   ["SALES", "Sales", 7],
   ["REPORTS", "Reports", 7],
-].map(([code, name, count]) => ({
-  code,
-  name,
-  rights: Array.from({ length: count }, () => {
-    const id = nextRightId++;
-    return { id, label: `Right ${id}` };
-  }),
-}));
+].map(([code, name, count]) => {
+  const accessId = nextRightId++;
+  return {
+    code,
+    name,
+    access: { id: accessId, label: "Module Access" },
+    rights: Array.from({ length: count }, () => {
+      const id = nextRightId++;
+      return { id, label: `Right ${id}` };
+    }),
+  };
+});
 
 function loadHandler(role, directory = profiles) {
   const source = fs.readFileSync(
@@ -194,6 +198,7 @@ async function renderUserManagement(
   globalThis.document = dom.window.document;
   let listFetchCount = 0;
   let pendingFetchCount = 0;
+  const rightsSaveCalls = [];
   let releaseListRefresh;
   const deferredListRefresh = new Promise((resolve) => {
     releaseListRefresh = resolve;
@@ -212,7 +217,11 @@ async function renderUserManagement(
   globalThis.fetch = async (url, init = {}) => {
     const requestUrl = String(url);
     if (requestUrl.endsWith("/rights")) {
-      return Response.json({ modules: rightsModules, selected: [1, 3], readOnly: false });
+      if (init.method === "PUT") {
+        rightsSaveCalls.push(JSON.parse(init.body));
+        return Response.json({ changed: 2 });
+      }
+      return Response.json({ modules: rightsModules, selected: [1, 3] });
     }
     if (requestUrl === "/api/superadmin/pending") {
       pendingFetchCount += 1;
@@ -250,6 +259,7 @@ async function renderUserManagement(
     document: dom.window.document,
     get listFetchCount() { return listFetchCount; },
     get pendingFetchCount() { return pendingFetchCount; },
+    rightsSaveCalls,
     resolveListRefresh() { releaseListRefresh(makeListResponse()); },
   };
 }
@@ -262,7 +272,7 @@ test("blocked User Rights action opens the assigned modules and rights checklist
     email: "blocked@example.invalid",
     role: "user",
     accountStatus: "blocked",
-    rightsEligible: false,
+    rightsEligible: true,
     createdAt: "2026-01-01T00:00:00Z",
   });
   const actions = [...document.querySelectorAll(".um-actions button")]
@@ -285,9 +295,9 @@ test("blocked User Rights action opens the assigned modules and rights checklist
     ["Customer", "Product", "Human Resources", "Sales", "Reports"],
   );
   const assignedRights = [...document.querySelectorAll(".um-rights-options input[type=checkbox]")];
-  assert.equal(assignedRights.length, 36);
-  assert.equal(assignedRights[0].checked, true);
-  assert.equal(assignedRights[1].checked, false);
+  assert.equal(assignedRights.length, 35);
+  assert.equal(assignedRights[0].checked, false);
+  assert.equal(assignedRights[1].checked, true);
 });
 
 test("unblocked manageable User actions appear in the required order", async (t) => {
@@ -304,6 +314,49 @@ test("unblocked manageable User actions appear in the required order", async (t)
   const actions = [...document.querySelectorAll(".um-actions button")]
     .map((button) => button.textContent.trim());
   assert.deepEqual(actions, ["Block", "Rights", "Edit"]);
+});
+
+async function assertRightsCanBeSaved(t, actorRole) {
+  const rendered = await renderUserManagement(t, {
+    id: `${actorRole}-target-user`,
+    firstName: "Target",
+    lastName: "User",
+    email: "target@example.invalid",
+    role: "user",
+    accountStatus: "active",
+    rightsEligible: true,
+    createdAt: "2026-01-01T00:00:00Z",
+  }, { actorRole });
+  const { document } = rendered;
+  const rightsButton = [...document.querySelectorAll(".um-actions button")]
+    .find((button) => button.textContent.trim() === "Rights");
+  assert.ok(rightsButton, `${actorRole} should see Rights for an eligible User`);
+
+  await act(async () => {
+    rightsButton.click();
+    await new Promise((resolve) => setImmediate(resolve));
+  });
+  const checkboxes = [...document.querySelectorAll(".um-rights-options input[type=checkbox]")];
+  await act(async () => checkboxes[0].click());
+  await act(async () => checkboxes[1].click());
+  await act(async () => {
+    [...document.querySelectorAll(".um-rights-footer button")]
+      .find((button) => button.textContent.trim() === "Save Rights")
+      .click();
+    await new Promise((resolve) => setImmediate(resolve));
+  });
+
+  assert.deepEqual(rendered.rightsSaveCalls[0].expected, [1, 3]);
+  assert.deepEqual([...rendered.rightsSaveCalls[0].selected].sort((a, b) => a - b), [1, 2]);
+  assert.match(document.body.textContent, /Rights saved\./);
+}
+
+test("Admin can edit and save rights for a regular User", async (t) => {
+  await assertRightsCanBeSaved(t, "admin");
+});
+
+test("Superadmin can edit and save rights for a regular User", async (t) => {
+  await assertRightsCanBeSaved(t, "superadmin");
 });
 
 test("Add User opens the shared modal with a User-only role and pending status", async (t) => {
@@ -400,7 +453,8 @@ async function assertBlockToggleRefresh(
     email: "toggle@example.invalid",
     role: "user",
     accountStatus: initialStatus,
-    rightsEligible: initialStatus === "active",
+    rightsEligible: initialStatus === "active" ||
+      (initialStatus === "blocked" && unblockedStatus === "active"),
     createdAt: "2026-01-01T00:00:00Z",
   };
   const rendered = await renderUserManagement(t, user, {
@@ -613,11 +667,35 @@ test("Pending profiles stay out of the user directory", async () => {
   assert.deepEqual(pendingFilter.body.users, []);
 });
 
-test("password setup restricts rights without changing the displayed account status", async () => {
+test("password setup does not restrict Rights eligibility or change displayed status", async () => {
   const directory = [{ ...profiles[0], must_change_password: true }];
   const result = await list(loadHandler("admin", directory));
   assert.equal(result.body.users[0].accountStatus, "active");
-  assert.equal(result.body.users[0].rightsEligible, false);
+  assert.equal(result.body.users[0].rightsEligible, true);
+});
+
+test("rights eligibility includes eligible blocked Users and excludes ineligible accounts", async () => {
+  const directory = [
+    { ...profiles[0], id: "active-user" },
+    { ...profiles[0], id: "blocked-user", is_blocked: true },
+    { ...profiles[0], id: "inactive-user", is_active: false },
+    { ...profiles[0], id: "rejected-user", approval_status: "rejected" },
+    { ...profiles[0], id: "password-user", must_change_password: true },
+    { ...profiles[2], id: "admin-user" },
+  ];
+  const result = await list(loadHandler("superadmin", directory));
+  assert.equal(result.status, 200);
+  assert.deepEqual(
+    Object.fromEntries(result.body.users.map((user) => [user.id, user.rightsEligible])),
+    {
+      "active-user": true,
+      "blocked-user": true,
+      "inactive-user": false,
+      "rejected-user": false,
+      "password-user": true,
+      "admin-user": false,
+    },
+  );
 });
 
 test("Admin pagination includes Admin accounts but excludes Superadmins", async () => {

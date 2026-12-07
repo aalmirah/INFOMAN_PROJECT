@@ -131,6 +131,9 @@ try {
   for (const path of [
     "./dev07-rights-synthetic-baseline.sql",
     "../docs/dev07_atomic_rights_save_proposal.sql",
+    "../supabase/migration/dev11_rights_password_setup_eligibility.sql",
+    "../supabase/migration/dev12_module_access_rights.sql",
+    "../supabase/migration/dev13_module_access_action_gate.sql",
     "./dev07-rights-synthetic-checks.sql",
   ]) {
     const sql = readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
@@ -222,6 +225,9 @@ try {
     "./dev07-sync-synthetic-checks.sql",
     "./dev07-sync-rights-synthetic-baseline.sql",
     "../docs/dev07_atomic_rights_save_proposal.sql",
+    "../supabase/migration/dev11_rights_password_setup_eligibility.sql",
+    "../supabase/migration/dev12_module_access_rights.sql",
+    "../supabase/migration/dev13_module_access_action_gate.sql",
   ]) {
     const sql = readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
     console.log(docker(
@@ -253,7 +259,8 @@ try {
 
   const save = `SELECT public.dev07_save_user_permissions(
     '10000000-0000-4000-8000-000000000014', '${firstId}',
-    ARRAY(SELECT generate_series(1, 36)::bigint), ARRAY[]::bigint[], ARRAY[]::bigint[]);`;
+    ARRAY(SELECT right_id FROM public.rights ORDER BY right_id),
+    ARRAY[]::bigint[], ARRAY[]::bigint[]);`;
   for (const [sql, message] of [
     [blockProfile, "Profile and role updates require READ COMMITTED isolation"],
     [deactivateRole, "Profile and role updates require READ COMMITTED isolation"],
