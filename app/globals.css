@@ -1996,6 +1996,10 @@
   padding: var(--space-6);
 }
 
+.price-history-editor {
+  margin-bottom: var(--space-4);
+}
+
 .price-history-toolbar {
   display: flex;
   align-items: center;
