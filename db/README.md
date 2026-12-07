@@ -26,6 +26,8 @@ operating systems. No Docker is required.
 |   |       |-- 006_customers_products_access.sql
 |   |       |-- 007_customer_product_validation.sql
 |   |       |-- 008_customer_product_delete_checks.sql
+|   |       |-- 009_employee_current_assignment.sql
+|   |       |-- 010_department_actor_mutations.sql
 |   |       `-- README.md
 |   |-- scripts
 |   |   |-- migrate.js
@@ -157,20 +159,19 @@ npm ci
 Expected: npm installs the locked `pg` and `dotenv` dependencies and finishes
 without errors.
 
-### 6. Choose one migration stream and apply it
+### 6. Choose a migration stream
 
 ```text
 npm run db:hope:status
-npm run db:hope:migrate
 ```
 
-For the standalone HOPE Sprint 2 database, set `.env`'s `DB_NAME` to that
-database. On a new HOPE database, the migration output ends with:
-
-```text
-Applied 008_customer_product_delete_checks.sql
-Migrations complete. Applied 8 migration(s).
-```
+The standalone HOPE Sprint 2 migration stream has a status-based Department
+schema and does not contain the five legacy Department triggers required by
+migration 010. That migration now fails its preflight on this stream by
+design. Do not run `npm run db:hope:migrate` against a fresh standalone HOPE
+database expecting migration 010 to apply; use only the separately reviewed
+Supabase migration against a database whose existing Department schema and
+triggers match its preflight.
 
 For the application stream, configure `DB_NAME` for its separate database and
 use `npm run db:application:status` and `npm run db:application:migrate`.
@@ -234,19 +235,12 @@ npm run db:hope:verify
 npm run db:hope:verify:delete-checks
 ```
 
-Expected status after setup:
-
-```text
-applied  001_hope_base_tables.sql
-applied  002_hope_sample_data.sql
-applied  003_user_management.sql
-applied  004_password_reset_token.sql
-applied  005_customer_product_active_views.sql
-applied  006_customers_products_access.sql
-applied  007_customer_product_validation.sql
-applied  008_customer_product_delete_checks.sql
-Status complete. 0 pending.
-```
+For a standalone HOPE database that already has migrations 001-009 applied,
+migration 010 is expected to remain pending because the schema and trigger
+preflight intentionally do not match. The Department correction does not
+change the standalone HOPE tables. Do not execute the HOPE migration command
+until migration 010 has been replaced by a migration appropriate for that
+separate schema.
 
 `db:hope:verify` prints `PASS` lines for the guide fixture and role-based view
 checks. Expected key values: C-001..C-005 and P-001..P-005 are present; C-004

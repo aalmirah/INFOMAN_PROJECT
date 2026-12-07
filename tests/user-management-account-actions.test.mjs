@@ -116,30 +116,12 @@ function setupPatch(
   actorRole,
   targetProfile,
   lastSuperadmin = false,
-  { erpFailures = 0, authUpdateError = null } = {},
+  { erpFailures = 0 } = {},
 ) {
   const calls = [];
   const erpCalls = [];
-  const authCalls = [];
-  const previousAuthEmail = targetProfile.email;
-  let currentAuthEmail = previousAuthEmail;
   let remainingErpFailures = erpFailures;
   const supabase = profileClient(targetProfile, calls);
-  supabase.auth = {
-    admin: {
-      async getUserById() {
-        return { data: { user: { email: currentAuthEmail } }, error: null };
-      },
-      async updateUserById(_userId, attributes) {
-        authCalls.push({ ...attributes });
-        if (authUpdateError && attributes.email !== previousAuthEmail) {
-          return { data: { user: null }, error: authUpdateError };
-        }
-        currentAuthEmail = attributes.email;
-        return { data: { user: { email: currentAuthEmail } }, error: null };
-      },
-    },
-  };
   let lastCheckCount = 0;
   const userManagementAuth = compileUserManagementAuth(targetProfile);
   const route = compile("../app/api/user-management/[userId]/route.ts", {
@@ -173,8 +155,6 @@ function setupPatch(
   return {
     calls,
     erpCalls,
-    authCalls,
-    get currentAuthEmail() { return currentAuthEmail; },
     get lastCheckCount() { return lastCheckCount; },
     patch(body, userId = targetProfile.id) {
       const request = new Request(`http://localhost/api/user-management/${userId}`, {
@@ -237,6 +217,10 @@ test("Rights button permission ignores account status and is limited to manageab
       permissions.canShowRightsButton(actor, { id: targetId, role: "superadmin" }),
       false,
     );
+    assert.equal(
+      permissions.canShowRightsButton(actor, { id: actorId, role: "user" }),
+      false,
+    );
   }
 });
 
@@ -288,6 +272,11 @@ test("Superadmin can edit peer and self account profiles", async () => {
 });
 
 test("Admin can manage Users only; the last Superadmin cannot be blocked", async () => {
+  const selfAdmin = setupPatch("admin", profile(actorId, "admin"));
+  assert.equal((await selfAdmin.patch({ firstName: "Changed", lastName: "Name" })).status, 403);
+  assert.equal((await selfAdmin.patch({ isBlocked: true })).status, 403);
+  assert.equal(selfAdmin.calls.some((call) => call.update), false);
+
   const fellowAdmin = setupPatch("admin", profile(targetId, "admin"));
   assert.equal((await fellowAdmin.patch({ firstName: "Changed", lastName: "Name" })).status, 403);
   assert.equal((await fellowAdmin.patch({ isBlocked: true })).status, 403);
@@ -388,43 +377,24 @@ test("Superadmin can edit Users, Admins, and other Superadmins", async () => {
     const response = await action.patch(fullEdit(target, { firstName: "Changed" }));
     assert.equal(response.status, 200);
     assert.equal(target.first_name, "Changed");
+
+    const blockAction = setupPatch("superadmin", profile(targetId, role));
+    assert.equal((await blockAction.patch({ isBlocked: true })).status, 200);
   }
 });
 
-test("Email edits validate and update Auth, profile, and ERP account", async () => {
+test("Existing account email is immutable through User Management", async () => {
   const target = profile(targetId, "user");
   const action = setupPatch("admin", target);
   const invalid = await action.patch(fullEdit(target, { email: "not-an-email" }));
-  assert.equal(invalid.status, 400);
-  assert.equal(action.authCalls.length, 0);
+  assert.equal(invalid.status, 403);
   assert.equal(action.calls.some((call) => call.update), false);
+  assert.equal(action.erpCalls.length, 0);
 
-  const response = await action.patch(
-    fullEdit(target, { email: " New.Address@Example.com " }),
-  );
+  const response = await action.patch(fullEdit(target));
   assert.equal(response.status, 200);
-  assert.equal(target.email, "new.address@example.com");
-  assert.equal(action.currentAuthEmail, "new.address@example.com");
-  assert.equal(action.authCalls[0].email, "new.address@example.com");
-  assert.equal(action.erpCalls[0].email, "new.address@example.com");
-});
-
-test("Auth email update failure restores profile and ERP email", async () => {
-  const target = profile(targetId, "user");
-  const action = setupPatch("admin", target, false, {
-    authUpdateError: { code: "email_exists", status: 422 },
-  });
-  const response = await action.patch(
-    fullEdit(target, { email: "taken@example.com" }),
-  );
-
-  assert.equal(response.status, 409);
   assert.equal(target.email, `${targetId}@example.invalid`);
-  assert.equal(action.currentAuthEmail, `${targetId}@example.invalid`);
-  assert.deepEqual(action.erpCalls.map((call) => call.email), [
-    "taken@example.com",
-    `${targetId}@example.invalid`,
-  ]);
+  assert.equal(action.erpCalls[0].email, `${targetId}@example.invalid`);
 });
 
 test("Account statuses map to existing profile and ERP fields", async () => {
@@ -506,6 +476,7 @@ function setupSuperadminAction(
     outboxEvents: initialOutboxEvents = [],
     rpcResponses = {},
     dispatcherError = null,
+    actorRole = "superadmin",
   } = {},
 ) {
   const calls = [];
@@ -644,10 +615,12 @@ function setupSuperadminAction(
         };
       },
     },
-    "@/lib/auth/superadmin": {
-      getSuperadminActor: async () => ({
-        actor: { id: actorId, role: "superadmin" },
+    "@/lib/auth/user-management": {
+      getUserManagementActor: async () => ({
+        actor: { id: actorId, role: actorRole },
       }),
+    },
+    "@/lib/auth/superadmin": {
       isLastActiveSuperadmin: async () => {
         lastCheckCount += 1;
         return lastSuperadmin;
@@ -932,6 +905,38 @@ test("Approval and rejection treat a missing outbox event ID as a conflict", asy
   const rejectionResponse = await rejection.post(targetId, "reject");
   assert.equal(rejectionResponse.status, 409);
   assert.equal(pendingRejection.approval_status, "pending");
+});
+
+test("Admin can approve and reject pending Users but cannot promote or demote", async () => {
+  for (const actionName of ["approve", "reject"]) {
+    const pending = { ...profile(targetId, "user"), approval_status: "pending" };
+    const action = setupSuperadminAction(pending, false, null, {
+      actorRole: "admin",
+    });
+    const response = await action.post(targetId, actionName);
+    assert.equal(response.status, 200);
+    assert.equal(
+      action.rpcCalls.some(({ name }) =>
+        name === (actionName === "approve"
+          ? "approve_pending_user_with_email"
+          : "reject_pending_user_with_email"),
+      ),
+      true,
+    );
+    assert.equal(action.dispatcherCallCount, 1);
+  }
+
+  for (const actionName of ["promote", "demote"]) {
+    const target = profile(targetId, actionName === "promote" ? "user" : "admin");
+    const action = setupSuperadminAction(target, false, null, {
+      actorRole: "admin",
+    });
+    const response = await action.post(targetId, actionName);
+    assert.equal(response.status, 403);
+    assert.equal(action.calls.length, 0);
+    assert.equal(action.rpcCalls.length, 0);
+    assert.equal(action.erpCalls.length, 0);
+  }
 });
 
 test("Promoting an approved User synchronizes the ERP role", async () => {

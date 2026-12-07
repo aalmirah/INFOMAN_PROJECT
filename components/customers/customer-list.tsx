@@ -25,6 +25,10 @@ type CustomerPermissions = {
   showAdminColumns: boolean;
 };
 type StatusCounts = { all: number; active: number; inactive: number };
+type CustomerConfirmation = {
+  customer: Customer;
+  action: "delete" | "restore";
+};
 type CustomerResponse = {
   customers: Customer[];
   status: CustomerStatus;
@@ -128,6 +132,8 @@ export default function CustomerList() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [dialog, setDialog] = useState<CustomerDialog | null>(null);
+  const [confirmation, setConfirmation] = useState<CustomerConfirmation | null>(null);
+  const modalRef = useRef<HTMLElement | null>(null);
   const [form, setForm] = useState<CustomerInput>(EMPTY_CUSTOMER);
   const [isSaving, setIsSaving] = useState(false);
   const savingRef = useRef(false);
@@ -180,6 +186,59 @@ export default function CustomerList() {
     void loadCustomers();
     return () => controller.abort();
   }, [search, status, refreshKey]);
+
+  useEffect(() => {
+    if (!dialog && !confirmation) return;
+    const modal = modalRef.current;
+    if (!modal) return;
+    const activeModal: HTMLElement = modal;
+
+    const HTMLElementConstructor = document.defaultView?.HTMLElement;
+    const previouslyFocused = HTMLElementConstructor &&
+      document.activeElement instanceof HTMLElementConstructor
+      ? document.activeElement
+      : null;
+    const getFocusableElements = () => Array.from(
+      activeModal.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    getFocusableElements()[0]?.focus();
+
+    function keepFocusInModal(event: KeyboardEvent) {
+      if (event.key !== "Tab") return;
+      const focusableElements = getFocusableElements();
+      const first = focusableElements[0];
+      const last = focusableElements[focusableElements.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        activeModal.focus();
+      } else if (event.shiftKey && (
+        document.activeElement === first ||
+        !activeModal.contains(document.activeElement)
+      )) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (
+        document.activeElement === last ||
+        !activeModal.contains(document.activeElement)
+      )) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", keepFocusInModal);
+    return () => {
+      document.removeEventListener("keydown", keepFocusInModal);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [dialog, confirmation]);
+
+  function clearCustomerFilters() {
+    setSearch("");
+    setStatus(null);
+  }
 
   function openAddDialog() {
     if (!CUSTOMER_CREATE_EDIT_ENABLED || !permissions?.canAdd) return;
@@ -256,18 +315,25 @@ export default function CustomerList() {
     }
   }
 
-  async function changeDeletedState(customer: Customer, action: "delete" | "restore") {
+  function canChangeDeletedState(customer: Customer, action: "delete" | "restore") {
     if (
       !CUSTOMER_DELETE_RESTORE_ENABLED ||
       !permissions?.canDelete ||
       (action === "restore" && (!showAdminColumns || customer.is_deleted !== true)) ||
       (action === "delete" && customer.is_deleted === true)
-    ) return;
-    const message = action === "delete"
-      ? `Delete ${customer.custname ?? customer.custno}?`
-      : `Restore ${customer.custname ?? customer.custno}?`;
-    if (!window.confirm(message)) return;
+    ) return false;
+    return true;
+  }
 
+  function openDeletedStateConfirmation(customer: Customer, action: "delete" | "restore") {
+    if (!canChangeDeletedState(customer, action)) return;
+    setConfirmation({ customer, action });
+  }
+
+  async function changeDeletedState(customer: Customer, action: "delete" | "restore") {
+    if (!canChangeDeletedState(customer, action)) return;
+
+    setConfirmation(null);
     setBusyCustomer(customer.custno);
     setActionError(null);
     try {
@@ -298,6 +364,7 @@ export default function CustomerList() {
   }
 
   const customerNoun = selectedStatus === "all" ? "customers" : `${selectedStatus} customers`;
+  const hasCustomerFilters = search.length > 0 || status !== null;
 
   return (
     <section className="table-card customer-list-card" aria-label="Customer list" aria-busy={isLoading}>
@@ -305,7 +372,7 @@ export default function CustomerList() {
         <h2 className="customer-section-title">Customer Management</h2>
         <div className={`customer-heading-controls${showAdminColumns ? " customer-heading-controls--admin" : ""}`}>
           {showAdminColumns && statusCounts && (
-            <div className="customer-status-tabs customer-status-tabs--inline" role="tablist" aria-label="Customer status">
+            <div className="customer-status-tabs customer-status-tabs--inline customer-status-tabs--segmented" role="tablist" aria-label="Customer status">
               {(["active", "inactive", "all"] as const).map((value) => (
                 <button
                   key={value}
@@ -315,7 +382,8 @@ export default function CustomerList() {
                   role="tab"
                   type="button"
                 >
-                  {value[0].toUpperCase() + value.slice(1)} ({statusCounts[value]})
+                  {value[0].toUpperCase() + value.slice(1)}{" "}
+                  <span className="customer-status-count">({statusCounts[value]})</span>
                 </button>
               ))}
             </div>
@@ -325,7 +393,7 @@ export default function CustomerList() {
             <input
               className="table-search"
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search customers..."
+              placeholder="Search by code or name..."
               type="search"
               value={search}
             />
@@ -350,11 +418,32 @@ export default function CustomerList() {
       ) : error ? (
         <p className="um-error" role="alert">{error}</p>
       ) : customers.length === 0 ? (
-        <p role="status">
-          {search
-            ? `No ${customerNoun} match your search.`
-            : `No ${customerNoun} found.`}
-        </p>
+        hasCustomerFilters ? (
+          <div className="table-wrap customer-empty-state-wrap">
+            <div className="customer-empty-state" role="status">
+              <svg
+                aria-hidden="true"
+                className="customer-empty-state-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <circle cx="10.8" cy="10.8" r="7.2" stroke="currentColor" strokeWidth="2" />
+                <path d="m16.2 16.2 4.3 4.3" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
+              </svg>
+              <h3>No matching records found</h3>
+              <p>No customers match your current search or filters.</p>
+              <button
+                className="customer-empty-state-clear"
+                onClick={clearCustomerFilters}
+                type="button"
+              >
+                Clear filters
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p role="status">{`No ${customerNoun} found.`}</p>
+        )
       ) : (
         <div className="table-wrap">
           <table className={`user-management-table ${showAdminColumns ? "customer-admin-table" : "customer-user-table"}`}>
@@ -381,7 +470,7 @@ export default function CustomerList() {
                     key={customer.custno}
                     className={isDeleted ? "customer-row--inactive" : undefined}
                   >
-                    <td>{customer.custno}</td>
+                    <td className="record-identifier">{customer.custno}</td>
                     <td>{customer.custname ?? "Not provided"}</td>
                     <td>{customer.address ?? "Not provided"}</td>
                     <td>{customer.payterm ?? "Not provided"}</td>
@@ -412,7 +501,7 @@ export default function CustomerList() {
                             <button
                               className="customer-action-button"
                               disabled={!CUSTOMER_DELETE_RESTORE_ENABLED || busyCustomer === customer.custno}
-                              onClick={() => void changeDeletedState(customer, isDeleted ? "restore" : "delete")}
+                              onClick={() => openDeletedStateConfirmation(customer, isDeleted ? "restore" : "delete")}
                               type="button"
                             >
                               {busyCustomer === customer.custno
@@ -424,7 +513,7 @@ export default function CustomerList() {
                             <button
                               className="customer-action-button"
                               disabled={!CUSTOMER_DELETE_RESTORE_ENABLED || busyCustomer === customer.custno}
-                              onClick={() => void changeDeletedState(customer, "restore")}
+                              onClick={() => openDeletedStateConfirmation(customer, "restore")}
                               type="button"
                             >
                               {busyCustomer === customer.custno ? "Saving..." : "Restore"}
@@ -442,11 +531,13 @@ export default function CustomerList() {
       )}
 
       {dialog && (
-        <div className="customer-modal-overlay">
+        <div className="customer-modal-layer">
+          <div aria-hidden="true" className="customer-modal-backdrop" />
           <section
             aria-labelledby="customer-dialog-title"
             aria-modal="true"
             className="customer-dialog"
+            ref={modalRef}
             role="dialog"
           >
             <div className="customer-dialog-header">
@@ -536,6 +627,65 @@ export default function CustomerList() {
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+      {confirmation && (
+        <div className="customer-modal-layer">
+          <div aria-hidden="true" className="customer-modal-backdrop" />
+          <section
+            aria-describedby="customer-confirmation-message"
+            aria-labelledby="customer-confirmation-title"
+            aria-modal="true"
+            className="customer-dialog customer-confirmation-dialog"
+            ref={modalRef}
+            role="dialog"
+          >
+            <div className="customer-dialog-header customer-confirmation-header">
+              <span
+                aria-hidden="true"
+                className={`customer-confirmation-icon${confirmation.action === "delete" ? " is-danger" : ""}`}
+              >
+                {confirmation.action === "delete" ? (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8">
+                    <path d="M3 6h18" />
+                    <path d="M8 6V4h8v2" />
+                    <path d="m19 6-1 14H6L5 6" />
+                    <path d="M10 11v5M14 11v5" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <path d="M3 3v5h5" />
+                    <path d="M12 7v5l3 2" />
+                  </svg>
+                )}
+              </span>
+              <h2 id="customer-confirmation-title">
+                {confirmation.action === "delete" ? "Confirm Delete" : "Confirm Restore"}
+              </h2>
+            </div>
+            <p className="customer-confirmation-message" id="customer-confirmation-message">
+              {confirmation.action === "delete"
+                ? "Are you sure you want to delete this customer?"
+                : "Are you sure you want to restore this customer?"}
+            </p>
+            <div className="customer-dialog-actions">
+              <button
+                className="customer-dialog-cancel"
+                onClick={() => setConfirmation(null)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className={`customer-confirm-button${confirmation.action === "delete" ? " is-danger" : ""}`}
+                onClick={() => void changeDeletedState(confirmation.customer, confirmation.action)}
+                type="button"
+              >
+                {confirmation.action === "delete" ? "Delete" : "Restore"}
+              </button>
+            </div>
           </section>
         </div>
       )}
