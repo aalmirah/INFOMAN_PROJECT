@@ -122,7 +122,9 @@ async function loadCatalogue(): Promise<RightsModule[] | null> {
 
   const { data: rights, error: rightsError } = await supabase.from("rights")
     .select("right_id, module_id, label").in("module_id", modules.map((module) => module.module_id))
-    .eq("status", "Active").order("sort_order");
+    .eq("status", "Active")
+    .neq("action", "ACCESS")
+    .order("sort_order");
   if (rightsError) {
     console.error("Rights catalogue lookup failed.", { code: rightsError.code });
     return null;
