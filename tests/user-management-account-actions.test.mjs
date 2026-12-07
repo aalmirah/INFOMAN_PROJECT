@@ -193,20 +193,27 @@ test("Superadmin may manage other roles and their own account", () => {
   assert.equal(auth.canManageProfile(admin, { id: targetId, role: "superadmin" }), false);
 });
 
-test("Rights button permission ignores account status and is limited to manageable Users", () => {
+test("Rights button is limited to eligible regular Users", () => {
   const permissions = compile("../lib/user-management/permissions.ts", {});
   for (const role of ["admin", "superadmin"]) {
     const actor = { id: actorId, role };
-    for (const accountStatus of ["active", "blocked", "inactive", "rejected"]) {
+    for (const [accountStatus, rightsEligible] of [
+      ["active", true],
+      ["blocked", true],
+      ["blocked", false],
+      ["inactive", false],
+      ["pending", false],
+      ["rejected", false],
+    ]) {
       assert.equal(
         permissions.canShowRightsButton(actor, {
           id: targetId,
           role: "user",
           accountStatus,
-          rightsEligible: accountStatus === "active",
+          rightsEligible,
         }),
-        true,
-        `${role} should retain Rights access visibility for ${accountStatus} Users`,
+        rightsEligible,
+        `${role} rights visibility should match ${accountStatus} eligibility`,
       );
     }
     assert.equal(

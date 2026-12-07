@@ -7,20 +7,42 @@ import ts from "typescript";
 
 const actorId = "11111111-1111-4111-8111-111111111111";
 const targetId = "22222222-2222-4222-8222-222222222222";
-const modules = [
-  ["CUSTOMER", "Customer", 3],
-  ["PRODUCT", "Product", 6],
-  ["HR", "Human Resources", 13],
-  ["SALES", "Sales", 7],
-  ["REPORTS", "Reports", 7],
-].map(([code, name], index) => ({ module_id: index + 1, code, name, status: "Active" }));
+const moduleSpecs = [
+  ["CUSTOMER", "Customer", "customers.view", "VIEW", [["customers.add", "Add Customer"], ["customers.edit", "Edit Customer"], ["customers.delete", "Delete Customer"]]],
+  ["PRODUCT", "Product", "products.access", "ACCESS", Array.from({ length: 6 }, (_, index) => [`products.action_${index}`, `Product action ${index}`])],
+  ["HR", "Human Resources", "hr.access", "ACCESS", Array.from({ length: 13 }, (_, index) => [`hr.action_${index}`, `HR action ${index}`])],
+  ["SALES", "Sales", "sales.access", "ACCESS", Array.from({ length: 7 }, (_, index) => [`sales.action_${index}`, `Sales action ${index}`])],
+  ["REPORTS", "Reports", "reports.access", "ACCESS", Array.from({ length: 7 }, (_, index) => [`reports.action_${index}`, `Report action ${index}`])],
+];
+const modules = moduleSpecs.map(([code, name], index) => ({
+  module_id: index + 1,
+  code,
+  name,
+  status: "Active",
+}));
 let nextRight = 1;
-const rights = modules.flatMap((module, index) =>
-  Array.from({ length: [3, 6, 13, 7, 7][index] }, () => {
-    const id = nextRight++;
-    return { right_id: id, module_id: module.module_id, label: `Right ${id}`, status: "Active" };
-  }),
-);
+const rights = moduleSpecs.flatMap(([, , accessCode, accessAction, actions], index) => {
+  const module_id = index + 1;
+  const accessId = nextRight++;
+  return [
+    {
+      right_id: accessId,
+      module_id,
+      code: accessCode,
+      action: accessAction,
+      label: "Module Access",
+      status: "Active",
+    },
+    ...actions.map(([code, label]) => ({
+      right_id: nextRight++,
+      module_id,
+      code,
+      action: "ACTION",
+      label,
+      status: "Active",
+    })),
+  ];
+});
 
 function compile(path, dependencies, context = {}) {
   const source = fs.readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
@@ -130,8 +152,25 @@ const putRequest = (body, origin = "http://localhost") => new Request(
 const selection = {
   catalogue: rights.map((right) => right.right_id),
   expected: [1],
-  selected: [2],
+  selected: [1, 2],
 };
+
+const moduleAccessRights = modules.map((moduleRow) => {
+  const moduleRights = rights.filter((right) => right.module_id === moduleRow.module_id);
+  const access = moduleRights.find((right) =>
+    right.action === "ACCESS" ||
+    (moduleRow.code === "CUSTOMER" &&
+      right.code === "customers.view" && right.action === "VIEW"),
+  );
+  const action = moduleRights.find((right) => right.right_id !== access?.right_id);
+  assert.ok(access && action, `${moduleRow.code} needs an access and action fixture`);
+  return {
+    accessId: access.right_id,
+    actionIds: moduleRights
+      .filter((right) => right.right_id !== access.right_id)
+      .map((right) => right.right_id),
+  };
+});
 
 test("disabled and unauthorized requests cannot access the database", async () => {
   for (const options of [{ enabled: false }, { actor: false }]) {
@@ -151,7 +190,6 @@ test("Admin cannot manage Admin or ineligible User rights", async () => {
       targetAccountChanges: { status: "Inactive", is_blocked: true },
     },
     { targetRole: "superadmin" },
-    { targetChanges: { must_change_password: true } },
     { targetChanges: { is_active: false } },
     { targetChanges: { approval_status: "rejected" } },
     { targetChanges: { must_change_password: null } },
@@ -176,6 +214,7 @@ test("blocked Users retain their assigned rights for authorized Admins and Super
     assert.equal(response.status, 200);
     assert.deepEqual(body.selected, [1]);
     assert.deepEqual(body.modules.map((module) => module.rights.length), [3, 6, 13, 7, 7]);
+    assert.equal(body.modules[0].access.id, 1);
 
     const save = await route.PUT(putRequest(selection), context);
     assert.equal(save.status, 200);
@@ -189,9 +228,30 @@ test("GET loads the five modules and active permissions through the UUID link", 
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.deepEqual(body.modules.map((module) => module.rights.length), [3, 6, 13, 7, 7]);
+  assert.equal(body.modules[0].access.id, 1);
   assert.deepEqual(body.selected, [1]);
-  assert.equal(body.readOnly, false);
+  assert.equal(Object.hasOwn(body, "readOnly"), false);
   assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("Admin and Superadmin can view and save rights for regular Users", async () => {
+  for (const actorRole of ["admin", "superadmin"]) {
+    const route = setup({
+      actorRole,
+      targetChanges: { must_change_password: true },
+    });
+    const view = await route.GET(getRequest(), context);
+    const viewBody = await view.json();
+    assert.equal(view.status, 200);
+    assert.equal(viewBody.selected.includes(1), true);
+
+    const save = await route.PUT(putRequest(selection), context);
+    assert.equal(save.status, 200);
+    assert.ok(route.calls.some((call) =>
+      call.rpc === "dev07_save_user_permissions" &&
+      call.args.p_actor_auth_id === actorId &&
+      call.args.p_target_auth_id === targetId));
+  }
 });
 
 test("unlinked accounts fail closed and privileged-role targets are denied", async () => {
@@ -215,14 +275,14 @@ test("incomplete catalogue and mismatched target role fail closed", async () => 
   assert.equal((await missingRight.GET(getRequest(), context)).status, 503);
   const misplacedRight = setup({
     rightRows: rights.map((right) =>
-      right.right_id === 4 ? { ...right, module_id: 1 } : right),
+      right.right_id === 5 ? { ...right, module_id: 1 } : right),
   });
   assert.equal((await misplacedRight.GET(getRequest(), context)).status, 503);
   const mismatchedRole = setup({ targetAccountChanges: { role_id: 2 } });
   assert.equal((await mismatchedRole.GET(getRequest(), context)).status, 503);
 });
 
-test("ERP password flags do not block rights when profiles are eligible", async () => {
+test("ERP account password flags do not block rights when profiles are eligible", async () => {
   const route = setup({
     actorAccountChanges: { must_set_password: true },
     targetAccountChanges: { must_set_password: true },
@@ -243,8 +303,45 @@ test("save passes the verified actor and snapshots to the atomic RPC", async () 
     p_target_auth_id: targetId,
     p_catalogue: selection.catalogue,
     p_expected: [1],
-    p_selected: [2],
+    p_selected: [1, 2],
   });
+});
+
+test("Module Access alone is valid and every action requires it across all modules", async () => {
+  for (const { accessId, actionIds } of moduleAccessRights) {
+    const moduleOnly = setup();
+    const moduleOnlyResponse = await moduleOnly.PUT(
+      putRequest({ ...selection, selected: [accessId] }),
+      context,
+    );
+    assert.equal(moduleOnlyResponse.status, 200);
+    assert.deepEqual(
+      moduleOnly.calls.find((call) => call.rpc).args.p_selected,
+      [accessId],
+    );
+
+    for (const actionId of actionIds) {
+      const actionOnly = setup();
+      const actionOnlyResponse = await actionOnly.PUT(
+        putRequest({ ...selection, selected: [actionId] }),
+        context,
+      );
+      assert.equal(actionOnlyResponse.status, 400);
+      assert.match((await actionOnlyResponse.json()).error, /Module Access/);
+      assert.ok(!actionOnly.calls.some((call) => call.rpc));
+
+      const explicitGrant = setup();
+      const explicitGrantResponse = await explicitGrant.PUT(
+        putRequest({ ...selection, selected: [accessId, actionId] }),
+        context,
+      );
+      assert.equal(explicitGrantResponse.status, 200);
+      assert.deepEqual(
+        explicitGrant.calls.find((call) => call.rpc).args.p_selected,
+        [accessId, actionId],
+      );
+    }
+  }
 });
 
 test("unauthorized or ineligible saves never call the permission RPC", async () => {
@@ -255,7 +352,7 @@ test("unauthorized or ineligible saves never call the permission RPC", async () 
     [{ targetRole: "superadmin" }, 403],
     [{ targetChanges: { is_active: false } }, 403],
     [{ targetChanges: { approval_status: "rejected" } }, 403],
-    [{ targetChanges: { must_change_password: true } }, 403],
+    [{ targetChanges: { must_change_password: null } }, 403],
   ]) {
     const route = setup(options);
     const response = await route.PUT(putRequest(selection), context);
@@ -306,6 +403,9 @@ test("forward migration restricts rights saving to service_role", () => {
   )?.[0];
   assert.ok(saveFunction, "rights-saving function must exist in the migration");
   assert.match(saveFunction, /BEGIN\s+IF auth\.role\(\) IS DISTINCT FROM 'service_role' THEN/);
+  assert.match(saveFunction, /p_actor_auth_id = p_target_auth_id/);
+  assert.match(saveFunction, /v_actor_profile\.role NOT IN \('admin', 'superadmin'\)/);
+  assert.match(saveFunction, /v_target_profile\.role IS DISTINCT FROM 'user'/);
   assert.match(
     migration,
     /ALTER FUNCTION public\.dev07_save_user_permissions\(uuid, uuid, bigint\[\], bigint\[\], bigint\[\]\)\s+OWNER TO postgres;/,
@@ -319,6 +419,151 @@ test("forward migration restricts rights saving to service_role", () => {
     /GRANT EXECUTE ON FUNCTION public\.dev07_save_user_permissions\(uuid, uuid, bigint\[\], bigint\[\], bigint\[\]\)\s+TO service_role;/,
   );
   assert.match(saveFunction, /v_target_profile\.role IS DISTINCT FROM 'user'/);
+});
+
+test("password eligibility migration relaxes only the target password-setup guard", () => {
+  const migration = fs.readFileSync(
+    fileURLToPath(new URL("../supabase/migration/dev11_rights_password_setup_eligibility.sql", import.meta.url)),
+    "utf8",
+  );
+  const previousMigration = fs.readFileSync(
+    fileURLToPath(new URL("../supabase/migration/dev08_user_management_permissions.sql", import.meta.url)),
+    "utf8",
+  );
+  const previousFunction = previousMigration.match(
+    /CREATE OR REPLACE FUNCTION public\.dev07_save_user_permissions\([\s\S]*?\$function\$;/,
+  )?.[0];
+  assert.ok(previousFunction, "previous rights-saving function must exist");
+
+  const replacement = previousFunction.replace(
+    "OR v_target_profile.must_change_password IS DISTINCT FROM false",
+    "OR v_target_profile.must_change_password IS NULL",
+  );
+  assert.notEqual(replacement, previousFunction);
+  assert.match(migration, /pg_get_functiondef/);
+  assert.match(migration, /v_target_profile\.must_change_password IS DISTINCT FROM false/);
+  assert.match(migration, /v_target_profile\.must_change_password IS NULL/);
+  assert.match(migration, /v_actor_profile\.must_change_password IS DISTINCT FROM false/);
+  assert.match(migration, /v_target_profile\.role IS DISTINCT FROM ''user''/);
+  assert.match(migration, /auth\.role\(\) IS DISTINCT FROM ''service_role''/);
+  assert.match(migration, /EXECUTE v_updated_definition/);
+});
+
+test("module-access migration preserves action rights and function restrictions", () => {
+  const migration = fs.readFileSync(
+    fileURLToPath(new URL("../supabase/migration/dev12_module_access_rights.sql", import.meta.url)),
+    "utf8",
+  );
+  const seed = fs.readFileSync(
+    fileURLToPath(new URL("../db/seeds/001_default_roles_modules_rights.sql", import.meta.url)),
+    "utf8",
+  );
+  const catalogueMigration = fs.readFileSync(
+    fileURLToPath(new URL("../db/migrations/hope/011_module_access_rights.sql", import.meta.url)),
+    "utf8",
+  );
+
+  assert.match(seed, /'CUSTOMER_ACCESS', 'CUSTOMER', 'ACCESS', 'Module Access'/);
+  assert.match(seed, /'PRODUCT_ACCESS', 'PRODUCT', 'ACCESS', 'Module Access'/);
+  assert.match(seed, /'HR_ACCESS', 'HR', 'ACCESS', 'Module Access'/);
+  assert.match(seed, /'SALES_ACCESS', 'SALES', 'ACCESS', 'Module Access'/);
+  assert.match(seed, /'REPORTS_ACCESS', 'REPORTS', 'ACCESS', 'Module Access'/);
+  assert.match(catalogueMigration, /'customers\.view', 'CUSTOMER', 'VIEW'/);
+  assert.match(catalogueMigration, /WHEN v_module\.code = 'PRODUCT' THEN 'products\.access'/);
+  assert.match(catalogueMigration, /pg_catalog\.lower\(v_module\.code\) \|\| '\.access'/);
+  assert.match(catalogueMigration, /v_module\.code \|\| '_ACCESS'/);
+  assert.match(catalogueMigration, /Each DEV07 module must have exactly one active Module Access right/);
+  assert.match(migration, /code = 'customers\.view'/);
+  assert.match(migration, /pg_catalog\.has_function_privilege\('service_role'/);
+  assert.match(migration, /has_function_privilege\('authenticated'/);
+  assert.match(migration, /SECURITY DEFINER/);
+  assert.match(migration, /SET search_path/);
+  assert.match(migration, /SET row_security/);
+  assert.match(migration, /v_old_catalogue_guard/);
+  assert.match(migration, /minimum_action_count, maximum_action_count/);
+  assert.match(migration, /selected_with_module_access/);
+  assert.match(migration, /EXECUTE v_updated_definition/);
+  assert.match(migration, /LOCK TABLE public\.user_permission/);
+});
+
+test("action-gate migration rejects action grants and invalid ACCESS codes", () => {
+  const migration = fs.readFileSync(
+    fileURLToPath(new URL("../supabase/migration/dev13_module_access_action_gate.sql", import.meta.url)),
+    "utf8",
+  );
+  const priorMigration = fs.readFileSync(
+    fileURLToPath(new URL("../supabase/migration/dev12_module_access_rights.sql", import.meta.url)),
+    "utf8",
+  );
+  const priorSelection = priorMigration.match(
+    /v_new_selection_check constant text := \$new_selection\$([\s\S]*?)\$new_selection\$;/,
+  )?.[1].trim();
+  const oldSelection = migration.match(
+    /v_old_selection_check constant text := \$old_selection\$([\s\S]*?)\$old_selection\$;/,
+  )?.[1].trim();
+  const newSelection = migration.match(
+    /v_new_selection_check constant text := \$new_selection\$([\s\S]*?)\$new_selection\$;/,
+  )?.[1];
+  assert.ok(priorSelection && oldSelection);
+  assert.ok(newSelection);
+  assert.equal(oldSelection, priorSelection);
+
+  const validAccessCodes = [
+    ["CUSTOMER", "CUSTOMER_ACCESS", "ACCESS"],
+    ["CUSTOMER", "customers.access", "ACCESS"],
+    ["CUSTOMER", "customers.view", "VIEW"],
+    ["PRODUCT", "PRODUCT_ACCESS", "ACCESS"],
+    ["PRODUCT", "products.access", "ACCESS"],
+    ["HR", "HR_ACCESS", "ACCESS"],
+    ["HR", "hr.access", "ACCESS"],
+    ["SALES", "SALES_ACCESS", "ACCESS"],
+    ["SALES", "sales.access", "ACCESS"],
+    ["REPORTS", "REPORTS_ACCESS", "ACCESS"],
+    ["REPORTS", "reports.access", "ACCESS"],
+  ];
+  const accessCodeRows = Array.from(
+    newSelection.matchAll(/\('([^']+)', '([^']+)', '([^']+)'\)/g),
+    (match) => match.slice(1),
+  );
+  assert.deepEqual(accessCodeRows, validAccessCodes);
+  for (const invalidCode of [
+    ["CUSTOMER", "products.access", "ACCESS"],
+    ["PRODUCT", "customers.access", "ACCESS"],
+    ["HR", "unknown.access", "ACCESS"],
+    ["CUSTOMER", "customers.view", "ACCESS"],
+    ["CUSTOMER", "customers.access", "VIEW"],
+  ]) {
+    assert.equal(
+      accessCodeRows.some((validCode) =>
+        validCode.every((value, index) => value === invalidCode[index]),
+      ),
+      false,
+      `${invalidCode.join("/")} must not be a Module Access right`,
+    );
+  }
+  assert.match(newSelection, /access_code\.module_code = module\.code/);
+  assert.match(newSelection, /access_code\.right_code = action_right\.code/);
+  assert.match(newSelection, /access_code\.right_action = action_right\.action/);
+  assert.match(newSelection, /access_code\.right_code = module_access\.code/);
+  assert.match(newSelection, /access_code\.right_action = module_access\.action/);
+  assert.doesNotMatch(newSelection, /action_right\.action = 'ACCESS'/);
+  assert.doesNotMatch(newSelection, /module_access\.action = 'ACCESS'/);
+
+  assert.match(priorMigration, /selected_with_module_access/);
+  assert.match(migration, /v_old_selection_check/);
+  assert.match(migration, /pg_get_functiondef/);
+  assert.match(migration, /module_access\.right_id = ANY\(v_selected\)/);
+  assert.match(migration, /Action permissions require Module Access/);
+  assert.doesNotMatch(newSelection, /selected_with_module_access/);
+  assert.match(migration, /SECURITY DEFINER/);
+  assert.match(migration, /SET search_path/);
+  assert.match(migration, /SET row_security/);
+  assert.match(migration, /has_function_privilege\('service_role'/);
+  assert.match(migration, /has_function_privilege\('authenticated'/);
+  assert.match(migration, /p_actor_auth_id = p_target_auth_id/);
+  assert.match(migration, /v_target_profile\.role IS DISTINCT FROM ''user''/);
+  assert.match(migration, /pg_advisory_xact_lock\(174545, 7\)/);
+  assert.match(migration, /EXECUTE v_updated_definition/);
 });
 
 test("save rejects origin and invalid input, and surfaces database conflicts", async () => {
