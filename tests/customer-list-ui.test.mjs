@@ -114,6 +114,15 @@ test("Add Customer submits once and refreshes the list with mutations enabled", 
   assert.equal(button(document, "Delete").disabled, false);
   assert.equal(button(document, "Restore").disabled, false);
   await act(async () => button(document, "+ Add Customer").click());
+  const formOverlay = document.querySelector(".customer-modal-layer");
+  const formBackdrop = document.querySelector(".customer-modal-backdrop");
+  assert.ok(formOverlay);
+  assert.ok(formBackdrop);
+  assert.equal(formBackdrop.getAttribute("aria-hidden"), "true");
+  assert.equal(formOverlay.contains(document.activeElement), true);
+  button(document, "+ Add Customer").focus();
+  document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+  assert.equal(formOverlay.contains(document.activeElement), true);
   assert.equal(document.querySelector("#customer-dialog-title").textContent, "Add Customer");
 
   const fields = document.querySelectorAll(".customer-form-field input");
@@ -170,6 +179,110 @@ test("Add Customer submits once and refreshes the list with mutations enabled", 
   assert.match(document.querySelector('[role="status"]').textContent, /added successfully/i);
 });
 
+test("Customer status tabs preserve filtering and search behavior", async (t) => {
+  const requests = [];
+  const document = await setup(t, async (input) => {
+    const params = new URL(input, "http://localhost").searchParams;
+    requests.push(new URLSearchParams(params));
+    const status = params.get("status") ?? "all";
+    const rows = status === "active"
+      ? customers.filter((customer) => !customer.is_deleted)
+      : status === "inactive"
+        ? customers.filter((customer) => customer.is_deleted)
+        : customers;
+    return listResponse(rows);
+  });
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  assert.deepEqual(tabs.map((tab) => tab.textContent.trim()), [
+    "Active (1)",
+    "Inactive (1)",
+    "All (2)",
+  ]);
+  assert.equal(
+    document.querySelector(".customer-status-tabs").classList.contains("customer-status-tabs--segmented"),
+    true,
+  );
+
+  await act(async () => tabs[1].click());
+  const search = document.querySelector('input[type="search"]');
+  await act(async () => setValue(search, "Inactive"));
+  await act(async () => tabs[2].click());
+  await act(async () => tabs[0].click());
+
+  assert.deepEqual(
+    requests.map((params) => [
+      params.get("status") ?? "all",
+      params.get("search"),
+    ]),
+    [
+      ["all", ""],
+      ["inactive", ""],
+      ["inactive", "Inactive"],
+      ["all", "Inactive"],
+      ["active", "Inactive"],
+    ],
+  );
+  assert.equal(tabs[0].getAttribute("aria-selected"), "true");
+});
+
+test("Customer search and status empty states can clear all filters", async (t) => {
+  const requests = [];
+  const document = await setup(t, async (input) => {
+    const params = new URL(input, "http://localhost").searchParams;
+    const search = params.get("search") ?? "";
+    const status = params.get("status") ?? "all";
+    requests.push({ search, status: params.get("status") });
+    const rows = customers.filter((customer) => {
+      const matchesStatus = status === "active"
+        ? !customer.is_deleted
+        : status === "inactive"
+          ? customer.is_deleted
+          : true;
+      const matchesSearch = !search ||
+        [customer.custno, customer.custname, customer.address]
+          .some((value) => value?.toLowerCase().includes(search.toLowerCase()));
+      return matchesStatus && matchesSearch;
+    });
+    return listResponse(rows);
+  });
+
+  assert.equal(document.querySelector(".customer-empty-state"), null);
+  const search = document.querySelector('input[type="search"]');
+  await act(async () => setValue(search, "No such customer"));
+  assert.equal(document.querySelector(".customer-empty-state h3").textContent, "No matching records found");
+  assert.equal(
+    document.querySelector(".customer-empty-state p").textContent,
+    "No customers match your current search or filters.",
+  );
+  assert.ok(document.querySelector(".customer-empty-state-wrap"));
+  await act(async () => button(document, "Clear filters").click());
+  assert.equal(search.value, "");
+  assert.equal(document.querySelector(".customer-empty-state"), null);
+
+  const inactiveTab = [...document.querySelectorAll('[role="tab"]')]
+    .find((tab) => tab.textContent.startsWith("Inactive"));
+  await act(async () => inactiveTab.click());
+  await act(async () => setValue(search, "Globus"));
+  assert.equal(document.querySelector(".customer-empty-state") !== null, true);
+  await act(async () => button(document, "Clear filters").click());
+  assert.equal(search.value, "");
+  assert.equal(document.querySelector(".customer-empty-state"), null);
+  assert.equal(
+    [...document.querySelectorAll('[role="tab"]')]
+      .find((tab) => tab.textContent.startsWith("All"))
+      .getAttribute("aria-selected"),
+    "true",
+  );
+  assert.deepEqual(requests.map(({ search: term, status }) => [term, status]), [
+    ["", null],
+    ["No such customer", null],
+    ["", null],
+    ["", "inactive"],
+    ["Globus", "inactive"],
+    ["", null],
+  ]);
+});
+
 test("Delete and Restore refresh customer status", async (t) => {
   const rows = customers.map((customer) => ({ ...customer }));
   const calls = [];
@@ -181,21 +294,66 @@ test("Delete and Restore refresh customer status", async (t) => {
     customer.is_deleted = body.action === "delete";
     return Response.json({ success: true });
   });
-  document.defaultView.confirm = () => true;
 
   const activeRow = [...document.querySelectorAll("tbody tr")]
     .find((row) => row.cells[0].textContent === "C0001");
   const deleteButton = [...activeRow.querySelectorAll("button")]
     .find((item) => item.textContent.trim() === "Delete");
   await act(async () => deleteButton.click());
+  let confirmation = document.querySelector(".customer-confirmation-dialog");
+  assert.ok(confirmation);
+  assert.ok(document.querySelector(".customer-modal-backdrop"));
+  assert.equal(confirmation.querySelector("h2").textContent, "Confirm Delete");
+  assert.equal(confirmation.contains(document.activeElement), true);
+  assert.equal(
+    confirmation.querySelector("#customer-confirmation-message").textContent,
+    "Are you sure you want to delete this customer?",
+  );
+  assert.equal(calls.length, 0);
+
+  await act(async () => confirmation.querySelector(".customer-dialog-cancel").click());
+  assert.equal(document.querySelector(".customer-confirmation-dialog"), null);
+  assert.equal(calls.length, 0);
+
+  const activeRowAgain = [...document.querySelectorAll("tbody tr")]
+    .find((row) => row.cells[0].textContent === "C0001");
+  await act(async () => {
+    [...activeRowAgain.querySelectorAll("button")]
+      .find((item) => item.textContent.trim() === "Delete")
+      .click();
+  });
+  confirmation = document.querySelector(".customer-confirmation-dialog");
+  await act(async () => confirmation.querySelector(".customer-confirm-button").click());
+
   const inactiveRow = [...document.querySelectorAll("tbody tr")]
     .find((row) => row.cells[0].textContent === "C0001");
   assert.equal(inactiveRow.querySelector(".customer-status-badge").textContent, "Inactive");
   assert.equal(inactiveRow.querySelector("button").textContent.trim(), "Restore");
 
-  const restoreButton = [...inactiveRow.querySelectorAll("button")]
+  let restoreButton = [...inactiveRow.querySelectorAll("button")]
     .find((item) => item.textContent.trim() === "Restore");
   await act(async () => restoreButton.click());
+  confirmation = document.querySelector(".customer-confirmation-dialog");
+  assert.ok(confirmation);
+  assert.ok(document.querySelector(".customer-modal-backdrop"));
+  assert.equal(confirmation.querySelector("h2").textContent, "Confirm Restore");
+  assert.equal(
+    confirmation.querySelector("#customer-confirmation-message").textContent,
+    "Are you sure you want to restore this customer?",
+  );
+  assert.equal(calls.length, 1);
+  await act(async () => confirmation.querySelector(".customer-dialog-cancel").click());
+  assert.equal(document.querySelector(".customer-confirmation-dialog"), null);
+  assert.equal(calls.length, 1);
+
+  const inactiveRowAgain = [...document.querySelectorAll("tbody tr")]
+    .find((row) => row.cells[0].textContent === "C0001");
+  restoreButton = [...inactiveRowAgain.querySelectorAll("button")]
+    .find((item) => item.textContent.trim() === "Restore");
+  await act(async () => restoreButton.click());
+  confirmation = document.querySelector(".customer-confirmation-dialog");
+  await act(async () => confirmation.querySelector(".customer-confirm-button").click());
+
   const restoredRow = [...document.querySelectorAll("tbody tr")]
     .find((row) => row.cells[0].textContent === "C0001");
   assert.equal(restoredRow.querySelector(".customer-status-badge").textContent, "Active");
@@ -215,6 +373,7 @@ test("Edit Customer submits only editable fields through PATCH and reports save 
   });
 
   await act(async () => button(document, "Edit").click());
+  assert.ok(document.querySelector(".customer-modal-backdrop"));
   assert.equal(document.querySelector("#customer-dialog-title").textContent, "Edit Customer");
   const fields = document.querySelectorAll(".customer-form-field input");
   const paymentTerms = fields[3];
