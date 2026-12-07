@@ -76,6 +76,7 @@ function setup({ role = "user", granted = [], authenticated = true, failedTable 
         error: null,
       }),
     },
+    "@/lib/supabase/auth-user-fetch": { authUserFetch: fetch },
     "@/lib/supabase/admin": { getSupabaseAdminClient: () => admin },
     "@/lib/user-management/rights": rightsLibrary,
   }, {
