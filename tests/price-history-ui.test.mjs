@@ -123,6 +123,8 @@ test("Price History UI lists records and completes add, edit, and soft-delete fl
   assert.ok(document.querySelector(".price-history-editor"));
   const dateInput = document.querySelector('input[type="date"]');
   const priceInput = document.querySelector('input[type="number"]');
+  assert.equal(dateInput.placeholder, "Select effective date");
+  assert.equal(priceInput.placeholder, "Enter unit price");
   await act(async () => changeInput(dateInput, "2030-01-15"));
   await act(async () => changeInput(priceInput, "10.25"));
   await act(async () => {

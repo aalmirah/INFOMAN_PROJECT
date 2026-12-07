@@ -378,6 +378,7 @@ export default function PriceHistoryDialog({
                   onChange={(event) =>
                     setEditor((current) => current && ({ ...current, effdate: event.target.value }))
                   }
+                  placeholder="Select effective date"
                   required
                   type="date"
                   value={editor.effdate}
@@ -392,6 +393,7 @@ export default function PriceHistoryDialog({
                   onChange={(event) =>
                     setEditor((current) => current && ({ ...current, unitprice: event.target.value }))
                   }
+                  placeholder="Enter unit price"
                   required
                   step="0.01"
                   type="number"

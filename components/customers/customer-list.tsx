@@ -393,7 +393,7 @@ export default function CustomerList() {
             <input
               className="table-search"
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search customers..."
+              placeholder="Search by code or name..."
               type="search"
               value={search}
             />
@@ -470,7 +470,7 @@ export default function CustomerList() {
                     key={customer.custno}
                     className={isDeleted ? "customer-row--inactive" : undefined}
                   >
-                    <td>{customer.custno}</td>
+                    <td className="record-identifier">{customer.custno}</td>
                     <td>{customer.custname ?? "Not provided"}</td>
                     <td>{customer.address ?? "Not provided"}</td>
                     <td>{customer.payterm ?? "Not provided"}</td>

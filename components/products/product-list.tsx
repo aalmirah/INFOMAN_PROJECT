@@ -401,7 +401,7 @@ export default function ProductList() {
             <input
               className="table-search"
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search products..."
+              placeholder="Search by code or name..."
               type="search"
               value={search}
             />
@@ -472,7 +472,7 @@ export default function ProductList() {
             <tbody>
               {products.map((product) => (
                 <tr key={product.prodcode}>
-                  <td>{product.prodcode}</td>
+                  <td className="record-identifier">{product.prodcode}</td>
                   <td>{product.description ?? "Not provided"}</td>
                   <td>{product.unit ?? "Not provided"}</td>
                   <td>{formatPrice(product.currentPrice)}</td>

@@ -192,7 +192,12 @@ test("Customer status tabs preserve filtering and search behavior", async (t) =>
         : customers;
     return listResponse(rows);
   });
+  assert.equal(
+    document.querySelector('input[type="search"]').placeholder,
+    "Search by code or name...",
+  );
   const tabs = [...document.querySelectorAll('[role="tab"]')];
+  assert.equal(document.querySelector("tbody tr td").classList.contains("record-identifier"), true);
   assert.deepEqual(tabs.map((tab) => tab.textContent.trim()), [
     "Active (1)",
     "Inactive (1)",
