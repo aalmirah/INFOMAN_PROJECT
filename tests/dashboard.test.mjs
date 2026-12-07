@@ -1,3 +1,4 @@
+
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -46,6 +47,9 @@ function setup(role, rights = [], counts = {}) {
     "next/navigation": { redirect: (path) => { throw new Error(`redirect:${path}`); } },
     "@/components/dashboard/logout-button": { default: () => null },
     "@/components/dashboard/refresh-access": { default: () => null },
+    "@/components/human-resources/department-management": {
+      default: () => null,
+    },
     "@/lib/auth/rights-authorization": permissions,
     "@/lib/dashboard/modules": modules,
     "@/lib/dashboard/context": { getDashboardContext: async () => ({ actor, rights }) },
@@ -233,6 +237,9 @@ test("each business destination renders the matching protected module", () => {
       "@/components/dashboard/module-page": { default: component },
       "@/components/customers/customer-list": { default: () => null },
       "@/components/products/product-list": { default: () => null },
+      "@/components/human-resources/department-management": {
+        default: () => null,
+      },
     });
     const element = route.default();
     assert.equal(element.type, component);

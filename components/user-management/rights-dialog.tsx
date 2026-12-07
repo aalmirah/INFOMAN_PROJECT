@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { isRecord, isRightsResponse, type RightsResponse } from "@/lib/user-management/rights";
+import {
+  hasAccessForSelectedActions,
+  isRecord,
+  isRightsResponse,
+  removeActionsWithoutModuleAccess,
+  type RightsResponse,
+} from "@/lib/user-management/rights";
 
 type Props = {
   userId: string;
@@ -40,7 +46,7 @@ export default function RightsDialog({ userId, userName, userEmail, onClose, onS
         if (!response.ok) throw new Error(message(data, "Could not load rights."));
         if (!isRightsResponse(data)) throw new Error("The server returned an invalid rights catalogue.");
         setRights(data);
-        setSelected(data.selected);
+        setSelected(removeActionsWithoutModuleAccess(data.modules, data.selected));
       } catch (loadError) {
         if (!controller.signal.aborted) {
           setError(loadError instanceof Error ? loadError.message : "Could not load rights.");
@@ -56,14 +62,45 @@ export default function RightsDialog({ userId, userName, userEmail, onClose, onS
     onClose();
   }
 
-  function setModule(ids: number[], checked: boolean) {
+  function setModuleAccess(
+    accessId: number,
+    actionIds: number[],
+    checked: boolean,
+  ) {
     setSelected((current) => checked
-      ? [...new Set([...current, ...ids])]
-      : current.filter((id) => !ids.includes(id)));
+      ? [...new Set([...current, accessId])]
+      : current.filter((id) => id !== accessId && !actionIds.includes(id)));
+  }
+
+  function setModuleRights(module: RightsResponse["modules"][number], checked: boolean) {
+    const actionIds = module.rights.map((right) => right.id);
+    setSelected((current) => {
+      if (checked && !current.includes(module.access.id)) return current;
+      return checked
+        ? [...new Set([...current, ...actionIds])]
+        : current.filter((id) => !actionIds.includes(id));
+    });
+  }
+
+  function setAction(
+    module: RightsResponse["modules"][number],
+    rightId: number,
+    checked: boolean,
+  ) {
+    setSelected((current) => {
+      if (!current.includes(module.access.id)) return current;
+      return checked
+        ? [...new Set([...current, rightId])]
+        : current.filter((id) => id !== rightId);
+    });
   }
 
   async function save() {
-    if (!rights || rights.readOnly || saving) return;
+    if (!rights || saving) return;
+    if (!hasAccessForSelectedActions(rights.modules, selected)) {
+      setError("Module Access is required for selected action permissions.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -71,7 +108,10 @@ export default function RightsDialog({ userId, userName, userEmail, onClose, onS
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          catalogue: rights.modules.flatMap((module) => module.rights.map((right) => right.id)),
+          catalogue: rights.modules.flatMap((module) => [
+            module.access.id,
+            ...module.rights.map((right) => right.id),
+          ]),
           expected: rights.selected,
           selected,
         }),
@@ -112,32 +152,31 @@ export default function RightsDialog({ userId, userName, userEmail, onClose, onS
       <div className="um-rights-content">
         {!rights && !error && <p role="status">Loading rights...</p>}
         {error && <p className="um-error" role="alert">{error}</p>}
-        {rights?.readOnly && <p>Superadmins have full system access. Their rights are read-only.</p>}
         {hasChanges && <p role="status">You have unsaved changes.</p>}
         {rights?.modules.map((module) => {
-          const ids = module.rights.map((right) => right.id);
-          const selectedCount = ids.filter((id) => selected.includes(id)).length;
-          const disabled = saving || rights.readOnly;
+          const actionIds = module.rights.map((right) => right.id);
+          const moduleAccessGranted = selected.includes(module.access.id);
+          const disabled = saving;
           return (
             <section className="um-rights-module" key={module.code}>
               <div className="um-rights-module-header">
                 <label>
                   <input
-                    checked={selectedCount === ids.length}
+                    checked={moduleAccessGranted}
                     disabled={disabled}
-                    onChange={(event) => setModule(ids, event.target.checked)}
-                    ref={(input) => {
-                      if (input) input.indeterminate = selectedCount > 0 && selectedCount < ids.length;
-                    }}
+                    onChange={(event) =>
+                      setModuleAccess(module.access.id, actionIds, event.target.checked)
+                    }
                     type="checkbox"
                   />
-                  <strong>{module.name}</strong>
+                  <strong>{module.name}</strong> Module Access
                 </label>
                 <div>
-                  <button aria-label={`Select all ${module.name} rights`} disabled={disabled}
-                    onClick={() => setModule(ids, true)} type="button">All</button>
+                  <button aria-label={`Select all ${module.name} rights`}
+                    disabled={disabled || !moduleAccessGranted}
+                    onClick={() => setModuleRights(module, true)} type="button">All</button>
                   <button aria-label={`Clear all ${module.name} rights`} disabled={disabled}
-                    onClick={() => setModule(ids, false)} type="button">None</button>
+                    onClick={() => setModuleRights(module, false)} type="button">None</button>
                 </div>
               </div>
               <div className="um-rights-options">
@@ -145,8 +184,10 @@ export default function RightsDialog({ userId, userName, userEmail, onClose, onS
                   <label key={right.id}>
                     <input
                       checked={selected.includes(right.id)}
-                      disabled={disabled}
-                      onChange={(event) => setModule([right.id], event.target.checked)}
+                      disabled={disabled || !moduleAccessGranted}
+                      onChange={(event) =>
+                        setAction(module, right.id, event.target.checked)
+                      }
                       type="checkbox"
                     />
                     {right.label}
@@ -158,13 +199,13 @@ export default function RightsDialog({ userId, userName, userEmail, onClose, onS
         })}
       </div>
       <footer className="um-rights-footer">
-        {rights && !rights.readOnly && (
+        {rights && (
           <button className="button button-primary" disabled={saving || !hasChanges} onClick={() => void save()} type="button">
             {saving ? "Saving..." : "Save Rights"}
           </button>
         )}
         <button className="button button-secondary" disabled={saving} onClick={close} type="button">
-          {rights?.readOnly ? "Close" : "Cancel"}
+          Cancel
         </button>
       </footer>
     </dialog>
