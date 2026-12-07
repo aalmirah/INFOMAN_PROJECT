@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import JobManagement from "@/components/human-resources/job-management";
 
 type DepartmentStatus = "all" | "active" | "inactive";
 type DepartmentAction = "edit" | "delete" | "restore";
@@ -373,10 +374,12 @@ export default function DepartmentManagement() {
         ))}
       </nav>
 
-      {activeTab !== "Departments" ? (
+      {activeTab === "Jobs" ? (
+        <JobManagement />
+      ) : activeTab === "Employees" ? (
         <section className="table-card" role="tabpanel">
-          <h2>{activeTab}</h2>
-          <p>Employee and Job management are not part of this release.</p>
+          <h2>Employees</h2>
+          <p>Employee management is not part of this release.</p>
         </section>
       ) : (
         <section
