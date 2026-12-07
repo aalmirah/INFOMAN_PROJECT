@@ -101,3 +101,11 @@ that complete legacy audit layer. Instead, migrations 005/006 define the
 module views and hard-delete guards, and migration 008 adds the focused
 `audit_user()`, `audit_log`, status stamps, and transition logging required
 for Customer/Product deletion and restoration.
+
+## Sprint 3 job-history validation
+
+Migration 010 prevents multiple active job-history assignments for the same
+employee and effective date. Inactive history remains available for audit and
+does not block an active replacement. See
+[`010_jobhistory_active_effective_date.md`](010_jobhistory_active_effective_date.md)
+for error handling and rollback-only test instructions.
