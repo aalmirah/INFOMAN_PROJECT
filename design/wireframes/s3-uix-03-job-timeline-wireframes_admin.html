@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sprint 3 UIX-03 Admin job timeline wireframes">
+  <title>Sprint 3 UIX-03 | Job Timeline — ADMIN</title>
+  <style>
+    :root {
+      --ink: #2B2E33;
+      --dark: #3B4048;
+      --mid: #4F5660;
+      --muted: #6C757D;
+      --subtle: #868E96;
+      --soft: #ADB5BD;
+      --border: #CED4DA;
+      --line: #DEE2E6;
+      --light: #E9ECEF;
+      --panel: #F1F3F5;
+      --canvas: #F8F9FA;
+      --white: #FFFFFF;
+      --radius: 4px;
+      --font: "Segoe UI", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body { min-width: 1920px; background: var(--canvas); color: var(--ink); font: 400 14px/1.45 var(--font); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--mid); outline-offset: 2px; }
+    .wireframe-stack { display: grid; width: 1920px; justify-items: center; gap: 30px; margin: 0 auto; padding: 18px 40px 0; }
+    .view-frame { width: 1840px; border: 1px solid var(--border); border-radius: 6px; background: var(--white); }
+    .view-label { min-height: 38px; padding: 9px 16px; border-bottom: 1px solid var(--line); background: var(--canvas); color: var(--dark); font-size: 12px; font-weight: 700; }
+    .modal-stage { display: flex; justify-content: center; padding: 36px 0; background: var(--panel); }
+    .timeline-card { width: 1180px; border: 1px solid var(--border); border-radius: 6px; background: var(--white); }
+    .timeline-header { display: flex; min-height: 72px; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+    .timeline-header h2, .modal-header h2 { margin: 0; font-size: 20px; }
+    .timeline-header p, .modal-header p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .close-button { display: inline-grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); color: var(--ink); font-size: 19px; text-decoration: none; }
+    .timeline-content { padding: 18px 22px 22px; }
+    .timeline-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
+    .timeline-toolbar .button { min-height: 36px; padding: 0 12px; font-size: 11px; }
+    .filters { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--light); }
+    .filter { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; padding: 0 13px; border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .filter[aria-current="page"] { border: 1px solid var(--line); background: var(--white); color: var(--ink); }
+    .button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); color: var(--ink); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .button.primary { border-color: var(--dark); background: var(--dark); color: var(--white); }
+    .button.secondary { background: var(--panel); }
+    .button.danger { border-color: var(--mid); background: var(--mid); color: var(--white); }
+    .table-frame { border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+    th { padding: 12px 10px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .timeline-card th { padding: 10px 8px; font-size: 10px; }
+    td { padding: 0; border-top: 1px solid var(--line); vertical-align: middle; }
+    tbody tr:first-child td { border-top: 0; }
+    .history-cell { padding: 10px 8px; font-size: 11px; }
+    .status { display: inline-flex; min-height: 25px; align-items: center; padding: 2px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--light); color: var(--dark); font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .status.inactive { background: var(--panel); color: var(--muted); }
+    .stamp { color: var(--muted); font-size: 11px; line-height: 1.35; }
+    .salary { font-weight: 700; white-space: nowrap; }
+    .row-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 4px; }
+    .row-actions .button { width: 50px; min-height: 24px; padding: 0 6px; font-size: 10px; }
+    .empty-table { padding: 26px; color: var(--muted); text-align: center; }
+    .modal-card { width: 720px; border: 1px solid var(--border); border-radius: 6px; background: var(--white); }
+    .modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; padding: 20px 22px 18px; }
+    .form-grid label { display: grid; gap: 6px; color: var(--dark); font-size: 12px; font-weight: 700; }
+    .form-grid .full { grid-column: 1 / -1; }
+    .form-grid input, .form-grid select { width: 100%; min-height: 42px; padding: 0 11px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); color: var(--ink); font-size: 12px; font-weight: 400; }
+    .form-grid input[readonly] { background: var(--panel); }
+    .validation-note { margin: 0 22px 18px; padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid var(--mid); background: var(--panel); color: var(--dark); font-size: 11px; }
+    .validation-note strong { display: block; margin-bottom: 2px; }
+    .validation-note[hidden] { display: none; }
+    .form-actions { display: flex; align-items: center; gap: 12px; padding: 0 22px 22px; }
+    .form-actions .primary { flex: 1 1 auto; min-height: 44px; font-size: 13px; }
+    .form-actions .cancel { width: 108px; min-height: 44px; }
+    .state-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 28px; background: var(--panel); }
+    .state-panel { min-height: 300px; padding: 24px; border: 1px solid var(--border); border-radius: 6px; background: var(--white); }
+    .state-panel h2 { margin: 0; font-size: 18px; }
+    .state-panel > p { margin: 6px 0 18px; color: var(--muted); font-size: 12px; }
+    .empty-state { display: flex; min-height: 190px; flex-direction: column; align-items: center; justify-content: center; padding: 20px; border: 1px dashed var(--border); border-radius: var(--radius); text-align: center; }
+    .empty-state h3 { margin: 0; font-size: 15px; }
+    .empty-state p { max-width: 380px; margin: 6px 0 14px; color: var(--muted); font-size: 12px; }
+    .confirm-dialog { margin: 20px 0 0; border: 1px solid var(--border); border-radius: 6px; background: var(--white); }
+    .confirm-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px; border-bottom: 1px solid var(--line); }
+    .confirm-header h3 { margin: 0; font-size: 16px; }
+    .confirm-body { padding: 16px; }
+    .confirm-body p { margin: 0 0 10px; font-size: 12px; }
+    .confirm-target { padding: 10px; border: 1px solid var(--line); background: var(--canvas); font-size: 11px; }
+    .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
+  </style>
+</head>
+<body>
+  <main class="wireframe-stack" aria-label="Admin job timeline wireframes">
+    <article class="view-frame" id="jhListModal" aria-labelledby="jhListTitle">
+      <div class="view-label">ADMIN — Job Timeline / Job History — E-001</div>
+      <div class="modal-stage">
+        <section class="timeline-card">
+          <header class="timeline-header">
+            <div><h2 id="jhListTitle">Job History — E-001</h2><p id="jhEmployeeName">Maria Santos</p></div>
+            <a class="close-button" href="#employees-active" aria-label="Close Job History">&times;</a>
+          </header>
+          <div class="timeline-content">
+            <div class="timeline-toolbar">
+              <nav class="filters" aria-label="Job history status filter"><a class="filter" href="#jhListModal" data-jh-filter="Active" aria-current="page">Active</a><a class="filter" href="#jhListModal" data-jh-filter="Inactive">Inactive</a><a class="filter" href="#jhListModal" data-jh-filter="All">All</a></nav>
+              <a class="button primary" href="#add-jh-form">+ Add History</a>
+            </div>
+            <div class="table-frame"><table aria-label="Job history timeline for E-001">
+              <colgroup><col style="width:12%"><col style="width:22%"><col style="width:20%"><col style="width:11%"><col style="width:10%"><col style="width:17%"><col style="width:8%"></colgroup>
+              <thead id="jhListHead"><tr><th scope="col">EFF DATE</th><th scope="col">JOB</th><th scope="col">DEPARTMENT</th><th scope="col">SALARY</th><th scope="col">STATUS</th><th scope="col">STAMP</th><th scope="col">ACTIONS</th></tr></thead>
+              <tbody id="jhListBody"></tbody>
+            </table></div>
+          </div>
+        </section>
+      </div>
+    </article>
+
+    <article class="view-frame" id="add-jh-form">
+      <div class="view-label">ADMIN — Add Job History</div>
+      <div class="modal-stage">
+        <section class="modal-card" id="jhFormModal" data-mode="add" aria-labelledby="jhFormTitle">
+          <header class="modal-header"><div><h2 id="jhFormTitle">Add Job History</h2><p>Assignment details</p></div><div class="header-actions"><a class="close-button" href="#jhListModal" aria-label="Close Add Job History">&times;</a></div></header>
+          <form id="jhAddForm" novalidate>
+            <div class="form-grid">
+              <label class="full" for="jhEmpNo">Employee No.<input id="jhEmpNo" name="employeeNo" value="E-001" readonly></label>
+              <label for="jhEffDate">Effective Date<input id="jhEffDate" name="effectiveDate" placeholder="mm/dd/yyyy" aria-describedby="jhAddDuplicateNote"></label>
+              <label for="jhSalary">Salary<input id="jhSalary" name="salary" inputmode="decimal" placeholder="0.00"></label>
+              <label for="jhJobCode">Job<select id="jhJobCode" name="jobCode"><option value="J-001">J-001 — Software Engineer</option><option value="J-002">J-002 — Senior Software Engineer</option><option value="J-003">J-003 — Engineering Manager</option></select></label>
+              <label for="jhDeptCode">Department<select id="jhDeptCode" name="departmentCode"><option value="D-001">D-001 — Engineering</option><option value="D-002">D-002 — Product</option><option value="D-003">D-003 — Human Resources</option></select></label>
+            </div>
+            <p class="validation-note" id="jhAddDuplicateNote"><strong>Duplicate effective date validation</strong>Example: 03/01/2025 already exists for E-001. Each employee can have only one history row per effective date.</p>
+            <footer class="form-actions"><button class="button primary" type="submit">Save</button><a class="button secondary cancel" href="#jhListModal">Cancel</a></footer>
+          </form>
+        </section>
+      </div>
+    </article>
+
+    <article class="view-frame" id="edit-jh-form">
+      <div class="view-label">ADMIN — Edit Job History</div>
+      <div class="modal-stage">
+        <section class="modal-card" id="jhFormModal-edit" data-component="jhFormModal" data-mode="edit" aria-labelledby="jhFormTitle-edit">
+          <header class="modal-header"><div><h2 id="jhFormTitle-edit">Edit Job History</h2><p>Assignment details</p></div><div class="header-actions"><a class="close-button" href="#jhListModal" aria-label="Close Edit Job History">&times;</a></div></header>
+          <form id="jhEditForm" novalidate>
+            <div class="form-grid">
+              <label class="full" for="jhEmpNo-edit">Employee No.<input id="jhEmpNo-edit" name="employeeNo" value="E-001" readonly></label>
+              <label for="jhEffDate-edit">Effective Date<input id="jhEffDate-edit" name="effectiveDate" value="01/01/2023" aria-describedby="jhEditDuplicateNote"></label>
+              <label for="jhSalary-edit">Salary<input id="jhSalary-edit" name="salary" value="52000" inputmode="decimal"></label>
+              <label for="jhJobCode-edit">Job<select id="jhJobCode-edit" name="jobCode"><option selected>J-001 — Software Engineer</option><option>J-002 — Senior Software Engineer</option><option>J-003 — Engineering Manager</option></select></label>
+              <label for="jhDeptCode-edit">Department<select id="jhDeptCode-edit" name="departmentCode"><option selected>D-001 — Engineering</option><option>D-002 — Product</option><option>D-003 — Human Resources</option></select></label>
+            </div>
+            <p class="validation-note" id="jhEditDuplicateNote"><strong>Duplicate effective date validation</strong>Example: 03/01/2025 is already used by another E-001 history row. The edited row's own effective date is excluded from duplicate checks.</p>
+            <footer class="form-actions"><button class="button primary" type="submit">Update</button><a class="button secondary cancel" href="#jhListModal">Cancel</a></footer>
+          </form>
+        </section>
+      </div>
+    </article>
+
+    <article class="view-frame" id="jh-empty-delete-state">
+      <div class="view-label">ADMIN — Job History Empty State &amp; Delete Confirmation</div>
+      <div class="state-grid">
+        <section class="state-panel" aria-labelledby="empty-state-title">
+          <h2 id="empty-state-title">No Job History Found</h2>
+          <p>Employee E-005 — Active filter</p>
+          <div class="empty-state"><h3>No records match this view</h3><p>There is no job history for this employee and filter. Try All or add the first job assignment.</p><a class="button primary" href="#add-jh-form">+ Add History</a></div>
+        </section>
+        <section class="state-panel" aria-labelledby="delete-state-title">
+          <h2 id="delete-state-title">Delete Confirmation</h2>
+          <p>Selected history row</p>
+          <div class="confirm-dialog" role="dialog" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-copy">
+            <header class="confirm-header"><h3 id="delete-dialog-title">Delete Job History?</h3></header>
+            <div class="confirm-body"><p id="delete-dialog-copy">This removes the selected job history record for E-001. This action cannot be undone.</p><div class="confirm-target"><strong>2023-01-01</strong> — J-001 — Software Engineer • D-001 — Engineering • $52,000</div></div>
+            <footer class="confirm-actions"><a class="button secondary" href="#jhListModal">Cancel</a><a class="button danger" href="#jhListModal">Delete History</a></footer>
+          </div>
+        </section>
+      </div>
+    </article>
+  </main>
+
+  <script>
+    const jobHistory = [
+      { id: 'jh-2023-01-01', empNo: 'E-001', effectiveDate: '2023-01-01', job: 'J-001 — Software Engineer', department: 'D-001 — Engineering', salary: '$52,000', status: 'Active', stamp: 'EDITED user1 2026-10-13 1:01 PM' },
+      { id: 'jh-2020-03-01', empNo: 'E-001', effectiveDate: '2020-03-01', job: 'J-001 — Software Engineer', department: 'D-001 — Engineering', salary: '$45,000', status: 'Active', stamp: 'CREATED system 2020-03-01 9:00 AM' }
+    ];
+    const employeeNames = { 'E-001': 'Maria Santos' };
+    const listTitle = document.getElementById('jhListTitle');
+    const listBody = document.getElementById('jhListBody');
+
+    function openJobHistory(empNo) {
+      listTitle.textContent = 'Job History — ' + empNo;
+      document.getElementById('jhEmployeeName').textContent = employeeNames[empNo] || 'Employee profile';
+      renderJhListContent('Active', empNo);
+    }
+
+    function renderJhListContent(filter = 'All', empNo = 'E-001') {
+      const records = jobHistory
+        .filter(record => record.empNo === empNo && (filter === 'All' || record.status === filter))
+        .sort((left, right) => right.effectiveDate.localeCompare(left.effectiveDate));
+      listBody.replaceChildren();
+      if (!records.length) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 7;
+        cell.className = 'empty-table';
+        cell.textContent = 'No job history records match this filter.';
+        row.append(cell);
+        listBody.append(row);
+        return;
+      }
+      records.forEach(record => {
+        const row = document.createElement('tr');
+        const cells = [record.effectiveDate, record.job, record.department, record.salary, record.status, record.stamp];
+        cells.forEach((value, index) => {
+          const cell = document.createElement('td');
+          const content = document.createElement('div');
+          content.className = 'history-cell' + (index === 3 ? ' salary' : '') + (index === 5 ? ' stamp' : '');
+          if (index === 4) {
+            const badge = document.createElement('span');
+            badge.className = 'status' + (record.status === 'Inactive' ? ' inactive' : '');
+            badge.textContent = value;
+            content.append(badge);
+          } else {
+            content.textContent = value;
+          }
+          cell.append(content);
+          row.append(cell);
+        });
+        const actions = document.createElement('td');
+        actions.innerHTML = '<div class="row-actions"><a class="button" href="#edit-jh-form">Edit</a><a class="button" href="#jh-empty-delete-state">Delete</a></div>';
+        row.append(actions);
+        listBody.append(row);
+      });
+    }
+
+    document.querySelectorAll('[data-jh-filter]').forEach(filter => {
+      filter.addEventListener('click', event => {
+        event.preventDefault();
+        document.querySelectorAll('[data-jh-filter]').forEach(item => item.removeAttribute('aria-current'));
+        filter.setAttribute('aria-current', 'page');
+        renderJhListContent(filter.dataset.jhFilter);
+      });
+    });
+
+    function normalizeEffectiveDate(value) {
+      const parts = value.trim().split(/[/-]/);
+      if (parts.length !== 3) return '';
+      if (parts[0].length === 4) return parts[0] + '-' + parts[1].padStart(2, '0') + '-' + parts[2].padStart(2, '0');
+      return parts[2] + '-' + parts[0].padStart(2, '0') + '-' + parts[1].padStart(2, '0');
+    }
+
+    function hasDuplicateEffectiveDate(empNo, value, excludedId = '') {
+      const normalized = normalizeEffectiveDate(value);
+      return Boolean(normalized) && jobHistory.some(record => record.empNo === empNo && record.id !== excludedId && record.effectiveDate === normalized);
+    }
+
+    document.getElementById('jhAddForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const date = document.getElementById('jhEffDate');
+      const note = document.getElementById('jhAddDuplicateNote');
+      const duplicate = hasDuplicateEffectiveDate(document.getElementById('jhEmpNo').value, date.value);
+      date.setAttribute('aria-invalid', String(duplicate));
+      note.textContent = duplicate ? 'Duplicate effective date: a job history record already exists for this employee on ' + date.value + '.' : 'No duplicate effective date found.';
+    });
+
+    document.getElementById('jhEditForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const date = document.getElementById('jhEffDate-edit');
+      const note = document.getElementById('jhEditDuplicateNote');
+      const duplicate = hasDuplicateEffectiveDate(document.getElementById('jhEmpNo-edit').value, date.value, 'jh-2023-01-01');
+      date.setAttribute('aria-invalid', String(duplicate));
+      note.textContent = duplicate ? 'Duplicate effective date: another job history record already uses ' + date.value + '.' : 'No duplicate effective date found for this update.';
+    });
+
+    openJobHistory('E-001');
+  </script>
+</body>
+</html>

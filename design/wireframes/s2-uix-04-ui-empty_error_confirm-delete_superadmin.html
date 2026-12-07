@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Hope, Inc. ERP empty, validation, alert, and record confirmation states">
+  <title>UI States | Hope, Inc. ERP</title>
+  <link rel="stylesheet" href="../css/variables.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --black: var(--color-black); --pink: var(--color-pink); --teal: var(--color-teal); --light-teal: var(--color-teal-light); --white: var(--color-white); --surface: #F7F9FA; --line: #DCE5E7; --muted: #4F5C60; --danger: #8A2338; --radius: 6px; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--surface); color: var(--black); font: 400 14px/1.5 "DM Sans", sans-serif; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .icon { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .app { min-height: 100vh; }
+    .workspace { min-width: 0; }
+    .role-badge { padding: 6px 14px; border: 1.5px solid var(--teal); border-radius: 6px; background: var(--light-teal); color: var(--black); font-size: 12px; font-weight: 700; }
+    .main { width: 100%; max-width: 1440px; margin: auto; padding: 36px; }
+    h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
+    h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+    h2 { margin: 0; font-size: 21px; line-height: 1.25; }
+    h3 { margin: 0; font-size: 16px; }
+    p { margin: 0; }
+    .eyebrow { margin-bottom: 6px; color: var(--teal); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+    .page-subtitle, .section-description { margin-top: 7px; color: var(--muted); }
+    .section { margin-top: 38px; }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+    .section-number { color: var(--teal); font-size: 12px; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .example { min-width: 0; }
+    .example-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; }
+    .example-heading span { color: var(--muted); font-size: 12px; }
+    .table-wrap { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
+    th { padding: 12px 14px; background: var(--surface); color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; overflow-wrap: anywhere; }
+    td { padding: 0; border-top: 1px solid var(--line); }
+    .empty-state { display: flex; min-height: 250px; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; text-align: center; }
+    .empty-icon { display: grid; width: 48px; height: 48px; margin-bottom: 14px; place-items: center; border-radius: 50%; background: #EAF4F5; color: var(--teal); }
+    .empty-icon .icon { width: 23px; height: 23px; }
+    .empty-state h3 { font-size: 16px; }
+    .empty-state p { max-width: 300px; margin: 6px 0 16px; color: var(--muted); font-size: 13px; }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid #AABABD; border-radius: var(--radius); background: var(--white); color: var(--black); font-weight: 700; }
+    .button:hover { border-color: var(--teal); background: var(--surface); }
+    .button.primary { border-color: var(--teal); background: var(--teal); color: var(--white); }
+    .button.primary:hover { border-color: #315E6A; background: #315E6A; }
+    .button.danger { border-color: var(--danger); background: var(--danger); color: var(--white); }
+    .button.danger:hover { background: #69182A; }
+    .alert-stack { display: grid; gap: 10px; }
+    .alert { display: flex; align-items: flex-start; gap: 12px; padding: 15px 16px; border: 1px solid; border-radius: var(--radius); }
+    .alert.error { border-color: #D98598; background: #FDE8ED; color: #66182A; }
+    .alert.info { border-color: var(--light-teal); background: #E4F1F2; color: var(--black); }
+    .alert .icon { margin-top: 1px; }
+    .alert-copy { flex: 1; min-width: 0; }
+    .alert-copy strong { display: block; }
+    .alert-copy p { margin-top: 2px; }
+    .close { display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; padding: 0; border: 0; border-radius: var(--radius); background: transparent; color: inherit; }
+    .close:hover { background: rgba(0, 0, 0, .08); }
+    .dialog-card { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
+    .dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+    .dialog-header h3, .dialog-header h2 { font-size: 18px; }
+    .dialog-header p { margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .dialog-card .dialog-header .close { border: 1px solid var(--line); }
+    .dialog-body { padding: 24px; }
+    .form-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .field { display: block; min-width: 0; font-weight: 700; }
+    .field.full { grid-column: 1 / -1; }
+    .field input { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: 6px; padding: 9px 10px; border: 1px solid #AABABD; border-radius: var(--radius); background: var(--white); color: var(--black); font-weight: 400; }
+    .field input[aria-invalid="true"] { border: 2px solid #B42E49; background: #FFFAFB; }
+    .field-error { display: block; margin-top: 5px; color: var(--danger); font-size: 12px; font-weight: 600; }
+    .dialog-actions { display: flex; gap: 12px; margin-top: 24px; }
+    .dialog-actions .button:first-child { flex: 1; }
+    .form-result { margin-top: 12px; color: var(--teal); font-weight: 700; }
+    .record-list { border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    .record { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; }
+    .record + .record { border-top: 1px solid var(--line); }
+    .record-details { min-width: 0; }
+    .record-details strong { display: block; overflow-wrap: anywhere; }
+    .record-details p { margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .badge { display: inline-flex; margin-left: 6px; padding: 2px 8px; border: 1px solid var(--light-teal); border-radius: var(--radius); background: #E4F1F2; color: var(--black); font-size: 12px; font-weight: 700; }
+    .badge.inactive { border-color: var(--pink); background: #FDE8ED; }
+    dialog { width: min(480px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--black); }
+    dialog::backdrop { background: rgba(0, 0, 0, .48); }
+    .confirm-copy { color: var(--muted); }
+    .confirm-note { margin-top: 16px; padding: 12px; border-left: 3px solid var(--light-teal); background: #EAF4F5; font-size: 13px; }
+    .delete-confirm .dialog-header { padding-bottom: 0; border-bottom: 0; }
+    .delete-confirm .dialog-body { padding-top: 16px; }
+    .delete-confirm .confirm-copy { color: var(--black); }
+    .delete-confirm .confirm-note { border: 0; border-radius: var(--radius); background: #FDE8ED; color: #66182A; }
+    .delete-confirm .dialog-actions { justify-content: flex-end; }
+    .delete-confirm .dialog-actions .button:first-child { flex: 0 0 auto; }
+    .frame-stack { display: grid; justify-items: center; gap: 24px; }
+    .viewport-frame { width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--white); container-type: inline-size; }
+    .viewport-frame.tablet { max-width: 768px; }
+    .viewport-frame.mobile { max-width: 390px; }
+    .viewport-label { padding: 9px 16px; border-bottom: 1px solid var(--line); background: #F7F9FA; font-size: 12px; font-weight: 700; }
+    .frame-topbar { display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+    .frame-brand { font-weight: 700; white-space: nowrap; }
+    .frame-title { font-weight: 700; }
+    .frame-app { display: grid; grid-template-columns: 180px minmax(0, 1fr); min-height: 480px; }
+    .frame-sidebar { display: flex; flex-direction: column; gap: 4px; padding: 20px 10px; background: var(--teal); color: var(--white); }
+    .frame-sidebar span { padding: 9px 10px; border-radius: var(--radius); }
+    .frame-sidebar .active { background: var(--light-teal); color: var(--black); font-weight: 700; }
+    .frame-content { min-width: 0; padding: 24px; background: #F8F8F8; }
+    .frame-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .frame-heading h3 { font-size: 22px; white-space: nowrap; }
+    .frame-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+    .filters { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: #E6E9EA; }
+    .filter { min-height: 34px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--black); font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .filter.active { background: var(--teal); color: var(--white); }
+    .frame-search { width: 165px; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    .frame-controls .button { min-height: 40px; white-space: nowrap; }
+    .management-table th { padding: 12px 8px; font-size: 10px; overflow-wrap: anywhere; }
+    .management-table .empty-state { min-height: 260px; }
+    .customer-example { width: 100%; }
+    .customer-frame .frame-app { min-height: 480px; }
+    .customer-frame .frame-sidebar .frame-brand { margin: 0 0 12px; padding: 4px 10px 18px; border-bottom: 1px solid var(--light-teal); }
+    .customer-workspace { min-width: 0; }
+    .customer-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 10px 24px; border-bottom: 1px solid var(--line); background: var(--white); font-weight: 700; }
+    @container (max-width: 950px) { .frame-heading { align-items: flex-start; flex-direction: column; } .frame-controls { justify-content: flex-start; } }
+    @container (max-width: 650px) { .frame-topbar { grid-template-columns: minmax(0, 1fr) auto; } .frame-title { display: none; } .frame-app { display: block; min-height: 0; } .frame-sidebar { flex-direction: row; flex-wrap: wrap; padding: 8px; } .frame-sidebar span { padding: 7px 8px; font-size: 12px; } .customer-frame .frame-sidebar .frame-brand { width: 100%; margin: 0; padding: 7px 8px; } .customer-topbar { padding-inline: 16px; } .frame-content { padding: 16px; } .frame-heading h3 { font-size: 20px; } .management-table th { padding: 10px 3px; font-size: 9px; } }
+    @media (max-width: 1024px) { .main { padding: 28px 24px; } }
+    @media (max-width: 700px) { .main { padding: 24px 16px 40px; } .grid { grid-template-columns: minmax(0, 1fr); } .section { margin-top: 32px; } .dialog-header, .dialog-body { padding: 18px; } }
+    @media (max-width: 390px) { .form-grid { grid-template-columns: minmax(0, 1fr); } .field.full { grid-column: auto; } .record { align-items: flex-start; flex-direction: column; } .dialog-actions .button { padding-inline: 12px; } }
+  </style>
+</head>
+<body>
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="icon-box" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v8l9 5 9-5V8M12 13v8"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3ZM12 9v4M12 17h.01"/></symbol>
+    <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  </svg>
+  <div class="app">
+    <div class="workspace">
+      <main class="main" id="main">
+        <p class="eyebrow">Sprint 2 / UIX-04</p>
+        <h1>Management states</h1>
+        <p class="page-subtitle">Customer and product records</p>
+
+        <section class="section" aria-labelledby="empty-title">
+          <div class="section-heading"><div><h2 id="empty-title">Empty tables</h2><p class="section-description">Customer Management &amp; Product Management</p></div><span class="section-number">01</span></div>
+          <div class="frame-stack">
+            <article class="viewport-frame desktop"><div class="viewport-label">SUPERADMIN &mdash; Desktop</div><div data-product-frame></div></article>
+            <article class="viewport-frame tablet"><div class="viewport-label">SUPERADMIN &mdash; Tablet</div><div data-product-frame></div></article>
+            <article class="viewport-frame mobile"><div class="viewport-label">SUPERADMIN &mdash; Mobile</div><div data-product-frame></div></article>
+            <article class="viewport-frame customer-frame desktop"><div class="viewport-label">Customer Management &mdash; SUPERADMIN Desktop</div><div data-customer-frame></div></article>
+            <article class="viewport-frame customer-frame tablet"><div class="viewport-label">Customer Management &mdash; SUPERADMIN Tablet</div><div data-customer-frame></div></article>
+            <article class="viewport-frame customer-frame mobile"><div class="viewport-label">Customer Management &mdash; SUPERADMIN Mobile</div><div data-customer-frame></div></article>
+            <div class="grid customer-example">
+              <article class="example"><div class="example-heading"><h3>Customers</h3><span>Filtered</span></div><div class="table-wrap"><table aria-label="Filtered customers"><thead><tr><th scope="col">Customer No.</th><th scope="col">Customer name</th><th scope="col">Status</th></tr></thead><tbody></tbody></table><div class="empty-state" data-filter-state="customer"><span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span><h3>No matching records found</h3><p>No customers match your current search or filters.</p><button class="button" type="button" data-reset-filter="customer">Clear filters</button></div></div></article>
+              <article class="example"><div class="example-heading"><h3>Products</h3><span>Filtered</span></div><div class="table-wrap"><table aria-label="Filtered products"><thead><tr><th scope="col">Product code</th><th scope="col">Product name</th><th scope="col">Status</th></tr></thead><tbody></tbody></table><div class="empty-state" data-filter-state="product"><span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span><h3>No matching records found</h3><p>No products match your current search or filters.</p><button class="button" type="button" data-reset-filter="product">Reset search</button></div></div></article>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" aria-labelledby="alerts-title">
+          <div class="section-heading"><div><h2 id="alerts-title">Alerts</h2><p class="section-description">Record activity</p></div><span class="section-number">02</span></div>
+          <div class="alert-stack">
+            <div class="alert error" role="alert"><svg class="icon" aria-hidden="true"><use href="#icon-alert"/></svg><div class="alert-copy"><strong>Unable to save changes</strong><p>The connection was interrupted. Check your network and try again.</p></div><button class="close" type="button" aria-label="Dismiss error alert" data-dismiss><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+            <div class="alert info" role="status"><svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg><div class="alert-copy"><strong>Inactive record</strong><p>This record is archived and remains available for audit history.</p></div><button class="close" type="button" aria-label="Dismiss inactive record notice" data-dismiss><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+          </div>
+        </section>
+
+        <section class="section" aria-labelledby="validation-title">
+          <div class="section-heading"><div><h2 id="validation-title">Form validation</h2><p class="section-description">Customer and product details</p></div><span class="section-number">03</span></div>
+          <div class="grid">
+            <article class="dialog-card" id="customer-form"><div class="dialog-header"><div><h3>Add Customer</h3><p>Enter new customer details</p></div><button class="close" type="button" aria-label="Close Add Customer" data-close-form><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div><form class="dialog-body" data-validate="customer" novalidate><div class="form-grid"><label class="field">Customer No.<input name="code" required aria-invalid="true" aria-describedby="customer-code-error" placeholder="e.g. C-001"><span class="field-error" id="customer-code-error">Customer No. is required.</span></label><label class="field">Customer Name<input name="name" required aria-describedby="customer-name-error" placeholder="Company or person name"><span class="field-error" id="customer-name-error" hidden>Customer Name is required.</span></label><label class="field">Address<input name="address" required aria-describedby="customer-address-error" placeholder="Full address"><span class="field-error" id="customer-address-error" hidden>Address is required.</span></label><label class="field">Payment Terms<input name="terms" required aria-describedby="customer-terms-error" placeholder="e.g. Net 30, COD, Prepaid"><span class="field-error" id="customer-terms-error" hidden>Payment Terms are required.</span></label></div><div class="dialog-actions"><button class="button primary" type="submit">Save Customer</button><button class="button" type="button" data-close-form>Cancel</button></div><p class="form-result" role="status" hidden></p></form></article>
+            <article class="dialog-card" id="product-form"><div class="dialog-header"><div><h3>Add Product</h3><p>Enter new product details</p></div><button class="close" type="button" aria-label="Close Add Product" data-close-form><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div><form class="dialog-body" data-validate="product" novalidate><div class="form-grid"><label class="field">Product Code<input name="code" value="P-001" required aria-invalid="true" aria-describedby="product-code-error" placeholder="e.g. P-001"><span class="field-error" id="product-code-error">This product code already exists. Enter a unique code.</span></label><label class="field">Description<input name="description" required aria-describedby="product-description-error" placeholder="Product description"><span class="field-error" id="product-description-error" hidden>Description is required.</span></label><label class="field">Unit<input name="unit" required aria-describedby="product-unit-error" placeholder="e.g. pcs, box, kg, liter"><span class="field-error" id="product-unit-error" hidden>Unit is required.</span></label></div><div class="dialog-actions"><button class="button primary" type="submit">Save Product</button><button class="button" type="button" data-close-form>Cancel</button></div><p class="form-result" role="status" hidden></p></form></article>
+            <article class="dialog-card" id="price-form"><div class="dialog-header"><div><h3>Add Price</h3><p>Enter a unit price.</p></div></div><form class="dialog-body" data-validate="price" novalidate><div class="form-grid"><label class="field">Unit Price<input name="price" type="number" value="-25" min="0" step="0.01" required aria-invalid="true" aria-describedby="price-error" placeholder="0.00"><span class="field-error" id="price-error">Enter a unit price of zero or greater.</span></label></div><div class="dialog-actions"><button class="button primary" type="submit">Save Price</button><button class="button" type="reset">Reset</button></div><p class="form-result" role="status" hidden></p></form></article>
+          </div>
+        </section>
+
+        <section class="section" aria-labelledby="confirm-title">
+          <div class="section-heading"><div><h2 id="confirm-title">Record status</h2><p class="section-description">Customer management</p></div><span class="section-number">04</span></div>
+          <div class="record-list">
+            <div class="record"><div class="record-details"><strong>C-001 &mdash; Acme Corporation <span class="badge" id="customer-status">Active</span></strong><p>Customer record</p></div><button class="button" type="button" data-record="customer">Delete</button></div>
+          </div>
+          <p class="form-result" id="customer-result" role="status" hidden></p>
+        </section>
+        <section class="section" aria-labelledby="product-confirm-title">
+          <div class="section-heading"><div><h2 id="product-confirm-title">Record status</h2><p class="section-description">Product management</p></div><span class="section-number">05</span></div>
+          <div class="record-list">
+            <div class="record"><div class="record-details"><strong>P-001 &mdash; Industrial Widget A <span class="badge" id="product-status">Active</span></strong><p>Product record</p></div><button class="button" type="button" data-record="product">Delete</button></div>
+          </div>
+          <p class="form-result" id="product-result" role="status" hidden></p>
+        </section>
+        <section class="section" aria-labelledby="customer-restore-title">
+          <div class="section-heading"><div><h2 id="customer-restore-title">Restore record</h2><p class="section-description">Customer management</p></div><span class="section-number">06</span></div>
+          <div class="record-list">
+            <div class="record"><div class="record-details"><strong>C-002 &mdash; Globex Industries <span class="badge inactive" id="customer-restore-status">Inactive</span></strong><p>Customer record</p></div><button class="button" type="button" data-record="customer-restore">Restore</button></div>
+          </div>
+          <p class="form-result" id="customer-restore-result" role="status" hidden></p>
+        </section>
+        <section class="section" aria-labelledby="product-restore-title">
+          <div class="section-heading"><div><h2 id="product-restore-title">Restore record</h2><p class="section-description">Product management</p></div><span class="section-number">07</span></div>
+          <div class="record-list">
+            <div class="record"><div class="record-details"><strong>P-002 &mdash; Steel Bracket Heavy <span class="badge inactive" id="product-restore-status">Inactive</span></strong><p>Product record</p></div><button class="button" type="button" data-record="product-restore">Restore</button></div>
+          </div>
+          <p class="form-result" id="product-restore-result" role="status" hidden></p>
+        </section>
+      </main>
+    </div>
+  </div>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-description confirm-dialog-note">
+    <div class="dialog-header"><div><h2 id="confirm-dialog-title"></h2><p id="confirm-dialog-subtitle"></p></div><button class="close" type="button" data-close-dialog aria-label="Close confirmation"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+    <div class="dialog-body"><p class="confirm-copy" id="confirm-dialog-description"></p><p class="confirm-note" id="confirm-dialog-note"></p><div class="dialog-actions"><button class="button" id="confirm-action" type="button"></button><button class="button" type="button" data-close-dialog autofocus>Cancel</button></div></div>
+  </dialog>
+  <template id="product-frame-template">
+    <header class="frame-topbar"><span class="frame-brand">HOPE, INC. ERP</span><span class="frame-title">Product Management</span><span class="role-badge">SUPERADMIN</span></header>
+    <div class="frame-app">
+      <aside class="frame-sidebar" aria-label="Product management navigation"><span>Dashboard</span><span>Customers</span><span class="active">Products</span><span>Human Resources</span><span>Sales</span><span>Reports</span><span>User Management</span></aside>
+      <div class="frame-content">
+        <div class="frame-heading"><h3>Product Management</h3><div class="frame-controls"><div class="filters" aria-label="Product status filters"><button class="filter active" type="button" aria-pressed="true">Active (0)</button><button class="filter" type="button" aria-pressed="false">Inactive (0)</button><button class="filter" type="button" aria-pressed="false">All (0)</button></div><input class="frame-search" type="search" aria-label="Search products" placeholder="Search products..."><button class="button primary" type="button" data-form-target="product-form">+ Add Product</button></div></div>
+        <div class="table-wrap management-table"><table aria-label="Product list"><thead><tr><th scope="col">PROD CODE</th><th scope="col">DESCRIPTION</th><th scope="col">UNIT</th><th scope="col">CURRENT PRICE</th><th scope="col">STATUS</th><th scope="col">STAMP</th><th scope="col">ACTIONS</th></tr></thead><tbody></tbody></table><div class="empty-state"><span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#icon-box"/></svg></span><h3>No products yet</h3><p>There are currently no records to display. Click '+ Add Product' to create your first entry.</p></div></div>
+      </div>
+    </div>
+  </template>
+  <template id="customer-frame-template">
+    <div class="frame-app">
+      <aside class="frame-sidebar" aria-label="Customer management navigation"><span class="frame-brand">HOPE, INC. ERP</span><span>Dashboard</span><span class="active">Customers</span><span>Products</span><span>Human Resources</span><span>Sales</span><span>Reports</span><span>User Management</span></aside>
+      <div class="customer-workspace">
+        <header class="customer-topbar"><span>Customer Management</span><span class="role-badge">SUPERADMIN</span></header>
+        <div class="frame-content">
+          <div class="frame-heading"><h3>Customer Management</h3><div class="frame-controls"><div class="filters" aria-label="Customer status filters"><button class="filter active" type="button" aria-pressed="true">Active (0)</button><button class="filter" type="button" aria-pressed="false">Inactive (0)</button><button class="filter" type="button" aria-pressed="false">All (0)</button></div><input class="frame-search" type="search" aria-label="Search customers" placeholder="Search customers..."><button class="button primary" type="button" data-form-target="customer-form">+ Add Customer</button></div></div>
+          <div class="table-wrap management-table"><table aria-label="Customer directory"><thead><tr><th scope="col">CUST NO</th><th scope="col">CUSTOMER NAME</th><th scope="col">ADDRESS</th><th scope="col">PAY TERMS</th><th scope="col">STATUS</th><th scope="col">STAMP</th><th scope="col">ACTIONS</th></tr></thead><tbody></tbody></table><div class="empty-state"><span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#icon-users"/></svg></span><h3>No customers yet</h3><p>There are currently no customer records to display. Click '+ Add Customer' to add your first customer.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </template>
+  <script>
+    const productFrameTemplate = document.getElementById('product-frame-template');
+    document.querySelectorAll('[data-product-frame]').forEach(frame => frame.append(productFrameTemplate.content.cloneNode(true)));
+    const customerFrameTemplate = document.getElementById('customer-frame-template');
+    document.querySelectorAll('[data-customer-frame]').forEach(frame => frame.append(customerFrameTemplate.content.cloneNode(true)));
+    document.querySelectorAll('.filters').forEach(filters => filters.addEventListener('click', event => {
+      const selected = event.target.closest('.filter');
+      if (!selected) return;
+      filters.querySelectorAll('.filter').forEach(button => { const active = button === selected; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
+    }));
+    const dialog = document.getElementById('confirm-dialog');
+    let selectedRecord;
+    const records = {
+      customer: { name: 'C-001 \u2014 Acme Corporation', active: true },
+      product: { name: 'P-001 \u2014 Industrial Widget A', active: true },
+      'customer-restore': { name: 'C-002 \u2014 Globex Industries', active: false },
+      'product-restore': { name: 'P-002 \u2014 Steel Bracket Heavy', active: false }
+    };
+    document.querySelectorAll('[data-dismiss]').forEach(button => button.addEventListener('click', () => button.closest('.alert').hidden = true));
+    document.querySelectorAll('[data-form-target]').forEach(button => button.addEventListener('click', () => {
+      const form = document.getElementById(button.dataset.formTarget);
+      form.hidden = false;
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      form.querySelector('input').focus({ preventScroll: true });
+    }));
+    document.querySelectorAll('[data-close-form]').forEach(button => button.addEventListener('click', () => {
+      const card = button.closest('.dialog-card');
+      card.querySelector('form').reset();
+      card.hidden = true;
+    }));
+    document.querySelectorAll('[data-reset-filter]').forEach(button => button.addEventListener('click', () => {
+      const state = button.closest('.empty-state');
+      const type = button.dataset.resetFilter;
+      state.querySelector('h3').textContent = type === 'customer' ? 'No customers yet' : 'No products yet';
+      state.querySelector('p').textContent = type === 'customer' ? 'Get started by adding your first customer to the directory.' : 'Add your first product to start building your catalog.';
+      state.querySelector('use').setAttribute('href', type === 'customer' ? '#icon-users' : '#icon-box');
+      button.textContent = type === 'customer' ? '+ Add Customer' : '+ Add Product';
+      button.classList.add('primary');
+      button.onclick = () => { const form = document.getElementById(type + '-form'); form.hidden = false; form.scrollIntoView({ behavior: 'smooth', block: 'center' }); form.querySelector('input').focus({ preventScroll: true }); };
+      button.removeAttribute('data-reset-filter');
+    }, { once: true }));
+    document.querySelectorAll('[data-validate]').forEach(form => {
+      const validate = () => {
+        let valid = true;
+        form.querySelectorAll('input[required]').forEach(input => {
+          const error = document.getElementById(input.getAttribute('aria-describedby'));
+          const duplicateCodes = { customer: 'C-001', product: 'P-001' };
+          const duplicate = input.name === 'code' && input.value.trim().toUpperCase() === duplicateCodes[form.dataset.validate];
+          const invalid = !input.value.trim() || !input.validity.valid || duplicate;
+          if (input.name === 'code') error.textContent = duplicate ? (form.dataset.validate === 'customer' ? 'This customer number already exists. Enter a unique number.' : 'This product code already exists. Enter a unique code.') : (form.dataset.validate === 'customer' ? 'Customer No. is required.' : 'Product Code is required.');
+          input.setAttribute('aria-invalid', String(invalid));
+          error.hidden = !invalid;
+          if (invalid) valid = false;
+        });
+        return valid;
+      };
+      validate();
+      form.addEventListener('input', () => { validate(); form.querySelector('.form-result').hidden = true; });
+      form.addEventListener('submit', event => { event.preventDefault(); const valid = validate(); const result = form.querySelector('.form-result'); result.hidden = !valid; result.textContent = valid ? 'Details are valid. No changes were saved in this showcase.' : ''; if (!valid) form.querySelector('[aria-invalid="true"]')?.focus(); });
+      form.addEventListener('reset', () => { setTimeout(() => { validate(); form.querySelector('.form-result').hidden = true; }, 0); });
+    });
+    document.querySelectorAll('[data-record]').forEach(button => button.addEventListener('click', () => {
+      selectedRecord = button.dataset.record;
+      const record = records[selectedRecord];
+      const recordType = selectedRecord.startsWith('customer') ? 'Customer' : 'Product';
+      dialog.classList.toggle('delete-confirm', record.active);
+      document.getElementById('confirm-dialog-title').textContent = (record.active ? 'Delete ' : 'Restore ') + recordType;
+      const subtitle = document.getElementById('confirm-dialog-subtitle');
+      subtitle.hidden = record.active;
+      subtitle.textContent = record.active ? '' : 'SUPERADMIN';
+      document.getElementById('confirm-dialog-description').textContent = record.active ? 'Are you sure you want to delete ' + record.name + '?' : 'Restore ' + record.name + '?';
+      document.getElementById('confirm-dialog-note').textContent = record.active ? 'Warning: This will soft-delete the ' + recordType.toLowerCase() + ' and mark its status as Inactive. It can be reactivated later and is preserved for audit history.' : 'This inactive record will be returned to Active status.';
+      const action = document.getElementById('confirm-action');
+      action.textContent = record.active ? 'Confirm Delete' : 'Restore Record';
+      action.className = 'button ' + (record.active ? 'danger' : 'primary');
+      const actions = action.parentElement;
+      const cancel = actions.querySelector('[data-close-dialog]');
+      if (record.active) actions.append(cancel, action);
+      else actions.append(action, cancel);
+      dialog.showModal();
+    }));
+    document.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', () => dialog.close()));
+    document.getElementById('confirm-action').addEventListener('click', () => {
+      const record = records[selectedRecord];
+      record.active = !record.active;
+      const badge = document.getElementById(selectedRecord + '-status');
+      badge.textContent = record.active ? 'Active' : 'Inactive';
+      badge.classList.toggle('inactive', !record.active);
+      document.querySelector('[data-record="' + selectedRecord + '"]').textContent = record.active ? 'Delete' : 'Restore';
+      const result = document.getElementById(selectedRecord + '-result');
+      result.textContent = record.name + ' is now ' + (record.active ? 'Active' : 'Inactive') + ' in this showcase.';
+      result.hidden = false;
+      dialog.close();
+    });
+  </script>
+</body>
+</html>

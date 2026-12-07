@@ -3,6 +3,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getAuthProfile } from "@/lib/auth/profile";
+import { authUserFetch } from "@/lib/supabase/auth-user-fetch";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isRightsModuleCode, type RightsModuleCode } from "@/lib/user-management/rights";
 
@@ -81,6 +82,7 @@ export async function authorizeActor(): Promise<ActorResult> {
   const cookieStore = await cookies();
   try {
     const sessionClient = createServerClient(supabaseUrl, publishableKey, {
+      global: { fetch: authUserFetch },
       cookies: {
         getAll: () => cookieStore.getAll(),
         setAll(cookiesToSet) {
@@ -92,6 +94,12 @@ export async function authorizeActor(): Promise<ActorResult> {
     });
     const { data: { user }, error: authError } = await sessionClient.auth.getUser();
     if (authError) {
+      console.error("Session verification failed.", {
+        name: authError.name,
+        status: authError.status,
+        code: authError.code,
+        message: authError.message,
+      });
       return denied(
         authError.status === 401 || authError.status === 403 || authError.name === "AuthSessionMissingError" ? 401 : 503,
         "Your session could not be verified.",

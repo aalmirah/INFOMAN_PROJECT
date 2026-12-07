@@ -18,9 +18,19 @@ database error codes in
 Migration 008 adds customer/product soft-delete blockers, child-restore
 guards, audit stamps/log entries, and child-count helpers; see
 [`008_customer_product_delete_checks.md`](008_customer_product_delete_checks.md).
+
+Migration 009 adds role-filtered employee current-assignment views based on
+effective job-history dates. See
+[`009_employee_current_assignment.md`](009_employee_current_assignment.md)
+for the selection rules, sample queries, and rollback-only verification.
+
 Migration 013 replaces redundant single-column HR filter and timeline indexes
 with query-shaped composites; see
 [`013_hr_query_indexes.md`](013_hr_query_indexes.md).
+
+The legacy Department mutation for the separate Supabase schema is maintained
+in `supabase/migration/dev09_department_actor_mutations.sql`; it is not part
+of this standalone HOPE migration stream.
 
 ## Source and assumptions
 
@@ -44,19 +54,19 @@ Differences and resolutions:
 - Source identifiers are legacy codes (`C0001`, `00001`, `TR000001`, `AD0001`)
   rather than the requested hyphenated walkthrough codes. The migration uses
   the requested codes.
-- Live and source `job.jobCode` is `varchar(4)`, `department.deptCode` is
-  `varchar(3)`, and `jobHistory.deptCode` is `varchar(4)`. The migration uses
-  `varchar(5)` consistently for these keys and references to fit `J-001` and
-  `D-001`.
+- The legacy source Department uses `deptcode varchar(3)` and nullable
+  `deptname varchar(20)`, while the standalone HOPE base migration uses its
+  separate status-based Department schema. The separate legacy Department
+  mutation is not included in this migration stream.
 - Live and source `customer.custname` is `varchar(20)`; this migration uses
   `varchar(30)` for provisional sample names.
 - Source `priceHist.unitPrice` requires `> 0`, and `salesDetail.quantity`
   allows `>= 0`. The task requests `unitprice >= 0` and `quantity > 0`, which
   the migration implements.
-- The live core tables have `is_deleted boolean NOT NULL DEFAULT false` and
-  nullable `stamp varchar(60)`, added by the audit layer. The requested
-  `status varchar(8)` CHECK and `stamp varchar(80) NOT NULL` are used here
-  instead; `status` replaces `is_deleted` for these ten base tables.
+- The actual legacy Department table uses `is_deleted boolean NOT NULL DEFAULT
+  false` and nullable `stamp varchar(60)`. The standalone HOPE base migration
+  has a different `status`-based Department schema; the separate legacy
+  Department mutation is not applied to or used to alter this schema.
 - The live source foreign keys omit `ON DELETE` actions (PostgreSQL's default
   `NO ACTION`). This migration uses the explicitly requested `RESTRICT`.
 - The provided Supabase schema diagram confirms the core relationships:

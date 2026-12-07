@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sprint 3 UIX-01 Admin employee wireframes">
+  <title>Sprint 3 UIX-01 | Employees — ADMIN</title>
+  <style>
+    :root {
+      --black: #2B2E33;
+      --ink: #2B2E33;
+      --dark: #3B4048;
+      --mid: #4F5660;
+      --muted: #6C757D;
+      --subtle: #ADB5BD;
+      --border: #CED4DA;
+      --line: #DEE2E6;
+      --panel: #F1F3F5;
+      --light-panel: #E9ECEF;
+      --white: #FFFFFF;
+      --canvas: #F8F9FA;
+      --accent: #3B4048;
+      --accent-hover: #2B2E33;
+      --sidebar-bg: #2B2E33;
+      --badge-bg: #E9ECEF;
+      --badge-text: #2B2E33;
+      --active-bg: #F1F3F5;
+      --active-text: #3B4048;
+      --inactive-bg: #DEE2E6;
+      --inactive-text: #3B4048;
+      --row-inactive: #F8F9FA;
+      --radius: 4px;
+      --font: Inter, "Segoe UI", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body { background: var(--canvas); color: var(--black); font: 400 14px/1.45 var(--font); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--mid); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .intro { width: 1488px; margin: 0 auto; padding: 26px 24px 0; }
+    .pov-stack { display: grid; width: 1920px; justify-items: center; margin: 0 auto; padding: 16px 24px 24px; }
+    .pov-frame { width: 1840px; margin: 0 auto; border: 1px solid var(--border); border-radius: 6px; background: var(--white); }
+    .pov-label { min-height: 38px; padding: 9px 16px; border-bottom: 1px solid var(--line); background: var(--canvas); font-size: 12px; font-weight: 700; }
+    .topbar { display: flex; min-height: 68px; align-items: center; justify-content: space-between; gap: 20px; padding: 0 30px; border-bottom: 1px solid var(--line); background: var(--white); }
+    .topbar-title { font-size: 17px; font-weight: 700; }
+    .role-badge { padding: 7px 12px; border: 1px solid var(--muted); border-radius: 999px; background: var(--light-panel); color: var(--ink); font-size: 11px; font-weight: 700; }
+    .app-shell { display: grid; min-width: 0; align-items: start; grid-template-columns: 272px minmax(0, 1fr); }
+    .sidebar { min-width: 0; align-self: stretch; padding: 20px 12px 16px; background: var(--sidebar-bg); color: var(--white); }
+    .sidebar-brand { display: flex; align-items: center; gap: 12px; padding: 2px 10px 18px; border-bottom: 1px solid var(--dark); color: var(--white); font-size: 15px; font-weight: 700; text-decoration: none; }
+    .brand-mark { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border: 1px solid var(--muted); border-radius: 9px; background: var(--dark); color: var(--white); font-size: 18px; font-weight: 700; }
+    .nav-group { margin: 13px 10px 4px; color: var(--subtle); font-size: 10px; font-weight: 700; }
+    .nav-link { display: flex; min-height: 42px; align-items: center; gap: 11px; padding: 0 10px; border-radius: 7px; color: var(--panel); font-size: 13px; font-weight: 500; text-decoration: none; }
+    .nav-link:hover, .nav-link.active { background: var(--dark); color: var(--white); }
+    .nav-link.active { font-weight: 700; }
+    .nav-icon { display: inline-grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; border: 1px solid currentColor; border-radius: 4px; font-size: 9px; font-weight: 700; }
+    .profile { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 14px 5px 0; border-top: 1px solid var(--dark); }
+    .profile-avatar { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border: 1px solid var(--muted); border-radius: 50%; background: var(--dark); color: var(--white); font-weight: 700; }
+    .profile-info { min-width: 0; flex: 1; color: var(--white); }
+    .profile-info strong, .profile-info small { display: block; }
+    .profile-info small { color: var(--subtle); font-size: 10px; }
+    .logout { border: 0; background: transparent; color: var(--subtle); font-size: 12px; }
+    .workspace { min-width: 0; }
+    .content { min-width: 0; padding: 24px 30px 30px; }
+    .tabs { display: flex; gap: 4px; margin: 0 0 28px; padding: 4px; border-radius: 7px; background: var(--panel); }
+    .tab { display: inline-flex; min-height: 38px; align-items: center; padding: 0 15px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-weight: 500; text-decoration: none; }
+    .tabs .tab:nth-child(1) { width: 99px; }
+    .tabs .tab:nth-child(2) { width: 60px; }
+    .tabs .tab:nth-child(3) { width: 114px; }
+    .tab[aria-current="location"] { border: 1px solid var(--border); background: var(--white); color: var(--ink); box-shadow: 0 1px 3px var(--subtle); }
+    .panel { scroll-margin-top: 24px; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+    .panel-heading h2 { margin: 0; font-size: 18px; }
+    .panel-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; font-weight: 400; }
+    .employee-panel-heading { margin-bottom: 18px; }
+    .employee-panel-heading h2 { margin: 0; font-size: 18px; }
+    .panel-controls { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 8px; }
+    .filters { display: flex; flex: 0 0 auto; gap: 2px; padding: 3px; border-radius: 999px; background: var(--light-panel); }
+    .filter { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .filter[aria-pressed="true"], .filter[aria-current="page"] { border: 1px solid var(--line); background: var(--white); color: var(--ink); box-shadow: 0 1px 3px var(--subtle); }
+    .search { width: 210px; min-height: 42px; padding: 8px 11px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); color: var(--black); }
+    .button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 7px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); color: var(--black); font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .button:hover { border-color: var(--muted); background: var(--panel); }
+    .button.primary { border-color: var(--dark); background: var(--dark); color: var(--white); }
+    .button.primary:hover { background: var(--ink); }
+    .button.danger { border-color: var(--mid); background: var(--mid); color: var(--white); }
+    .button.danger:hover { background: var(--dark); }
+    .table-frame { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+    th { padding: 12px 10px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+    .employee-table th { padding: 13px 10px; font-size: 11px; letter-spacing: .02em; }
+    .employee-table .employee-no { font-weight: 700; }
+    .employee-table td { vertical-align: middle; }
+    .employee-table .employee-stamp { color: var(--muted); font-size: 11px; line-height: 1.35; }
+    .employee-table .employee-actions { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; padding: 8px 10px; }
+    .employee-table .employee-actions .button { min-height: 32px; padding: 0 10px; font-size: 12px; }
+    .employee-table .employee-actions .history { min-width: 64px; }
+    .employee-table .employee-actions .edit { min-width: 48px; }
+    .employee-table .employee-actions .delete { min-width: 58px; }
+    .employee-table tr.inactive-row { background: var(--panel); }
+    .employee-table .status { border-color: var(--border); background: var(--light-panel); color: var(--dark); }
+    .employee-table .status.inactive { border-color: var(--line); background: var(--panel); color: var(--muted); }
+    .employee-table .status::before { display: none; }
+    td { padding: 0; border-top: 1px solid var(--line); }
+    .cell { min-width: 0; padding: 12px 10px; }
+    .stamp { color: var(--muted); font-size: 11px; font-weight: 400; }
+    .status { display: inline-flex; min-height: 26px; align-items: center; padding: 2px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--light-panel); color: var(--dark); font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .status.inactive { border-color: var(--line); background: var(--panel); color: var(--muted); }
+    .empty-state { display: flex; min-height: 190px; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+    .empty-icon { width: 40px; height: 40px; margin-bottom: 10px; color: var(--dark); }
+    .empty-state h3 { margin: 0; font-size: 16px; }
+    .empty-state p { margin: 5px 0 12px; color: var(--muted); font-size: 13px; font-weight: 400; }
+    .empty-state button { min-height: 44px; }
+    .merged-states { width: 1920px; margin: 0 auto; padding: 12px 40px 32px; }
+    .state-screen { width: 1840px; margin: 0 auto 36px; border: 1px solid var(--border); border-radius: 6px; background: var(--white); }
+    .state-screen .content { padding: 24px 30px 24px; }
+    .snapshot-stage { display: flex; width: 100%; align-items: center; justify-content: center; padding: 48px 0; background: var(--panel); }
+    .snapshot-card { width: 760px; border: 1px solid var(--subtle); border-radius: 6px; background: var(--white); box-shadow: 0 18px 48px var(--border); }
+    .snapshot-card.wide { width: 1480px; }
+    .snapshot-card.edit-history { width: 820px; }
+    .snapshot-form { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 22px; padding: 24px 28px 20px; }
+    .snapshot-form label { display: grid; gap: 7px; color: var(--dark); font-size: 13px; font-weight: 700; }
+    .snapshot-form input { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); color: var(--black); font: inherit; }
+    .snapshot-form input[readonly] { background: var(--panel); }
+    .snapshot-form input::placeholder { color: var(--mid); opacity: 1; }
+    .snapshot-form .full { grid-column: 1 / -1; }
+    .add-history-form input { height: 46px; min-height: 46px; border-radius: 8px; }
+    .add-history-form input[readonly] { background: var(--canvas); }
+    .add-history-control { position: relative; }
+    .add-history-control input, .add-history-control select { width: 100%; height: 46px; padding: 0 40px 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--white); color: var(--black); font: inherit; }
+    .add-history-control input::placeholder { color: var(--mid); opacity: 1; }
+    .add-history-control select { appearance: none; }
+    .add-history-control svg { position: absolute; top: 50%; right: 12px; width: 16px; height: 16px; transform: translateY(-50%); pointer-events: none; fill: none; stroke: var(--muted); stroke-width: 1.75; }
+    .snapshot-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 28px 26px; }
+    .snapshot-history-body { padding: 23px 28px 28px; }
+    .snapshot-history-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 17px; }
+    .snapshot-history-actions, .history-table-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; white-space: nowrap; }
+    .snapshot-history-actions .button, .history-table-actions .button { min-width: 64px; min-height: 32px; padding: 0 10px; font-size: 12px; }
+    .added-state-stack { width: 1920px; margin: 0 auto; padding: 0 40px; }
+    .added-state-page { width: 100%; margin: 0 auto 36px; border: 1px solid var(--border); border-radius: 6px; background: var(--white); }
+    .added-app-shell { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+    .added-content { padding: 24px 30px 24px; }
+    .added-panel-heading { margin-bottom: 18px; }
+    .added-panel-heading h2 { margin: 0; font-size: 18px; }
+    .added-table th { padding: 13px 10px; font-size: 11px; white-space: nowrap; }
+    .added-table td { padding: 8px 10px; font-size: 12px; white-space: nowrap; }
+    .added-table tbody tr:first-child td { border-top: 0; }
+    .added-table .record-code { font-weight: 700; }
+    .added-table .record-stamp { color: var(--muted); font-size: 11px; }
+    .added-row-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .added-row-actions .button { min-height: 32px; padding: 0 10px; font-size: 12px; }
+    .added-row-actions .edit { min-width: 52px; }
+    .added-row-actions .delete { min-width: 62px; }
+    .added-modal-stage { display: flex; width: 100%; align-items: center; justify-content: center; padding: 48px 0; background: var(--panel); }
+    .added-modal-card { width: 680px; border: 1px solid var(--subtle); border-radius: 6px; background: var(--white); box-shadow: 0 18px 48px var(--border); }
+    .added-modal-card h2 { margin: 0; font-size: 21px; }
+    .added-modal-card .dialog-header p { margin: 5px 0 0; }
+    .added-modal-form { display: grid; gap: 18px; padding: 24px 28px 20px; }
+    .added-modal-form label { display: grid; gap: 7px; color: var(--dark); font-size: 13px; font-weight: 700; }
+    .added-modal-form input { width: 100%; height: 46px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); color: var(--black); font: inherit; }
+    .added-modal-form input::placeholder { color: var(--mid); opacity: 1; }
+    .added-modal-actions { display: flex; width: 100%; align-items: center; justify-content: flex-end; gap: 12px; margin: 0; padding: 0 28px 26px; }
+    dialog { width: 520px; padding: 0; overflow: visible; border: 1px solid var(--muted); border-radius: 6px; background: var(--white); color: var(--black); box-shadow: 0 12px 32px var(--line); }
+    dialog::backdrop { background: var(--mid); }
+    .dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 22px; border-bottom: 1px solid var(--line); }
+    .dialog-header h2 { margin: 0; font-size: 20px; }
+    .dialog-header p { margin: 4px 0 0; color: var(--muted); font-size: 12px; font-weight: 400; }
+    .icon-button { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); color: var(--black); font-size: 20px; }
+    .dialog-form { display: grid; gap: 14px; padding: 20px 22px; }
+    .dialog-form label { display: grid; gap: 5px; font-weight: 600; }
+    .dialog-form input { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); color: var(--black); font-weight: 400; }
+    .employee-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 18px; }
+    .employee-form-grid .full { grid-column: 1 / -1; }
+    .gender-options { display: flex; min-height: 44px; align-items: center; gap: 18px; padding: 0 11px; border: 1px solid var(--border); border-radius: var(--radius); }
+    .gender-options label { display: flex; align-items: center; gap: 7px; font-weight: 400; }
+    .gender-options input { width: 16px; min-height: 16px; margin: 0; accent-color: var(--dark); }
+    .history-dialog { width: 1120px; }
+    .history-edit-dialog { width: 820px; }
+    .history-dialog .dialog-form { display: block; }
+    .history-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .history-filters { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--light-panel); }
+    .snapshot-history-toolbar > .button.primary, .history-toolbar > .button.primary { border-radius: 8px; white-space: nowrap; }
+    .history-table-frame { overflow: hidden; border-radius: 10px; }
+    #historyModal .history-table td:last-child .button { display: flex; width: 64px; height: 32px; min-width: 64px; min-height: 32px; padding: 0 10px; font-size: 12px; }
+    #historyModal .history-table td:last-child .button + .button { margin-top: 6px; }
+    .history-table td { vertical-align: middle; }
+    .history-table .salary { font-weight: 700; }
+    .dialog-form input[aria-invalid="true"] { border-color: var(--mid); box-shadow: 0 0 0 2px var(--panel); }
+    .field-error { color: var(--dark); font-size: 12px; font-weight: 400; }
+    .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 22px 22px; }
+    .dialog-actions > .button:not(.cancel), .snapshot-actions > .button:not(.cancel), .added-modal-actions > .button:not(.cancel) { display: inline-flex; flex: 1 1 auto; min-width: 240px; width: auto; height: 46px; min-height: 46px; align-items: center; justify-content: center; vertical-align: middle; gap: 12px; padding: 0 28px; border-radius: 8px; font-size: 15px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+    .dialog-actions > .button.cancel, .snapshot-actions > .button.cancel, .added-modal-actions > .button.cancel { display: inline-flex; flex: 0 0 110px; width: 110px; min-width: 110px; height: 46px; min-height: 46px; align-items: center; justify-content: center; vertical-align: middle; gap: 12px; padding: 0 20px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+    .confirm-copy { padding: 20px 22px 0; }
+    .confirm-copy p { margin: 0; font-weight: 400; }
+  </style>
+</head>
+<body>
+  <header class="intro"><p class="eyebrow">SPRINT 3 / UIX-01</p><h1>Human Resources</h1><p>Employees — Admin</p></header>
+  <main class="pov-stack" id="pov-stack" aria-label="Admin Human Resources wireframes"></main>
+  <template id="hr-frame-template">
+    <div class="pov-label">ADMIN — Employees Active</div>
+    <header class="topbar"><span class="topbar-title">Human Resources</span><span class="role-badge">ADMIN</span></header>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="sidebar-brand" href="#"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</a>
+        <nav aria-label="ADMIN navigation">
+          <div class="nav-group">MAIN</div><a class="nav-link" href="#dashboard"><span class="nav-icon" aria-hidden="true">D</span>Dashboard</a>
+          <div class="nav-group">MODULES</div><a class="nav-link" href="#customers"><span class="nav-icon" aria-hidden="true">C</span>Customers</a><a class="nav-link" href="#products"><span class="nav-icon" aria-hidden="true">P</span>Products</a><a class="nav-link active" href="#human-resources" aria-current="page"><span class="nav-icon" aria-hidden="true">HR</span>Human Resources</a><a class="nav-link" href="#sales"><span class="nav-icon" aria-hidden="true">S</span>Sales</a><a class="nav-link" href="#reports"><span class="nav-icon" aria-hidden="true">R</span>Reports</a>
+          <div class="nav-group">ADMINISTRATION</div><a class="nav-link" href="#user-management"><span class="nav-icon" aria-hidden="true">U</span>User Management</a>
+          </nav>
+        <footer class="profile"><span class="profile-avatar">S</span><span class="profile-info"><strong>Sarah Chen</strong><small>ADMIN</small></span><button class="logout" type="button">Logout</button></footer>
+      </aside>
+      <div class="workspace">
+        <section class="content">
+          <nav class="tabs" aria-label="Human Resources sections"><a class="tab" href="#employees" aria-current="location">Employees</a><a class="tab" href="#jobs-active-state">Jobs</a><a class="tab" href="#departments-active-state">Departments</a></nav>
+          <section class="panel" id="employees" data-panel="employees" aria-labelledby="employees-heading">
+            <header class="panel-heading employee-panel-heading"><h2 id="employees-heading">Employees</h2><div class="panel-controls"><div class="filters" role="group" aria-label="Employee status filter"><button class="filter" type="button" data-status-filter="Active" aria-pressed="true">Active (3)</button><button class="filter" type="button" data-status-filter="Inactive" aria-pressed="false">Inactive (1)</button><button class="filter" type="button" data-status-filter="All" aria-pressed="false">All (4)</button></div><input class="search" type="search" data-search="employees" aria-label="Search employees" placeholder="Search employees..."><button class="button primary" type="button" data-add="employees">+ Add Employee</button></div></header>
+            <div class="table-frame"><table class="employee-table" aria-label="Employee records"><caption hidden>Admin employee records</caption><colgroup><col style="width:7%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:18%"><col style="width:19%"></colgroup><thead><tr><th scope="col">EMP NO</th><th scope="col">LAST NAME</th><th scope="col">FIRST NAME</th><th scope="col">GENDER</th><th scope="col">BIRTH DATE</th><th scope="col">HIRE DATE</th><th scope="col">SEP DATE</th><th scope="col">STATUS</th><th scope="col">STAMP</th><th scope="col">ACTIONS</th></tr></thead><tbody data-table-body="employees"></tbody></table></div>
+          </section>
+        </section>
+      </div>
+    </div>
+  </template>
+  <main class="merged-states" id="merged-states" aria-label="Merged employee and job history screens">
+    <article class="state-screen" id="snapshot-employees-inactive">
+      <div class="pov-label">ADMIN — Employees Inactive</div>
+      <header class="topbar"><span class="topbar-title">Human Resources</span><span class="role-badge">ADMIN</span></header>
+      <div class="app-shell">
+        <aside class="sidebar">
+          <a class="sidebar-brand" href="#employees"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</a>
+          <nav aria-label="ADMIN navigation"><div class="nav-group">MAIN</div><a class="nav-link" href="#employees"><span class="nav-icon">D</span>Dashboard</a><div class="nav-group">MODULES</div><a class="nav-link" href="#employees"><span class="nav-icon">C</span>Customers</a><a class="nav-link" href="#employees"><span class="nav-icon">P</span>Products</a><a class="nav-link active" href="#snapshot-employees-inactive"><span class="nav-icon">HR</span>Human Resources</a><a class="nav-link" href="#employees"><span class="nav-icon">S</span>Sales</a><a class="nav-link" href="#employees"><span class="nav-icon">R</span>Reports</a><div class="nav-group">ADMINISTRATION</div><a class="nav-link" href="#employees"><span class="nav-icon">U</span>User Management</a></nav>
+          <footer class="profile"><span class="profile-avatar">S</span><span class="profile-info"><strong>Sarah Chen</strong><small>ADMIN</small></span><button class="logout" type="button">Logout</button></footer>
+        </aside>
+        <div class="workspace"><section class="content">
+          <nav class="tabs" aria-label="Human Resources sections"><a class="tab" href="#snapshot-employees-inactive" aria-current="location">Employees</a><a class="tab" href="#jobs-active-state">Jobs</a><a class="tab" href="#departments-active-state">Departments</a></nav>
+          <section aria-labelledby="snapshot-inactive-title"><header class="panel-heading employee-panel-heading"><h2 id="snapshot-inactive-title">Employees</h2><div class="panel-controls"><div class="filters" aria-label="Employee status filter"><a class="filter" href="#snapshot-employees-active">Active (3)</a><a class="filter" href="#snapshot-employees-inactive" aria-current="page">Inactive (1)</a><a class="filter" href="#snapshot-employees-all">All (4)</a></div><input class="search" type="search" placeholder="Search employees..." aria-label="Search employees"><a class="button primary" href="#snapshot-add-employee">+ Add Employee</a></div></header>
+            <div class="table-frame"><table class="employee-table" aria-label="Inactive employees"><colgroup><col style="width:7%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:18%"><col style="width:19%"></colgroup><thead><tr><th>EMP NO</th><th>LAST NAME</th><th>FIRST NAME</th><th>GENDER</th><th>BIRTH DATE</th><th>HIRE DATE</th><th>SEP DATE</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody>
+              <tr class="inactive-row"><td class="employee-no">E-004</td><td>Garcia</td><td>Pedro</td><td>M</td><td>1985-08-30</td><td>2018-05-01</td><td>2025-12-31</td><td><span class="status inactive">Inactive</span></td><td class="employee-stamp">DELETED user2 2026-10-13 1:01 PM</td><td><div class="employee-actions"><a class="button restore" href="#snapshot-employees-active">Restore</a></div></td></tr>
+            </tbody></table></div>
+          </section>
+        </section></div>
+      </div>
+    </article>
+
+    <article class="state-screen" id="snapshot-employees-all">
+      <div class="pov-label">ADMIN — Employees All</div>
+      <header class="topbar"><span class="topbar-title">Human Resources</span><span class="role-badge">ADMIN</span></header>
+      <div class="app-shell">
+        <aside class="sidebar">
+          <a class="sidebar-brand" href="#employees"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</a>
+          <nav aria-label="ADMIN navigation"><div class="nav-group">MAIN</div><a class="nav-link" href="#employees"><span class="nav-icon">D</span>Dashboard</a><div class="nav-group">MODULES</div><a class="nav-link" href="#employees"><span class="nav-icon">C</span>Customers</a><a class="nav-link" href="#employees"><span class="nav-icon">P</span>Products</a><a class="nav-link active" href="#snapshot-employees-all"><span class="nav-icon">HR</span>Human Resources</a><a class="nav-link" href="#employees"><span class="nav-icon">S</span>Sales</a><a class="nav-link" href="#employees"><span class="nav-icon">R</span>Reports</a><div class="nav-group">ADMINISTRATION</div><a class="nav-link" href="#employees"><span class="nav-icon">U</span>User Management</a></nav>
+          <footer class="profile"><span class="profile-avatar">S</span><span class="profile-info"><strong>Sarah Chen</strong><small>ADMIN</small></span><button class="logout" type="button">Logout</button></footer>
+        </aside>
+        <div class="workspace"><section class="content">
+          <nav class="tabs" aria-label="Human Resources sections"><a class="tab" href="#snapshot-employees-all" aria-current="location">Employees</a><a class="tab" href="#jobs-active-state">Jobs</a><a class="tab" href="#departments-active-state">Departments</a></nav>
+          <section aria-labelledby="snapshot-all-title"><header class="panel-heading employee-panel-heading"><h2 id="snapshot-all-title">Employees</h2><div class="panel-controls"><div class="filters" aria-label="Employee status filter"><a class="filter" href="#snapshot-employees-active">Active (3)</a><a class="filter" href="#snapshot-employees-inactive">Inactive (1)</a><a class="filter" href="#snapshot-employees-all" aria-current="page">All (4)</a></div><input class="search" type="search" placeholder="Search employees..." aria-label="Search employees"><a class="button primary" href="#snapshot-add-employee">+ Add Employee</a></div></header>
+            <div class="table-frame"><table class="employee-table" aria-label="All employees"><colgroup><col style="width:7%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:18%"><col style="width:19%"></colgroup><thead><tr><th>EMP NO</th><th>LAST NAME</th><th>FIRST NAME</th><th>GENDER</th><th>BIRTH DATE</th><th>HIRE DATE</th><th>SEP DATE</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody>
+              <tr><td class="employee-no">E-001</td><td>Santos</td><td>Maria</td><td>F</td><td>1990-05-12</td><td>2020-03-01</td><td>—</td><td><span class="status">Active</span></td><td class="employee-stamp">CREATED system 2026-01-15 10:00 AM</td><td><div class="employee-actions"><a class="button history" href="#snapshot-job-history">History</a><a class="button edit" href="#snapshot-edit-employee">Edit</a><a class="button delete" href="#snapshot-employees-inactive">Delete</a></div></td></tr>
+              <tr><td class="employee-no">E-002</td><td>Reyes</td><td>Juan</td><td>M</td><td>1988-11-03</td><td>2019-07-15</td><td>—</td><td><span class="status">Active</span></td><td class="employee-stamp">EDITED user1 2026-10-13 1:01 PM</td><td><div class="employee-actions"><a class="button history" href="#snapshot-job-history">History</a><a class="button edit" href="#snapshot-edit-employee">Edit</a><a class="button delete" href="#snapshot-employees-inactive">Delete</a></div></td></tr>
+              <tr><td class="employee-no">E-003</td><td>Cruz</td><td>Ana</td><td>F</td><td>1995-02-20</td><td>2021-01-10</td><td>—</td><td><span class="status">Active</span></td><td class="employee-stamp">CREATED system 2026-02-01 9:00 AM</td><td><div class="employee-actions"><a class="button history" href="#snapshot-job-history">History</a><a class="button edit" href="#snapshot-edit-employee">Edit</a><a class="button delete" href="#snapshot-employees-inactive">Delete</a></div></td></tr>
+              <tr class="inactive-row"><td class="employee-no">E-004</td><td>Garcia</td><td>Pedro</td><td>M</td><td>1985-08-30</td><td>2018-05-01</td><td>2025-12-31</td><td><span class="status inactive">Inactive</span></td><td class="employee-stamp">DELETED user2 2026-10-13 1:01 PM</td><td><div class="employee-actions"><a class="button restore" href="#snapshot-employees-active">Restore</a></div></td></tr>
+            </tbody></table></div>
+          </section>
+        </section></div>
+      </div>
+    </article>
+
+    <article class="state-screen" id="snapshot-add-employee">
+      <div class="pov-label">ADMIN — Add Employee</div>
+      <div class="snapshot-stage"><section class="snapshot-card" aria-labelledby="snapshot-add-title">
+        <header class="dialog-header"><div><h2 id="snapshot-add-title">Add Employee</h2><p>Enter employee details</p></div><a class="icon-button" href="#snapshot-employees-active" aria-label="Close">&times;</a></header>
+        <div class="snapshot-form">
+          <label>Employee No.<input type="text" placeholder="E-001"></label>
+          <label>Gender<input type="text" value="Male" readonly></label>
+          <label>First Name<input type="text" value=""></label>
+          <label>Last Name<input type="text" value=""></label>
+          <label>Birth Date<input type="text" placeholder="mm/dd/yyyy"></label>
+          <label>Hire Date<input type="text" placeholder="mm/dd/yyyy"></label>
+          <label class="full">Separation Date (optional)<input type="text" placeholder="mm/dd/yyyy"></label>
+        </div>
+        <footer class="snapshot-actions"><a class="button primary" href="#snapshot-employees-active">Save Employee</a><a class="button cancel" href="#snapshot-employees-active">Cancel</a></footer>
+      </section></div>
+    </article>
+
+    <article class="state-screen" id="snapshot-job-history">
+      <div class="pov-label">ADMIN — Job History</div>
+      <div class="snapshot-stage"><section class="snapshot-card wide" aria-labelledby="snapshot-history-title">
+        <header class="dialog-header"><div><h2 id="snapshot-history-title">Job History — E-001</h2><p>Maria Santos</p></div><a class="icon-button" href="#snapshot-employees-active" aria-label="Close">&times;</a></header>
+        <div class="snapshot-history-body"><div class="snapshot-history-toolbar"><div class="history-filters"><a class="filter" href="#snapshot-job-history" aria-current="page">Active</a><a class="filter" href="#snapshot-job-history">Inactive</a><a class="filter" href="#snapshot-job-history">All</a></div><a class="button primary" href="#snapshot-add-job-history">+ Add History</a></div>
+          <div class="table-frame history-table-frame"><table class="history-table" aria-label="Job history records"><colgroup><col style="width:12%"><col style="width:23%"><col style="width:19%"><col style="width:10%"><col style="width:10%"><col style="width:17%"><col style="width:9%"></colgroup><thead><tr><th>EFF DATE</th><th>JOB</th><th>DEPARTMENT</th><th>SALARY</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody>
+            <tr><td>2023-01-01</td><td>J-001 — Software Engineer</td><td>D-001 — Engineering</td><td class="salary">$52,000</td><td><span class="status">Active</span></td><td class="stamp">EDITED user1 2026-10-13 1:01 PM</td><td><div class="snapshot-history-actions"><a class="button" href="#snapshot-edit-job-history">Edit</a><button class="button" type="button">Delete</button></div></td></tr>
+            <tr><td>2020-03-01</td><td>J-001 — Software Engineer</td><td>D-001 — Engineering</td><td class="salary">$45,000</td><td><span class="status">Active</span></td><td class="stamp">CREATED system 2020-03-01 9:00 AM</td><td><div class="snapshot-history-actions"><a class="button" href="#snapshot-edit-job-history">Edit</a><button class="button" type="button">Delete</button></div></td></tr>
+          </tbody></table></div>
+        </div>
+      </section></div>
+    </article>
+
+    <article class="state-screen" id="snapshot-add-job-history">
+      <div class="pov-label">ADMIN — Add Job History</div>
+      <div class="snapshot-stage"><section class="snapshot-card" aria-labelledby="snapshot-add-history-title">
+        <header class="dialog-header"><div><h2 id="snapshot-add-history-title">Add Job History</h2><p>Assignment details</p></div><a class="icon-button" href="#snapshot-job-history" aria-label="Close">&times;</a></header>
+        <div class="snapshot-form employee-form-grid add-history-form">
+          <label class="full">Employee No.<input type="text" value="E-001" readonly></label>
+          <label>Effective Date<span class="add-history-control"><input type="text" placeholder="mm/dd/yyyy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"></rect><path d="M7 3.5v3M17 3.5v3M3.5 9h17"></path></svg></span></label>
+          <label>Salary<input type="text" value=""></label>
+          <label>Job<span class="add-history-control"><select aria-label="Job"><option>J-001 — Software Engineer</option><option>J-002 — Sales Manager</option><option>J-003 — HR Specialist</option></select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></label>
+          <label>Department<span class="add-history-control"><select aria-label="Department"><option>D-001 — Engineering</option><option>D-002 — Sales</option><option>D-003 — Human Resources</option></select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></label>
+        </div>
+        <footer class="snapshot-actions"><a class="button primary" href="#snapshot-job-history">Save</a><a class="button cancel" href="#snapshot-job-history">Cancel</a></footer>
+      </section></div>
+    </article>
+
+    <article class="state-screen" id="snapshot-edit-job-history">
+      <div class="pov-label">ADMIN — Edit Job History</div>
+      <div class="snapshot-stage"><section class="snapshot-card edit-history" aria-labelledby="snapshot-edit-history-title">
+        <header class="dialog-header"><div><h2 id="snapshot-edit-history-title">Edit Job History</h2><p>Assignment details</p></div><a class="icon-button" href="#snapshot-job-history" aria-label="Close">&times;</a></header>
+        <div class="snapshot-form">
+          <label class="full">Employee No.<input type="text" value="E-001" readonly></label>
+          <label>Effective Date<input type="text" value="01/01/2023"></label>
+          <label>Salary<input type="text" value="52000"></label>
+          <label>Job<input type="text" value="J-001 — Software Engineer"></label>
+          <label>Department<input type="text" value="D-001 — Engineering"></label>
+        </div>
+        <footer class="snapshot-actions"><a class="button primary" href="#snapshot-job-history">Update</a><a class="button cancel" href="#snapshot-job-history">Cancel</a></footer>
+      </section></div>
+    </article>
+
+    <article class="state-screen" id="snapshot-edit-employee">
+      <div class="pov-label">ADMIN — Edit Employee</div>
+      <div class="snapshot-stage"><section class="snapshot-card" aria-labelledby="snapshot-edit-employee-title">
+        <header class="dialog-header"><div><h2 id="snapshot-edit-employee-title">Edit Employee</h2><p>Enter employee details</p></div><a class="icon-button" href="#snapshot-employees-active" aria-label="Close">&times;</a></header>
+        <div class="snapshot-form">
+          <label>Employee No.<input type="text" value="E-001" readonly></label>
+          <label>Gender<input type="text" value="Female" readonly></label>
+          <label>First Name<input type="text" value="Maria"></label>
+          <label>Last Name<input type="text" value="Santos"></label>
+          <label>Birth Date<input type="text" value="05/12/1990"></label>
+          <label>Hire Date<input type="text" value="03/01/2020"></label>
+          <label class="full">Separation Date (optional)<input type="text" placeholder="mm/dd/yyyy"></label>
+        </div>
+        <footer class="snapshot-actions"><a class="button primary" href="#snapshot-employees-active">Update Employee</a><a class="button cancel" href="#snapshot-employees-active">Cancel</a></footer>
+      </section></div>
+    </article>
+  </main>
+  <dialog id="employeeModal" aria-labelledby="employeeModalTitle" aria-describedby="employeeModalDescription">
+    <header class="dialog-header"><div><h2 id="employeeModalTitle">Add Employee</h2><p id="employeeModalDescription">Enter employee details</p></div><button class="icon-button" type="button" data-close-dialog="employeeModal" aria-label="Close employee form">&times;</button></header>
+    <form class="dialog-form" id="employeeForm" novalidate><div class="employee-form-grid"><label>Employee No.<input id="employeeNo" maxlength="5" required aria-describedby="employeeNoError"><span class="field-error" id="employeeNoError" hidden></span></label><div><span class="field-label">Gender</span><div class="gender-options" role="radiogroup" aria-label="Gender"><label><input type="radio" name="employeeGender" value="F" checked>Female</label><label><input type="radio" name="employeeGender" value="M">Male</label></div></div><label>First Name<input id="employeeFirstName" required aria-describedby="employeeFirstNameError"><span class="field-error" id="employeeFirstNameError" hidden></span></label><label>Last Name<input id="employeeLastName" required aria-describedby="employeeLastNameError"><span class="field-error" id="employeeLastNameError" hidden></span></label><label>Birth Date<input id="employeeBirthDate" placeholder="mm/dd/yyyy" required aria-describedby="employeeBirthDateError"><span class="field-error" id="employeeBirthDateError" hidden></span></label><label>Hire Date<input id="employeeHireDate" placeholder="mm/dd/yyyy" required aria-describedby="employeeHireDateError"><span class="field-error" id="employeeHireDateError" hidden></span></label><label class="full">Separation Date (optional)<input id="employeeSeparationDate" placeholder="mm/dd/yyyy"></label></div><footer class="dialog-actions"><button class="button primary" type="submit">Save Employee</button><button class="button cancel" type="button" data-close-dialog="employeeModal">Cancel</button></footer></form>
+  </dialog>
+  <dialog id="historyModal" class="history-dialog" aria-labelledby="historyTitle" aria-describedby="historySubtitle">
+    <header class="dialog-header"><div><h2 id="historyTitle">Job History — E-001</h2><p id="historySubtitle">Maria Santos</p></div><button class="icon-button" type="button" data-close-dialog="historyModal" aria-label="Close job history">&times;</button></header>
+    <div class="dialog-form"><div class="history-toolbar"><div class="history-filters" role="group" aria-label="Job history status"><button class="filter" type="button" data-history-status="Active" aria-pressed="true">Active</button><button class="filter" type="button" data-history-status="Inactive" aria-pressed="false">Inactive</button><button class="filter" type="button" data-history-status="All" aria-pressed="false">All</button></div><button class="button primary" type="button">+ Add History</button></div><div class="table-frame history-table-frame"><table class="history-table" aria-label="Job history"><colgroup><col style="width:12%"><col style="width:23%"><col style="width:19%"><col style="width:10%"><col style="width:10%"><col style="width:17%"><col style="width:9%"></colgroup><thead><tr><th>EFF DATE</th><th>JOB</th><th>DEPARTMENT</th><th>SALARY</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody><tr><td>2023-01-01</td><td>J-001 — Software Engineer</td><td>D-001 — Engineering</td><td class="salary">$52,000</td><td><span class="status">Active</span></td><td class="stamp">EDITED user1 2026-10-13 1:01 PM</td><td><div class="history-table-actions"><button class="button" type="button">Edit</button><button class="button" type="button">Delete</button></div></td></tr><tr><td>2020-03-01</td><td>J-001 — Software Engineer</td><td>D-001 — Engineering</td><td class="salary">$45,000</td><td><span class="status">Active</span></td><td class="stamp">CREATED system 2020-03-01 9:00 AM</td><td><div class="history-table-actions"><button class="button" type="button">Edit</button><button class="button" type="button">Delete</button></div></td></tr></tbody></table></div></div>
+  </dialog>
+  <dialog id="historyEditModal" class="history-edit-dialog" aria-labelledby="historyEditTitle" aria-describedby="historyEditSubtitle">
+    <header class="dialog-header"><div><h2 id="historyEditTitle">Edit Job History</h2><p id="historyEditSubtitle">Assignment details</p></div><button class="icon-button" type="button" data-close-dialog="historyEditModal" aria-label="Close job history editor">&times;</button></header>
+    <form class="dialog-form"><div class="employee-form-grid"><label class="full">Employee No.<input value="E-001" readonly></label><label>Effective Date<input value="01/01/2023"></label><label>Salary<input value="52000"></label><label>Job<input value="J-001 — Software Engineer"></label><label>Department<input value="D-001 — Engineering"></label></div><footer class="dialog-actions"><button class="button primary" type="button" data-close-dialog="historyEditModal">Update</button><button class="button cancel" type="button" data-close-dialog="historyEditModal">Cancel</button></footer></form>
+  </dialog>
+  <dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmDescription">
+    <header class="dialog-header"><div><h2 id="confirmTitle">Confirm action</h2><p id="confirmDescription"></p></div><button class="icon-button" type="button" data-close-dialog="confirmDialog" aria-label="Close confirmation">&times;</button></header>
+    <div class="confirm-copy"><p id="confirmNote"></p></div>
+    <footer class="dialog-actions"><button class="button danger" type="button" id="confirmAction">Confirm</button><button class="button cancel" type="button" data-close-dialog="confirmDialog">Cancel</button></footer>
+  </dialog>
+  <script>
+    const seedData = {
+      employees: [
+        { id: 'E-001', empNo: 'E-001', lastName: 'Santos', firstName: 'Maria', gender: 'F', birthDate: '1990-05-12', hireDate: '2020-03-01', sepDate: '—', status: 'Active', stamp: 'CREATED system 2026-01-15 10:00 AM' },
+        { id: 'E-002', empNo: 'E-002', lastName: 'Reyes', firstName: 'Juan', gender: 'M', birthDate: '1988-11-03', hireDate: '2019-07-15', sepDate: '—', status: 'Active', stamp: 'EDITED user1 2026-10-13 1:01 PM' },
+        { id: 'E-003', empNo: 'E-003', lastName: 'Cruz', firstName: 'Ana', gender: 'F', birthDate: '1995-02-20', hireDate: '2021-01-10', sepDate: '—', status: 'Active', stamp: 'CREATED system 2026-02-01 9:00 AM' },
+        { id: 'E-004', empNo: 'E-004', lastName: 'Garcia', firstName: 'Pedro', gender: 'M', birthDate: '1985-08-30', hireDate: '2018-05-01', sepDate: '2025-12-31', status: 'Inactive', stamp: 'DELETED user2 2026-10-13 1:01 PM' }
+      ]
+    };
+    const povStack = document.getElementById('pov-stack');
+
+    function makeCell(label, value, className = '') {
+      const cell = document.createElement('td');
+      cell.dataset.label = label;
+      const content = document.createElement('div');
+      content.className = 'cell ' + className;
+      if (label.toLowerCase() === 'status') {
+        const badge = document.createElement('span');
+        badge.className = 'status' + (value === 'Inactive' ? ' inactive' : '');
+        badge.textContent = value;
+        content.append(badge);
+      } else {
+        content.textContent = value;
+      }
+      cell.append(content);
+      return cell;
+    }
+
+    function render(instance) {
+      const records = instance.data.employees;
+      const panel = instance.root.querySelector('[data-panel="employees"]');
+      const tbody = panel.querySelector('[data-table-body="employees"]');
+      const query = instance.search.employees.trim().toLowerCase();
+      const selectedStatus = instance.status.employees;
+      const visible = records.filter(record => {
+        const matchesStatus = selectedStatus === 'All' || record.status === selectedStatus;
+        const matchesQuery = Object.values(record).join(' ').toLowerCase().includes(query);
+        return matchesStatus && matchesQuery;
+      });
+      panel.querySelectorAll('[data-status-filter]').forEach(button => {
+        const filter = button.dataset.statusFilter;
+        const count = filter === 'All' ? records.length : records.filter(record => record.status === filter).length;
+        button.textContent = filter + ' (' + count + ')';
+        button.setAttribute('aria-pressed', String(selectedStatus === filter));
+      });
+      tbody.replaceChildren();
+      if (!visible.length) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 10;
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        const heading = document.createElement('h3');
+        heading.textContent = records.length ? 'No matching records found' : 'No employees yet';
+        const copy = document.createElement('p');
+        copy.textContent = records.length ? 'Try another search or status filter.' : 'Add your first employee to get started.';
+        const clear = document.createElement('button');
+        clear.className = 'button';
+        clear.type = 'button';
+        clear.dataset.clearFilters = 'employees';
+        clear.textContent = 'Clear filters';
+        empty.append(heading, copy, clear);
+        cell.append(empty);
+        row.append(cell);
+        tbody.append(row);
+        return;
+      }
+      visible.forEach(record => {
+          const row = document.createElement('tr');
+          if (record.status === 'Inactive') row.classList.add('inactive-row');
+          row.append(makeCell('EMP NO', record.empNo, 'employee-no'));
+          row.append(makeCell('LAST NAME', record.lastName));
+          row.append(makeCell('FIRST NAME', record.firstName));
+          row.append(makeCell('GENDER', record.gender));
+          row.append(makeCell('BIRTH DATE', record.birthDate));
+          row.append(makeCell('HIRE DATE', record.hireDate));
+          row.append(makeCell('SEP DATE', record.sepDate));
+          row.append(makeCell('STATUS', record.status));
+          row.append(makeCell('STAMP', record.stamp, 'employee-stamp'));
+          const actionsCell = document.createElement('td');
+          actionsCell.dataset.label = 'ACTIONS';
+          const actions = document.createElement('div');
+          actions.className = 'employee-actions';
+          const actionItems = record.status === 'Active'
+            ? [['History', 'history'], ['Edit', 'edit'], ['Delete', 'delete']]
+            : [['Restore', 'restore']];
+          actionItems.forEach(([label, action]) => {
+            const button = document.createElement('button');
+            button.className = 'button ' + action;
+            button.type = 'button';
+            button.textContent = label;
+            button.dataset.rowAction = action;
+            button.dataset.entity = 'employees';
+            button.dataset.recordId = record.id;
+            actions.append(button);
+          });
+          actionsCell.append(actions);
+          row.append(actionsCell);
+          tbody.append(row);
+      });
+    }
+
+    function resetFilter(instance) {
+      instance.search.employees = '';
+      instance.status.employees = 'All';
+      const panel = instance.root.querySelector('[data-panel="employees"]');
+      panel.querySelector('[data-search="employees"]').value = '';
+      render(instance);
+    }
+
+    const fragment = document.getElementById('hr-frame-template').content.cloneNode(true);
+    const frame = document.createElement('article');
+    frame.className = 'pov-frame';
+    frame.id = 'snapshot-employees-active';
+    const label = fragment.querySelector('.pov-label');
+    label.textContent = 'ADMIN — Employees Active';
+    frame.append(fragment);
+    povStack.append(frame);
+    const instance = {
+      root: frame,
+      data: { employees: seedData.employees.map(item => ({ ...item })) },
+      status: { employees: 'Active' },
+      search: { employees: '' },
+    };
+    render(instance);
+
+    frame.addEventListener('click', event => {
+        const statusFilter = event.target.closest('[data-status-filter]');
+        if (statusFilter) {
+          instance.status.employees = statusFilter.dataset.statusFilter;
+          render(instance);
+          return;
+        }
+        const addButton = event.target.closest('[data-add]');
+        if (addButton) {
+          openEmployeeEditor(instance);
+          return;
+        }
+        const clearButton = event.target.closest('[data-clear-filters]');
+        if (clearButton) { resetFilter(instance); return; }
+        const rowAction = event.target.closest('[data-row-action]');
+        if (rowAction) {
+          const record = instance.data[rowAction.dataset.entity].find(item => item.id === rowAction.dataset.recordId);
+          if (rowAction.dataset.entity === 'employees' && rowAction.dataset.rowAction === 'history') openHistory(instance, record);
+          else if (rowAction.dataset.entity === 'employees' && rowAction.dataset.rowAction === 'edit') openEmployeeEditor(instance, record);
+          else openConfirmation(instance, record, rowAction.dataset.rowAction);
+        }
+    });
+    frame.addEventListener('input', event => {
+        const search = event.target.closest('[data-search]');
+        if (search) {
+          instance.search.employees = search.value;
+          render(instance);
+        }
+    });
+
+    const employeeContext = { instance: null, recordId: null };
+    function toDisplayDate(value) {
+      const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return match ? match[2] + '/' + match[3] + '/' + match[1] : value || '';
+    }
+    function toStoredDate(value) {
+      const match = value.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      return match ? match[3] + '-' + match[1] + '-' + match[2] : value.trim();
+    }
+    function openEmployeeEditor(instance, record = null) {
+      employeeContext.instance = instance;
+      employeeContext.recordId = record?.id || null;
+      const form = document.getElementById('employeeForm');
+      form.reset();
+      form.querySelectorAll('.field-error').forEach(error => { error.hidden = true; error.textContent = ''; });
+      document.getElementById('employeeModalTitle').textContent = record ? 'Edit Employee' : 'Add Employee';
+      document.getElementById('employeeModalDescription').textContent = 'Enter employee details';
+      document.querySelector('#employeeForm button[type="submit"]').textContent = record ? 'Update Employee' : 'Save Employee';
+      document.getElementById('employeeNo').value = record?.empNo || '';
+      document.getElementById('employeeFirstName').value = record?.firstName || '';
+      document.getElementById('employeeLastName').value = record?.lastName || '';
+      document.getElementById('employeeBirthDate').value = toDisplayDate(record?.birthDate);
+      document.getElementById('employeeHireDate').value = toDisplayDate(record?.hireDate);
+      document.getElementById('employeeSeparationDate').value = record?.sepDate === '—' ? '' : toDisplayDate(record?.sepDate);
+      const gender = record?.gender || 'F';
+      form.querySelectorAll('[name="employeeGender"]').forEach(input => { input.checked = input.value === gender; });
+      const modal = document.getElementById('employeeModal');
+      modal.showModal();
+      document.getElementById('employeeNo').focus();
+    }
+    document.getElementById('employeeForm').addEventListener('input', event => {
+      const error = document.getElementById(event.target.id + 'Error');
+      if (error) { error.hidden = true; event.target.setAttribute('aria-invalid', 'false'); }
+    });
+    document.getElementById('employeeForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const instance = employeeContext.instance;
+      const code = document.getElementById('employeeNo');
+      const duplicate = instance.data.employees.some(record => record.empNo.toLowerCase() === code.value.trim().toLowerCase() && record.id !== employeeContext.recordId);
+      const fields = [
+        [code, document.getElementById('employeeNoError'), duplicate ? 'Employee number is already in use.' : 'Employee No. is required.'],
+        [document.getElementById('employeeFirstName'), document.getElementById('employeeFirstNameError'), 'First Name is required.'],
+        [document.getElementById('employeeLastName'), document.getElementById('employeeLastNameError'), 'Last Name is required.'],
+        [document.getElementById('employeeBirthDate'), document.getElementById('employeeBirthDateError'), 'Birth Date is required.'],
+        [document.getElementById('employeeHireDate'), document.getElementById('employeeHireDateError'), 'Hire Date is required.']
+      ];
+      let valid = true;
+      fields.forEach(([input, error, message]) => {
+        const missing = !input.value.trim();
+        const invalid = missing || (input === code && duplicate);
+        error.textContent = message;
+        error.hidden = !invalid;
+        input.setAttribute('aria-invalid', String(invalid));
+        if (invalid) valid = false;
+      });
+      if (!valid) { form.querySelector('[aria-invalid="true"]')?.focus(); return; }
+      const record = employeeContext.recordId
+        ? instance.data.employees.find(item => item.id === employeeContext.recordId)
+        : null;
+      const stamp = (record ? 'EDITED' : 'CREATED') + ' system ' + new Date().toLocaleString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', minute: '2-digit' });
+      const values = {
+        empNo: code.value.trim().toUpperCase(),
+        lastName: document.getElementById('employeeLastName').value.trim(),
+        firstName: document.getElementById('employeeFirstName').value.trim(),
+        gender: form.querySelector('[name="employeeGender"]:checked').value,
+        birthDate: toStoredDate(document.getElementById('employeeBirthDate').value),
+        hireDate: toStoredDate(document.getElementById('employeeHireDate').value),
+        sepDate: toStoredDate(document.getElementById('employeeSeparationDate').value) || '—',
+        stamp
+      };
+      if (record) Object.assign(record, values);
+      else instance.data.employees.push({ id: values.empNo, ...values, status: 'Active' });
+      document.getElementById('employeeModal').close();
+      render(instance);
+    });
+
+    let historyHasRows = false;
+    function openHistory(instance, record) {
+      const dialog = document.getElementById('historyModal');
+      document.getElementById('historyTitle').textContent = 'Job History — ' + record.empNo;
+      document.getElementById('historySubtitle').textContent = record.firstName + ' ' + record.lastName;
+      historyHasRows = record.empNo === 'E-001';
+      const table = dialog.querySelector('.history-table');
+      table.querySelectorAll('tbody tr').forEach(row => { row.hidden = !historyHasRows; });
+      table.hidden = !historyHasRows;
+      let empty = dialog.querySelector('.history-empty');
+      if (!empty) {
+        empty = document.createElement('p');
+        empty.className = 'history-empty';
+        empty.setAttribute('role', 'status');
+        table.after(empty);
+      }
+      empty.textContent = 'No job history records found for this employee.';
+      empty.hidden = historyHasRows;
+      dialog.querySelectorAll('[data-history-status]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.historyStatus === 'Active')));
+      dialog.showModal();
+    }
+    document.getElementById('historyModal').addEventListener('click', event => {
+      const editButton = event.target.closest('.history-table button');
+      if (editButton?.textContent.trim() === 'Edit') {
+        document.getElementById('historyEditModal').showModal();
+        return;
+      }
+      const filter = event.target.closest('[data-history-status]');
+      if (!filter) return;
+      document.querySelectorAll('[data-history-status]').forEach(button => button.setAttribute('aria-pressed', String(button === filter)));
+      const showHistory = historyHasRows && filter.dataset.historyStatus !== 'Inactive';
+      const table = document.querySelector('#historyModal .history-table');
+      table.hidden = !showHistory;
+      table.querySelectorAll('tbody tr').forEach(row => { row.hidden = !showHistory; });
+      const empty = document.querySelector('#historyModal .history-empty');
+      empty.hidden = showHistory;
+    });
+
+    document.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog).close()));
+    const confirmContext = { instance: null, record: null, action: '' };
+    function openConfirmation(instance, record, action) {
+      Object.assign(confirmContext, { instance, record, action });
+      const recordName = record.empNo + ' — ' + record.firstName + ' ' + record.lastName;
+      document.getElementById('confirmTitle').textContent = (action === 'delete' ? 'Delete ' : 'Restore ') + 'Employee';
+      document.getElementById('confirmDescription').textContent = 'Are you sure you want to ' + action + ' ' + recordName + '?';
+      document.getElementById('confirmNote').textContent = action === 'delete' ? 'The record will be soft-deleted, marked Inactive, and retained for audit history.' : 'The record will be restored to Active status.';
+      document.getElementById('confirmAction').textContent = action === 'delete' ? 'Confirm Delete' : 'Restore Record';
+      document.getElementById('confirmAction').classList.toggle('danger', action === 'delete');
+      document.getElementById('confirmDialog').showModal();
+    }
+    document.getElementById('confirmAction').addEventListener('click', () => {
+      const record = confirmContext.record;
+      record.status = confirmContext.action === 'delete' ? 'Inactive' : 'Active';
+      record.stamp = (confirmContext.action === 'delete' ? 'DELETED' : 'RESTORED') + ' ADMIN ' + new Date().toLocaleString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', minute: '2-digit' });
+      document.getElementById('confirmDialog').close();
+      render(confirmContext.instance);
+    });
+  </script>
+  <div class="added-state-stack">
+  <article class="added-state-page" id="jobs-active-state">
+    <div class="pov-label">ADMIN — Jobs Active</div>
+    <header class="topbar"><span class="topbar-title">Human Resources</span><span class="role-badge">ADMIN</span></header>
+    <div class="added-app-shell">
+      <aside class="sidebar">
+        <a class="sidebar-brand" href="#employees"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</a>
+        <nav aria-label="ADMIN navigation"><div class="nav-group">MAIN</div><a class="nav-link" href="#employees"><span class="nav-icon">D</span>Dashboard</a><div class="nav-group">MODULES</div><a class="nav-link" href="#employees"><span class="nav-icon">C</span>Customers</a><a class="nav-link" href="#employees"><span class="nav-icon">P</span>Products</a><a class="nav-link active" href="#jobs-active-state"><span class="nav-icon">HR</span>Human Resources</a><a class="nav-link" href="#employees"><span class="nav-icon">S</span>Sales</a><a class="nav-link" href="#employees"><span class="nav-icon">R</span>Reports</a><div class="nav-group">ADMINISTRATION</div><a class="nav-link" href="#employees"><span class="nav-icon">U</span>User Management</a></nav>
+        <footer class="profile"><span class="profile-avatar">S</span><span class="profile-info"><strong>Sarah Chen</strong><small>ADMIN</small></span><button class="logout" type="button">Logout</button></footer>
+      </aside>
+      <main class="workspace"><section class="added-content">
+        <nav class="tabs" aria-label="Human Resources sections"><a class="tab" href="#snapshot-employees-active">Employees</a><a class="tab" href="#jobs-active-state" aria-current="location">Jobs</a><a class="tab" href="#departments-active-state">Departments</a></nav>
+        <header class="panel-heading added-panel-heading"><h2>Jobs</h2><div class="panel-controls"><div class="filters" aria-label="Job status filter"><button class="filter" type="button" aria-pressed="true">Active (3)</button><button class="filter" type="button" aria-pressed="false">Inactive (1)</button><button class="filter" type="button" aria-pressed="false">All (4)</button></div><input class="search" type="search" placeholder="Search jobs..." aria-label="Search jobs"><a class="button primary" href="#add-job-modal-state">+ Add Job</a></div></header>
+        <div class="table-frame"><table class="added-table" aria-label="Active jobs"><colgroup><col style="width:11%"><col style="width:30%"><col style="width:12%"><col style="width:32%"><col style="width:15%"></colgroup><thead><tr><th>JOB CODE</th><th>DESCRIPTION</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody>
+          <tr><td class="record-code">J-001</td><td>Software Engineer</td><td><span class="status">Active</span></td><td class="record-stamp">CREATED system 2026-01-01 9:00 AM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-job-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+          <tr><td class="record-code">J-002</td><td>Sales Manager</td><td><span class="status">Active</span></td><td class="record-stamp">CREATED system 2026-01-01 9:00 AM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-job-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+          <tr><td class="record-code">J-003</td><td>HR Specialist</td><td><span class="status">Active</span></td><td class="record-stamp">EDITED user1 2026-10-13 1:01 PM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-job-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+        </tbody></table></div>
+      </section></main>
+    </div>
+  </article>
+
+  <article class="added-state-page" id="jobs-inactive-state">
+    <div class="pov-label">ADMIN — Jobs Inactive</div>
+    <header class="topbar"><span class="topbar-title">Human Resources</span><span class="role-badge">ADMIN</span></header>
+    <div class="added-app-shell">
+      <aside class="sidebar">
+        <a class="sidebar-brand" href="#employees"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</a>
+        <nav aria-label="ADMIN navigation"><div class="nav-group">MAIN</div><a class="nav-link" href="#employees"><span class="nav-icon">D</span>Dashboard</a><div class="nav-group">MODULES</div><a class="nav-link" href="#employees"><span class="nav-icon">C</span>Customers</a><a class="nav-link" href="#employees"><span class="nav-icon">P</span>Products</a><a class="nav-link active" href="#jobs-inactive-state"><span class="nav-icon">HR</span>Human Resources</a><a class="nav-link" href="#employees"><span class="nav-icon">S</span>Sales</a><a class="nav-link" href="#employees"><span class="nav-icon">R</span>Reports</a><div class="nav-group">ADMINISTRATION</div><a class="nav-link" href="#employees"><span class="nav-icon">U</span>User Management</a></nav>
+        <footer class="profile"><span class="profile-avatar">S</span><span class="profile-info"><strong>Sarah Chen</strong><small>ADMIN</small></span><button class="logout" type="button">Logout</button></footer>
+      </aside>
+      <main class="workspace"><section class="added-content">
+        <nav class="tabs" aria-label="Human Resources sections"><a class="tab" href="#snapshot-employees-active">Employees</a><a class="tab" href="#jobs-inactive-state" aria-current="location">Jobs</a><a class="tab" href="#departments-active-state">Departments</a></nav>
+        <header class="panel-heading added-panel-heading"><h2>Jobs</h2><div class="panel-controls"><div class="filters" aria-label="Job status filter"><button class="filter" type="button" aria-pressed="false">Active (3)</button><button class="filter" type="button" aria-pressed="true">Inactive (1)</button><button class="filter" type="button" aria-pressed="false">All (4)</button></div><input class="search" type="search" placeholder="Search jobs..." aria-label="Search jobs"><a class="button primary" href="#add-job-modal-state">+ Add Job</a></div></header>
+        <div class="table-frame"><table class="added-table" aria-label="Inactive jobs"><colgroup><col style="width:11%"><col style="width:30%"><col style="width:12%"><col style="width:32%"><col style="width:15%"></colgroup><thead><tr><th>JOB CODE</th><th>DESCRIPTION</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody>
+          <tr class="inactive-row"><td class="record-code">J-004</td><td>Clerk</td><td><span class="status inactive">Inactive</span></td><td class="record-stamp">DELETED user2 2026-10-13 1:01 PM</td><td><div class="added-row-actions"><button class="button restore" type="button">Restore</button></div></td></tr>
+        </tbody></table></div>
+      </section></main>
+    </div>
+  </article>
+
+  <article class="added-state-page" id="jobs-all-state">
+    <div class="pov-label">ADMIN — Jobs All</div>
+    <header class="topbar"><span class="topbar-title">Human Resources</span><span class="role-badge">ADMIN</span></header>
+    <div class="added-app-shell">
+      <aside class="sidebar">
+        <a class="sidebar-brand" href="#employees"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</a>
+        <nav aria-label="ADMIN navigation"><div class="nav-group">MAIN</div><a class="nav-link" href="#employees"><span class="nav-icon">D</span>Dashboard</a><div class="nav-group">MODULES</div><a class="nav-link" href="#employees"><span class="nav-icon">C</span>Customers</a><a class="nav-link" href="#employees"><span class="nav-icon">P</span>Products</a><a class="nav-link active" href="#jobs-all-state"><span class="nav-icon">HR</span>Human Resources</a><a class="nav-link" href="#employees"><span class="nav-icon">S</span>Sales</a><a class="nav-link" href="#employees"><span class="nav-icon">R</span>Reports</a><div class="nav-group">ADMINISTRATION</div><a class="nav-link" href="#employees"><span class="nav-icon">U</span>User Management</a></nav>
+        <footer class="profile"><span class="profile-avatar">S</span><span class="profile-info"><strong>Sarah Chen</strong><small>ADMIN</small></span><button class="logout" type="button">Logout</button></footer>
+      </aside>
+      <main class="workspace"><section class="added-content">
+        <nav class="tabs" aria-label="Human Resources sections"><a class="tab" href="#snapshot-employees-active">Employees</a><a class="tab" href="#jobs-all-state" aria-current="location">Jobs</a><a class="tab" href="#departments-active-state">Departments</a></nav>
+        <header class="panel-heading added-panel-heading"><h2>Jobs</h2><div class="panel-controls"><div class="filters" aria-label="Job status filter"><button class="filter" type="button" aria-pressed="false">Active (3)</button><button class="filter" type="button" aria-pressed="false">Inactive (1)</button><button class="filter" type="button" aria-pressed="true">All (4)</button></div><input class="search" type="search" placeholder="Search jobs..." aria-label="Search jobs"><a class="button primary" href="#add-job-modal-state">+ Add Job</a></div></header>
+        <div class="table-frame"><table class="added-table" aria-label="All jobs"><colgroup><col style="width:11%"><col style="width:30%"><col style="width:12%"><col style="width:32%"><col style="width:15%"></colgroup><thead><tr><th>JOB CODE</th><th>DESCRIPTION</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody>
+          <tr><td class="record-code">J-001</td><td>Software Engineer</td><td><span class="status">Active</span></td><td class="record-stamp">CREATED system 2026-01-01 9:00 AM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-job-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+          <tr><td class="record-code">J-002</td><td>Sales Manager</td><td><span class="status">Active</span></td><td class="record-stamp">CREATED system 2026-01-01 9:00 AM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-job-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+          <tr><td class="record-code">J-003</td><td>HR Specialist</td><td><span class="status">Active</span></td><td class="record-stamp">EDITED user1 2026-10-13 1:01 PM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-job-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+          <tr class="inactive-row"><td class="record-code">J-004</td><td>Clerk</td><td><span class="status inactive">Inactive</span></td><td class="record-stamp">DELETED user2 2026-10-13 1:01 PM</td><td><div class="added-row-actions"><button class="button restore" type="button">Restore</button></div></td></tr>
+        </tbody></table></div>
+      </section></main>
+    </div>
+  </article>
+
+  <article class="added-state-page" id="edit-job-modal-state">
+    <div class="pov-label">ADMIN — Edit Job</div>
+    <div class="added-modal-stage"><section class="added-modal-card" aria-labelledby="edit-job-title">
+      <header class="dialog-header"><div><h2 id="edit-job-title">Edit Job</h2><p>Job code and description</p></div><a class="icon-button" href="#jobs-active-state" aria-label="Close">&times;</a></header>
+      <div class="added-modal-form"><label>Job Code<input type="text" value="J-001"></label><label>Job Description<input type="text" value="Software Engineer"></label></div>
+      <footer class="added-modal-actions"><a class="button primary" href="#jobs-active-state">Update Job</a><a class="button cancel" href="#jobs-active-state">Cancel</a></footer>
+    </section></div>
+  </article>
+
+  <article class="added-state-page" id="add-job-modal-state">
+    <div class="pov-label">ADMIN — Add Job</div>
+    <div class="added-modal-stage"><section class="added-modal-card" aria-labelledby="add-job-title">
+      <header class="dialog-header"><div><h2 id="add-job-title">Add Job</h2><p>Job code and description</p></div><a class="icon-button" href="#jobs-active-state" aria-label="Close">&times;</a></header>
+      <div class="added-modal-form"><label>Job Code<input type="text" placeholder="J-001"></label><label>Job Description<input type="text" value=""></label></div>
+      <footer class="added-modal-actions"><a class="button primary" href="#jobs-active-state">Save Job</a><a class="button cancel" href="#jobs-active-state">Cancel</a></footer>
+    </section></div>
+  </article>
+
+  <article class="added-state-page" id="departments-active-state">
+    <div class="pov-label">ADMIN — Departments Active</div>
+    <header class="topbar"><span class="topbar-title">Human Resources</span><span class="role-badge">ADMIN</span></header>
+    <div class="added-app-shell">
+      <aside class="sidebar">
+        <a class="sidebar-brand" href="#employees"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</a>
+        <nav aria-label="ADMIN navigation"><div class="nav-group">MAIN</div><a class="nav-link" href="#employees"><span class="nav-icon">D</span>Dashboard</a><div class="nav-group">MODULES</div><a class="nav-link" href="#employees"><span class="nav-icon">C</span>Customers</a><a class="nav-link" href="#employees"><span class="nav-icon">P</span>Products</a><a class="nav-link active" href="#departments-active-state"><span class="nav-icon">HR</span>Human Resources</a><a class="nav-link" href="#employees"><span class="nav-icon">S</span>Sales</a><a class="nav-link" href="#employees"><span class="nav-icon">R</span>Reports</a><div class="nav-group">ADMINISTRATION</div><a class="nav-link" href="#employees"><span class="nav-icon">U</span>User Management</a></nav>
+        <footer class="profile"><span class="profile-avatar">S</span><span class="profile-info"><strong>Sarah Chen</strong><small>ADMIN</small></span><button class="logout" type="button">Logout</button></footer>
+      </aside>
+      <main class="workspace"><section class="added-content">
+        <nav class="tabs" aria-label="Human Resources sections"><a class="tab" href="#snapshot-employees-active">Employees</a><a class="tab" href="#jobs-active-state">Jobs</a><a class="tab" href="#departments-active-state" aria-current="location">Departments</a></nav>
+        <header class="panel-heading added-panel-heading"><h2>Departments</h2><div class="panel-controls"><div class="filters" aria-label="Department status filter"><button class="filter" type="button" aria-pressed="true">Active (3)</button><button class="filter" type="button" aria-pressed="false">Inactive (1)</button><button class="filter" type="button" aria-pressed="false">All (4)</button></div><input class="search" type="search" placeholder="Search departments..." aria-label="Search departments"><a class="button primary" href="#add-department-modal-state">+ Add Department</a></div></header>
+        <div class="table-frame"><table class="added-table" aria-label="Active departments"><colgroup><col style="width:11%"><col style="width:25%"><col style="width:12%"><col style="width:35%"><col style="width:17%"></colgroup><thead><tr><th>DEPT CODE</th><th>DEPARTMENT NAME</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody>
+          <tr><td class="record-code">D-001</td><td>Engineering</td><td><span class="status">Active</span></td><td class="record-stamp">CREATED system 2026-01-01 9:00 AM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-department-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+          <tr><td class="record-code">D-002</td><td>Sales</td><td><span class="status">Active</span></td><td class="record-stamp">CREATED system 2026-01-01 9:00 AM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-department-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+          <tr><td class="record-code">D-003</td><td>Human Resources</td><td><span class="status">Active</span></td><td class="record-stamp">CREATED system 2026-01-01 9:00 AM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-department-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+        </tbody></table></div>
+      </section></main>
+    </div>
+  </article>
+
+  <article class="added-state-page" id="departments-inactive-state">
+    <div class="pov-label">ADMIN — Departments Inactive</div>
+    <header class="topbar"><span class="topbar-title">Human Resources</span><span class="role-badge">ADMIN</span></header>
+    <div class="added-app-shell">
+      <aside class="sidebar">
+        <a class="sidebar-brand" href="#employees"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</a>
+        <nav aria-label="ADMIN navigation"><div class="nav-group">MAIN</div><a class="nav-link" href="#employees"><span class="nav-icon">D</span>Dashboard</a><div class="nav-group">MODULES</div><a class="nav-link" href="#employees"><span class="nav-icon">C</span>Customers</a><a class="nav-link" href="#employees"><span class="nav-icon">P</span>Products</a><a class="nav-link active" href="#departments-inactive-state"><span class="nav-icon">HR</span>Human Resources</a><a class="nav-link" href="#employees"><span class="nav-icon">S</span>Sales</a><a class="nav-link" href="#employees"><span class="nav-icon">R</span>Reports</a><div class="nav-group">ADMINISTRATION</div><a class="nav-link" href="#employees"><span class="nav-icon">U</span>User Management</a></nav>
+        <footer class="profile"><span class="profile-avatar">S</span><span class="profile-info"><strong>Sarah Chen</strong><small>ADMIN</small></span><button class="logout" type="button">Logout</button></footer>
+      </aside>
+      <main class="workspace"><section class="added-content">
+        <nav class="tabs" aria-label="Human Resources sections"><a class="tab" href="#snapshot-employees-active">Employees</a><a class="tab" href="#jobs-active-state">Jobs</a><a class="tab" href="#departments-inactive-state" aria-current="location">Departments</a></nav>
+        <header class="panel-heading added-panel-heading"><h2>Departments</h2><div class="panel-controls"><div class="filters" aria-label="Department status filter"><button class="filter" type="button" aria-pressed="false">Active (3)</button><button class="filter" type="button" aria-pressed="true">Inactive (1)</button><button class="filter" type="button" aria-pressed="false">All (4)</button></div><input class="search" type="search" placeholder="Search departments..." aria-label="Search departments"><a class="button primary" href="#add-department-modal-state">+ Add Department</a></div></header>
+        <div class="table-frame"><table class="added-table" aria-label="Inactive departments"><colgroup><col style="width:11%"><col style="width:25%"><col style="width:12%"><col style="width:35%"><col style="width:17%"></colgroup><thead><tr><th>DEPT CODE</th><th>DEPARTMENT NAME</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody>
+          <tr class="inactive-row"><td class="record-code">D-004</td><td>Warehouse</td><td><span class="status inactive">Inactive</span></td><td class="record-stamp">DELETED user2 2026-10-13 1:01 PM</td><td><div class="added-row-actions"><button class="button restore" type="button">Restore</button></div></td></tr>
+        </tbody></table></div>
+      </section></main>
+    </div>
+  </article>
+
+  <article class="added-state-page" id="departments-all-state">
+    <div class="pov-label">ADMIN — Departments All</div>
+    <header class="topbar"><span class="topbar-title">Human Resources</span><span class="role-badge">ADMIN</span></header>
+    <div class="added-app-shell">
+      <aside class="sidebar">
+        <a class="sidebar-brand" href="#employees"><span class="brand-mark" aria-hidden="true">H</span>Hope, Inc. ERP</a>
+        <nav aria-label="ADMIN navigation"><div class="nav-group">MAIN</div><a class="nav-link" href="#employees"><span class="nav-icon">D</span>Dashboard</a><div class="nav-group">MODULES</div><a class="nav-link" href="#employees"><span class="nav-icon">C</span>Customers</a><a class="nav-link" href="#employees"><span class="nav-icon">P</span>Products</a><a class="nav-link active" href="#departments-all-state"><span class="nav-icon">HR</span>Human Resources</a><a class="nav-link" href="#employees"><span class="nav-icon">S</span>Sales</a><a class="nav-link" href="#employees"><span class="nav-icon">R</span>Reports</a><div class="nav-group">ADMINISTRATION</div><a class="nav-link" href="#employees"><span class="nav-icon">U</span>User Management</a></nav>
+        <footer class="profile"><span class="profile-avatar">S</span><span class="profile-info"><strong>Sarah Chen</strong><small>ADMIN</small></span><button class="logout" type="button">Logout</button></footer>
+      </aside>
+      <main class="workspace"><section class="added-content">
+        <nav class="tabs" aria-label="Human Resources sections"><a class="tab" href="#snapshot-employees-active">Employees</a><a class="tab" href="#jobs-active-state">Jobs</a><a class="tab" href="#departments-all-state" aria-current="location">Departments</a></nav>
+        <header class="panel-heading added-panel-heading"><h2>Departments</h2><div class="panel-controls"><div class="filters" aria-label="Department status filter"><button class="filter" type="button" aria-pressed="false">Active (3)</button><button class="filter" type="button" aria-pressed="false">Inactive (1)</button><button class="filter" type="button" aria-pressed="true">All (4)</button></div><input class="search" type="search" placeholder="Search departments..." aria-label="Search departments"><a class="button primary" href="#add-department-modal-state">+ Add Department</a></div></header>
+        <div class="table-frame"><table class="added-table" aria-label="All departments"><colgroup><col style="width:11%"><col style="width:25%"><col style="width:12%"><col style="width:35%"><col style="width:17%"></colgroup><thead><tr><th>DEPT CODE</th><th>DEPARTMENT NAME</th><th>STATUS</th><th>STAMP</th><th>ACTIONS</th></tr></thead><tbody>
+          <tr><td class="record-code">D-001</td><td>Engineering</td><td><span class="status">Active</span></td><td class="record-stamp">CREATED system 2026-01-01 9:00 AM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-department-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+          <tr><td class="record-code">D-002</td><td>Sales</td><td><span class="status">Active</span></td><td class="record-stamp">CREATED system 2026-01-01 9:00 AM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-department-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+          <tr><td class="record-code">D-003</td><td>Human Resources</td><td><span class="status">Active</span></td><td class="record-stamp">CREATED system 2026-01-01 9:00 AM</td><td><div class="added-row-actions"><a class="button edit" href="#edit-department-modal-state">Edit</a><button class="button delete" type="button">Delete</button></div></td></tr>
+          <tr class="inactive-row"><td class="record-code">D-004</td><td>Warehouse</td><td><span class="status inactive">Inactive</span></td><td class="record-stamp">DELETED user2 2026-10-13 1:01 PM</td><td><div class="added-row-actions"><button class="button restore" type="button">Restore</button></div></td></tr>
+        </tbody></table></div>
+      </section></main>
+    </div>
+  </article>
+
+  <article class="added-state-page" id="edit-department-modal-state">
+    <div class="pov-label">ADMIN — Edit Department</div>
+    <div class="added-modal-stage"><section class="added-modal-card" aria-labelledby="edit-department-title">
+      <header class="dialog-header"><div><h2 id="edit-department-title">Edit Department</h2><p>Department code and name</p></div><a class="icon-button" href="#departments-active-state" aria-label="Close">&times;</a></header>
+      <div class="added-modal-form"><label>Department Code<input type="text" value="D-001"></label><label>Department Name<input type="text" value="Engineering"></label></div>
+      <footer class="added-modal-actions"><a class="button primary" href="#departments-active-state">Update Department</a><a class="button cancel" href="#departments-active-state">Cancel</a></footer>
+    </section></div>
+  </article>
+
+  <article class="added-state-page" id="add-department-modal-state">
+    <div class="pov-label">ADMIN — Add Department</div>
+    <div class="added-modal-stage"><section class="added-modal-card" aria-labelledby="add-department-title">
+      <header class="dialog-header"><div><h2 id="add-department-title">Add Department</h2><p>Department code and name</p></div><a class="icon-button" href="#departments-active-state" aria-label="Close">&times;</a></header>
+      <div class="added-modal-form"><label>Department Code<input type="text" placeholder="D-001"></label><label>Department Name<input type="text" value=""></label></div>
+      <footer class="added-modal-actions"><a class="button primary" href="#departments-active-state">Save Department</a><a class="button cancel" href="#departments-active-state">Cancel</a></footer>
+    </section></div>
+  </article>
+  </div>
+</body>
+</html>

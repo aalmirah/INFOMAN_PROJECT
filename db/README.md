@@ -26,6 +26,7 @@ operating systems. No Docker is required.
 |   |       |-- 006_customers_products_access.sql
 |   |       |-- 007_customer_product_validation.sql
 |   |       |-- 008_customer_product_delete_checks.sql
+|   |       |-- 009_employee_current_assignment.sql
 |   |       |-- 013_hr_query_indexes.sql
 |   |       |-- 013_hr_query_indexes.md
 |   |       `-- README.md
@@ -161,7 +162,7 @@ npm ci
 Expected: npm installs the locked `pg` and `dotenv` dependencies and finishes
 without errors.
 
-### 6. Choose one migration stream and apply it
+### 6. Choose a migration stream and apply it
 
 ```text
 npm run db:hope:status
@@ -173,13 +174,16 @@ database. On a new HOPE database, the migration output ends with:
 
 ```text
 Applied 008_customer_product_delete_checks.sql
+Applied 009_employee_current_assignment.sql
 Applied 013_hr_query_indexes.sql
-Migrations complete. Applied 9 migration(s).
+Migrations complete. Applied 10 migration(s).
 ```
 
-The count above is for a checkout with migrations 001-008 and 013. The
-dependent Sprint 3 migrations 009-012, when merged, are applied in filename
-order before 013.
+The count above is for a checkout with migrations 001-009 and 013. If the
+separately reviewed legacy Department mutation is needed, it is maintained at
+`supabase/migration/dev09_department_actor_mutations.sql`; it is not part of
+the standalone HOPE migration stream and must only be applied to a database
+whose legacy Department schema and triggers match its preflight.
 
 For the application stream, configure `DB_NAME` for its separate database and
 use `npm run db:application:status` and `npm run db:application:migrate`.
@@ -222,14 +226,15 @@ applied  005_customer_product_active_views.sql
 applied  006_customers_products_access.sql
 applied  007_customer_product_validation.sql
 applied  008_customer_product_delete_checks.sql
+applied  009_employee_current_assignment.sql
 applied 013_hr_query_indexes.sql
 Status complete. 0 pending.
 ```
 
-On a fresh database with all Sprint 3 migration files present, migrations
-009-012 apply before 013. If 013 has already been applied before those files
-are merged, the runner will apply the newly available migrations afterward;
-review that integration order before promoting the database.
+On a fresh database with all Sprint 3 database migrations present, migrations
+009-013 apply in filename order. If 013 has already been applied before 010-012
+are merged, the runner applies newly available migrations afterward; review
+the combined migration order before promoting that database.
 
 `db:hope:verify` prints `PASS` lines for the guide fixture and role-based view
 checks. Expected key values: C-001..C-005 and P-001..P-005 are present; C-004
