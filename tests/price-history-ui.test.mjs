@@ -106,6 +106,7 @@ test("Price History UI lists records and completes add, edit, and soft-delete fl
   document.defaultView.confirm = () => true;
 
   assert.equal(document.querySelector('[role="dialog"] h2').textContent, "Price History — PC0001");
+  assert.ok(document.querySelector(".customer-modal-backdrop"));
   assert.equal(
     document.querySelector(".customer-dialog-subtitle").textContent,
     "Gaming PC · Unit: pc",
@@ -119,6 +120,7 @@ test("Price History UI lists records and completes add, edit, and soft-delete fl
   const addButton = [...document.querySelectorAll("button")]
     .find((button) => button.textContent.includes("Add Price"));
   await act(async () => addButton.click());
+  assert.ok(document.querySelector(".price-history-editor"));
   const dateInput = document.querySelector('input[type="date"]');
   const priceInput = document.querySelector('input[type="number"]');
   await act(async () => changeInput(dateInput, "2030-01-15"));
