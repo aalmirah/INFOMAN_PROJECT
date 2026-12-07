@@ -35,15 +35,26 @@ const salesDetails = [
   { transno: "TR0002", prodcode: "AK0001", qty: 1, unitprice: "12" },
 ];
 
+function philippineDate(date = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 function setup({
   role = "user",
   authorized = true,
   queryError = false,
   grantedRights = [],
   actorName = "Verified User",
+  priceHistory = prices,
 } = {}) {
   const rows = products.map((product) => ({ ...product }));
-  const priceRows = prices.map((price) => ({ ...price }));
+  const priceRows = priceHistory.map((price) => ({ ...price }));
   const salesDetailRows = salesDetails.map((detail) => ({ ...detail }));
   const calls = {
     table: null,
@@ -243,11 +254,33 @@ test("regular product API is active-only and omits status and stamp", async () =
   assert.ok(calls.filters.some(([column, value]) => column === "is_deleted" && value === false));
   assert.deepEqual(
     calls.lteFilters.filter(([column]) => column === "effdate"),
-    [["effdate", new Date().toISOString().slice(0, 10)]],
+    [["effdate", philippineDate()]],
   );
   assert.deepEqual(
     calls.orders.filter(({ table }) => table === "pricehist").map(({ column, ascending }) => [column, ascending]),
     [["prodcode", true], ["effdate", false]],
+  );
+});
+
+test("current price uses the Philippine date across the UTC date boundary", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: new Date("2025-01-01T16:30:00.000Z"),
+  });
+  const { GET, calls } = setup({
+    priceHistory: [
+      { prodcode: "PC0001", effdate: "2025-01-01", unitprice: "10", is_deleted: false },
+      { prodcode: "PC0001", effdate: "2025-01-02", unitprice: "20", is_deleted: false },
+      { prodcode: "PC0001", effdate: "2025-01-03", unitprice: "30", is_deleted: false },
+    ],
+  });
+  const response = await GET(new Request("http://localhost/api/products"));
+  const body = await response.json();
+
+  assert.equal(body.products.find((row) => row.prodcode === "PC0001").currentPrice, 20);
+  assert.deepEqual(
+    calls.lteFilters.filter(([column]) => column === "effdate"),
+    [["effdate", "2025-01-02"]],
   );
 });
 

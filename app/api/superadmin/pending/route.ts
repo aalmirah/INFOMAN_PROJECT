@@ -1,8 +1,8 @@
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getSuperadminActor } from "@/lib/auth/superadmin";
+import { getUserManagementActor } from "@/lib/auth/user-management";
 
 export async function GET(): Promise<Response> {
-  const result = await getSuperadminActor();
+  const result = await getUserManagementActor();
   if (!result.actor) {
     return Response.json({ error: result.error }, { status: result.status });
   }

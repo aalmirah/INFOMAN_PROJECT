@@ -310,7 +310,8 @@ export default function PriceHistoryDialog({
   }
 
   return (
-    <div className="customer-modal-overlay">
+    <div className="customer-modal-layer">
+      <div aria-hidden="true" className="customer-modal-backdrop" />
       <section
         aria-labelledby="price-history-title"
         aria-modal="true"
@@ -370,13 +371,14 @@ export default function PriceHistoryDialog({
           </div>
 
           {editor && (
-            <form onSubmit={(event) => void submitPrice(event)}>
+            <form className="price-history-editor" onSubmit={(event) => void submitPrice(event)}>
               <label className="customer-form-field">
                 <span>Effective Date</span>
                 <input
                   onChange={(event) =>
                     setEditor((current) => current && ({ ...current, effdate: event.target.value }))
                   }
+                  placeholder="Select effective date"
                   required
                   type="date"
                   value={editor.effdate}
@@ -391,6 +393,7 @@ export default function PriceHistoryDialog({
                   onChange={(event) =>
                     setEditor((current) => current && ({ ...current, unitprice: event.target.value }))
                   }
+                  placeholder="Enter unit price"
                   required
                   step="0.01"
                   type="number"
