@@ -298,13 +298,15 @@ test("Admin can manage Users only; the last Superadmin cannot be blocked", async
   const user = setupPatch("admin", profile(targetId, "user"));
   assert.equal((await user.patch({ firstName: "Updated", lastName: "Name" })).status, 200);
 
-  const adminTarget = profile(targetId, "user");
-  const adminRoleEdit = setupPatch("admin", adminTarget);
-  const forbiddenRole = await adminRoleEdit.patch(
-    fullEdit(adminTarget, { role: "admin" }),
-  );
-  assert.equal(forbiddenRole.status, 403);
-  assert.equal(adminRoleEdit.calls.some((call) => call.update), false);
+  for (const role of ["admin", "superadmin"]) {
+    const adminTarget = profile(targetId, "user");
+    const adminRoleEdit = setupPatch("admin", adminTarget);
+    const forbiddenRole = await adminRoleEdit.patch(
+      fullEdit(adminTarget, { role }),
+    );
+    assert.equal(forbiddenRole.status, 403);
+    assert.equal(adminRoleEdit.calls.some((call) => call.update), false);
+  }
 
   const last = setupPatch("superadmin", profile(targetId, "superadmin"), true);
   assert.equal((await last.patch({ isBlocked: true })).status, 409);

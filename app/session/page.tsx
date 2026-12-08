@@ -125,7 +125,7 @@ export default async function SessionPage() {
                 <strong>User Management</strong><small className="sr-only">Manage users</small>
               </Link>
             )}
-            {actor.role === "superadmin" && (
+            {canAccessModule(actor, rights, "SYSTEM_SETTINGS") && (
               <Link className="dashboard-quick-card" href="/system-settings" prefetch={false}>
                 <span className="dashboard-quick-icon dashboard-icon-neutral" aria-hidden="true">SS</span>
                 <strong>System Settings</strong><small className="sr-only">Open settings</small>
