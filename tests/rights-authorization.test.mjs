@@ -148,6 +148,41 @@ test("all 36 active database codes map to their specific DEV07 actions", async (
   }
 });
 
+test("Admin and Superadmin receive implicit access to all active operational rights", async () => {
+  for (const role of ["admin", "superadmin"]) {
+    const auth = setup({ role });
+    for (const [moduleCode, entries] of Object.entries(catalogue)) {
+      assert.equal(
+        (await auth.authorizeModule(moduleCode)).allowed,
+        true,
+        `${role} must access ${moduleCode}`,
+      );
+      for (const right of Object.keys(entries)) {
+        assert.equal(
+          (await auth.authorizeRight(right)).allowed,
+          true,
+          `${role} must have ${right} without individual grants`,
+        );
+      }
+    }
+  }
+});
+
+test("System Settings is Superadmin-only and excluded from Admin's implicit access", async () => {
+  const admin = setup({ role: "admin" });
+  for (const moduleCode of Object.keys(catalogue)) {
+    assert.equal((await admin.authorizeModule(moduleCode)).allowed, true);
+  }
+  assert.equal((await admin.authorizeModule("SYSTEM_SETTINGS")).status, 403);
+
+  const superadmin = setup({ role: "superadmin" });
+  assert.equal((await superadmin.authorizeModule("SYSTEM_SETTINGS")).allowed, true);
+
+  const user = setup({ granted: ["CUSTOMER_ACCESS"] });
+  assert.equal((await user.authorizeModule("CUSTOMER")).allowed, true);
+  assert.equal((await user.authorizeModule("SYSTEM_SETTINGS")).status, 403);
+});
+
 test("missing and inactive rights fail closed", async () => {
   assert.equal((await setup().authorizeRight("customers.view")).status, 403);
   assert.equal((await setup({ granted: ["CUSTOMER_ADD"], inactiveRight: "CUSTOMER_ADD" }).authorizeRight("customers.add")).status, 403);
@@ -207,7 +242,7 @@ test("Module Access grants module-only access while actions remain independent",
   }
 
   assert.equal((await setup({ role: "admin" }).authorizeModule("CUSTOMER")).allowed, true);
-  assert.equal((await setup({ role: "admin" }).authorizeRight("customers.add")).status, 403);
+  assert.equal((await setup({ role: "admin" }).authorizeRight("customers.add")).allowed, true);
 });
 
 test("authentication, profile, ERP link, and role are checked before authorization", async () => {

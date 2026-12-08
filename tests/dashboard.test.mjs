@@ -32,9 +32,15 @@ function setup(role, rights = [], counts = {}) {
   const actor = { authUserId: "id", erpUserId: 7, role, name: "Test User" };
   const permissions = {
     canAccessModule: (currentActor, list, code) =>
-      currentActor.role !== "user" || list.some((right) => right.module === code),
+      code === "SYSTEM_SETTINGS"
+        ? currentActor.role === "superadmin"
+        : currentActor.role !== "user" || list.some((right) => right.module === code),
     authorizeModule: async (code) =>
-      actor.role !== "user" || rights.some((right) => right.module === code)
+      code === "SYSTEM_SETTINGS"
+        ? actor.role === "superadmin"
+          ? { allowed: true, actor, rights }
+          : { allowed: false, status: 403, error: "Denied" }
+        : actor.role !== "user" || rights.some((right) => right.module === code)
         ? { allowed: true, actor, rights }
         : { allowed: false, status: 403, error: "Denied" },
     hasGrantedRight: (list, code) => list.some((right) => right.code === code),
@@ -118,6 +124,15 @@ test("management links and functional module destinations follow roles", async (
     const navText = nodes(nav).filter((node) => typeof node === "string").join(" ");
     assert.equal(navText.includes("System Settings"), role === "superadmin");
   }
+});
+
+test("direct System Settings page access is limited to Superadmins", async () => {
+    const admin = setup("admin");
+    await assert.rejects(admin.settingsPage(), /redirect:\/no-access/);
+
+    const superadmin = setup("superadmin");
+    const tree = nodes(await superadmin.settingsPage());
+    assert.ok(tree.some((node) => node?.props?.href === "/user-management"));
 });
 
 test("statistics query only authorized tables and show empty and error states", async () => {

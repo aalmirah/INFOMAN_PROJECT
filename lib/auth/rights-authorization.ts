@@ -71,6 +71,7 @@ export type AuthorizedActor = {
   role: "user" | "admin" | "superadmin";
   name: string;
 };
+export type AuthorizationModuleCode = RightsModuleCode | "SYSTEM_SETTINGS";
 
 type Denied = { allowed: false; status: 401 | 403 | 503; error: string };
 type ActorResult = { allowed: true; actor: AuthorizedActor } | Denied;
@@ -241,11 +242,13 @@ export async function getGrantedRights(
 ): Promise<RightsResult> {
   try {
     const admin = getSupabaseAdminClient();
+    const hasImplicitOperationalRights =
+      actor.role === "admin" || actor.role === "superadmin";
 
     const [modulesResult, catalogueResult, grantsResult] = await Promise.all([
       admin.from("module").select("module_id, code").eq("status", "Active"),
       admin.from("rights").select("module_id, code, label").eq("status", "Active"),
-      actor.role === "superadmin"
+      hasImplicitOperationalRights
         ? Promise.resolve({ data: [], error: null })
         : admin
             .from("v_user_effective_rights")
@@ -302,7 +305,7 @@ export async function getGrantedRights(
         moduleCode &&
         typeof right.code === "string" &&
         typeof right.label === "string" &&
-        (actor.role === "superadmin" || granted.has(right.code))
+        (hasImplicitOperationalRights || granted.has(right.code))
       ) {
         rights.push({
           code: right.code,
@@ -322,8 +325,12 @@ export async function getGrantedRights(
 export function canAccessModule(
   actor: AuthorizedActor,
   rights: GrantedRight[],
-  moduleCode: RightsModuleCode,
+  moduleCode: AuthorizationModuleCode,
 ): boolean {
+  if (moduleCode === "SYSTEM_SETTINGS") {
+    return actor.role === "superadmin";
+  }
+
   if (actor.role !== "user") return true;
 
   return rights.some(
@@ -334,9 +341,12 @@ export function canAccessModule(
 }
 
 export async function authorizeModule(
-  moduleCode: RightsModuleCode,
+  moduleCode: AuthorizationModuleCode,
 ): Promise<ModuleResult> {
-  if (!isRightsModuleCode(moduleCode)) {
+  if (
+    moduleCode !== "SYSTEM_SETTINGS" &&
+    !isRightsModuleCode(moduleCode)
+  ) {
     return denied(403, "Invalid module.");
   }
 
