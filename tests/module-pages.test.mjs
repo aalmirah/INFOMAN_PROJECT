@@ -458,3 +458,19 @@ test(
     );
   },
 );
+
+test(
+  "Reports remains a permissions-only placeholder with no report API",
+  () => {
+    const reportPage = fs.readFileSync(
+      fileURLToPath(new URL("../app/reports/page.tsx", import.meta.url)),
+      "utf8",
+    );
+    const reportsApiDirectory = fileURLToPath(
+      new URL("../app/api/reports", import.meta.url),
+    );
+
+    assert.match(reportPage, /<ModulePage code="REPORTS" \/>/);
+    assert.equal(fs.existsSync(reportsApiDirectory), false);
+  },
+);
