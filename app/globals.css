@@ -2191,6 +2191,18 @@
   color: var(--color-text-secondary);
 }
 
+.employee-dialog {
+  width: min(100%, 46rem);
+}
+
+.employee-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.employee-form-full {
+  grid-column: 1 / -1;
+}
+
 .customer-dialog-actions {
   display: flex;
   gap: var(--space-2);
@@ -2224,6 +2236,16 @@
 .customer-dialog-actions button:disabled {
   cursor: wait;
   opacity: 0.7;
+}
+
+@media (max-width: 40rem) {
+  .employee-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .employee-form-full {
+    grid-column: auto;
+  }
 }
 
 .customer-confirmation-header {

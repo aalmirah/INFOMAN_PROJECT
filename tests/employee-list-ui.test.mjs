@@ -14,6 +14,10 @@ const source = fs.readFileSync(
   fileURLToPath(new URL("../components/human-resources/employee-management.tsx", import.meta.url)),
   "utf8",
 );
+const validationSource = fs.readFileSync(
+  fileURLToPath(new URL("../lib/human-resources/employee-validation.ts", import.meta.url)),
+  "utf8",
+);
 const stylesheet = fs.readFileSync(
   fileURLToPath(new URL("../app/globals.css", import.meta.url)),
   "utf8",
@@ -25,10 +29,20 @@ const compiled = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2017,
   },
 }).outputText;
+const validationCompiled = ts.transpileModule(validationSource, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2017,
+  },
+}).outputText;
+const validationExports = {};
+vm.runInThisContext(`(function(exports) { ${validationCompiled}\n})`)(validationExports);
 const exports = {};
 vm.runInThisContext(`(function(exports, require) { ${compiled}\n})`)(
   exports,
-  require,
+  (name) => name === "@/lib/human-resources/employee-validation"
+    ? validationExports
+    : require(name),
 );
 const EmployeeManagement = exports.default;
 
@@ -43,15 +57,22 @@ async function setup(t, role, rows = adminRows) {
   });
   const oldWindow = globalThis.window;
   const oldDocument = globalThis.document;
+  const oldHTMLElement = globalThis.HTMLElement;
   const oldFetch = globalThis.fetch;
   const oldActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
+  globalThis.HTMLElement = dom.window.HTMLElement;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const employeeRequests = [];
   const style = dom.window.document.createElement("style");
   style.textContent = stylesheet;
   dom.window.document.head.append(style);
-  globalThis.fetch = async (input) => {
+  globalThis.fetch = async (input, options = {}) => {
+    if (options.method) {
+      employeeRequests.push({ url: String(input), ...options });
+      return Response.json({ success: true });
+    }
     const url = new URL(input, "http://localhost");
     const status = url.searchParams.get("status") ?? (role === "user" ? "active" : "all");
     const search = (url.searchParams.get("search") ?? "").toLowerCase();
@@ -93,7 +114,11 @@ async function setup(t, role, rows = adminRows) {
           active: rows.filter((row) => !row.is_deleted).length,
           inactive: rows.filter((row) => row.is_deleted).length,
         },
-      permissions: { showAdminColumns: role !== "user" },
+      permissions: {
+        showAdminColumns: role !== "user",
+        canAdd: role !== "user",
+        canEdit: role !== "user",
+      },
     });
   };
   const root = createRoot(dom.window.document.querySelector("main"));
@@ -102,14 +127,16 @@ async function setup(t, role, rows = adminRows) {
     dom.window.close();
     globalThis.window = oldWindow;
     globalThis.document = oldDocument;
+    globalThis.HTMLElement = oldHTMLElement;
     globalThis.fetch = oldFetch;
     globalThis.IS_REACT_ACT_ENVIRONMENT = oldActEnvironment;
   });
   await act(async () => root.render(React.createElement(EmployeeManagement)));
+  dom.window.document.employeeRequests = employeeRequests;
   return dom.window.document;
 }
 
-test("Employee UI renders admin columns, status controls, and blank actions", async (t) => {
+test("Employee UI renders admin columns, status controls, and permitted actions", async (t) => {
   const document = await setup(t, "admin");
   assert.deepEqual(
     [...document.querySelectorAll("thead th")].map((th) => th.textContent),
@@ -124,8 +151,12 @@ test("Employee UI renders admin columns, status controls, and blank actions", as
       .map((badge) => badge.textContent),
     ["Active", "Inactive"],
   );
-  assert.equal(document.querySelector("tbody tr td:last-child").textContent.includes("Edit"), false);
+  assert.equal(document.querySelector("tbody tr td:last-child").textContent.includes("Edit"), true);
+  assert.equal(document.querySelector("tbody tr:last-child td:last-child").textContent.includes("Edit"), false);
   assert.equal(document.querySelector("tbody tr td:last-child").textContent.includes("Delete"), false);
+  assert.ok([...document.querySelectorAll("button")].some((button) =>
+    button.textContent.includes("Add Employee"),
+  ));
   assert.equal(
     document.defaultView.getComputedStyle(document.querySelector(".employee-empno-value")).color,
     "rgb(61, 117, 132)",
@@ -165,6 +196,12 @@ test("Employee UI omits admin-only columns and status controls for regular users
   assert.ok(actionCell.querySelector(".department-row-actions"));
   assert.equal(actionCell.querySelector(".department-row-actions").childElementCount, 0);
   assert.equal(
+    [...document.querySelectorAll("button")].some((button) =>
+      button.textContent.includes("Add Employee"),
+    ),
+    false,
+  );
+  assert.equal(
     document.defaultView.getComputedStyle(document.querySelector(".employee-lastname-value")).color,
     document.defaultView.getComputedStyle(
       document.querySelector('tbody td[data-label="Last Name"]'),
@@ -177,6 +214,63 @@ test("Employee UI omits admin-only columns and status controls for regular users
   assert.ok([...document.querySelectorAll(".employee-date-value")].every((value) =>
     document.defaultView.getComputedStyle(value).whiteSpace === "nowrap",
   ));
+});
+
+test("Employee Add and Edit forms follow the wireframe and omit system-managed fields", async (t) => {
+  const document = await setup(t, "admin");
+  const addButton = [...document.querySelectorAll("button")]
+    .find((button) => button.textContent.includes("Add Employee"));
+  assert.ok(addButton.classList.contains("customer-add-button"));
+  await act(async () => {
+    addButton.click();
+  });
+  let dialog = document.querySelector('[role="dialog"]');
+  assert.ok(document.querySelector(".customer-modal-layer"));
+  assert.equal(document.querySelector(".customer-modal-overlay"), null);
+  assert.match(
+    stylesheet,
+    /\.customer-modal-backdrop\s*\{[^}]*backdrop-filter:\s*blur\(5px\);/,
+  );
+  assert.equal(dialog.querySelector("h2").textContent, "Add Employee");
+  assert.deepEqual(
+    [...dialog.querySelectorAll("label span")].map((label) => label.textContent),
+    [
+      "Employee No.",
+      "Gender",
+      "First Name",
+      "Last Name",
+      "Birth Date",
+      "Hire Date",
+      "Separation Date (optional)",
+    ],
+  );
+  assert.equal(dialog.querySelector('[name="empno"]').readOnly, false);
+  assert.equal(dialog.querySelector('[name="empno"]').placeholder, "e.g. 12345");
+  assert.equal(dialog.querySelector('[name="gender"] option[value="F"]').textContent, "Female");
+  assert.equal(dialog.querySelector('[name="gender"] option[value="M"]').textContent, "Male");
+  assert.equal(dialog.querySelector('[name="firstname"]').placeholder, "e.g. Maria");
+  assert.equal(dialog.querySelector('[name="lastname"]').placeholder, "e.g. Santos");
+  assert.equal(dialog.querySelector('[name="birthdate"]').placeholder, "YYYY-MM-DD");
+  assert.equal(dialog.querySelector('[name="hiredate"]').placeholder, "YYYY-MM-DD");
+  assert.equal(dialog.querySelector('[name="sepdate"]').placeholder, "YYYY-MM-DD");
+  assert.equal(dialog.querySelector('[name="status"]'), null);
+  assert.equal(dialog.querySelector('[name="stamp"]'), null);
+  assert.equal(dialog.querySelector('[name="actor"]'), null);
+
+  await act(async () => {
+    document.querySelector('[aria-label="Close employee form"]').click();
+    document.querySelector('[aria-label="Edit employee E-001"]').click();
+  });
+  dialog = document.querySelector('[role="dialog"]');
+  assert.equal(dialog.querySelector("h2").textContent, "Edit Employee");
+  assert.equal(dialog.querySelector('[name="empno"]').readOnly, true);
+  assert.equal(dialog.querySelector('[name="empno"]').value, "E-001");
+  assert.equal(dialog.querySelector('[name="firstname"]').value, "Maria");
+  assert.equal(dialog.querySelector('[name="lastname"]').value, "Santos");
+  assert.equal(dialog.querySelector('[name="empno"]').getAttribute("placeholder"), null);
+  assert.equal(dialog.querySelector('[name="status"]'), null);
+  assert.equal(dialog.querySelector('[name="stamp"]'), null);
+  assert.equal(dialog.querySelector('[name="actor"]'), null);
 });
 
 test("Employee UI displays an em dash for null, empty, and unavailable separation dates", async (t) => {

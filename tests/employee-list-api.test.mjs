@@ -35,6 +35,24 @@ function setup(role = "admin", authorized = true) {
           ? { allowed: true, actor, rights: [] }
           : denial;
       },
+      hasGrantedRight: () => false,
+    },
+    "@/lib/user-management/request": {
+      isSameOriginRequest: () => true,
+      readJsonRequestBody: async () => null,
+    },
+    "@/lib/human-resources/employee-validation": {
+      parseEmployeeFields() {
+        throw new Error("Employee mutation parsing is not used by GET.");
+      },
+      validateEmployeeForm() {
+        throw new Error("Employee mutation validation is not used by GET.");
+      },
+    },
+    "@/lib/human-resources/employee-mutation-authorization": {
+      authorizeEmployeeMutation() {
+        throw new Error("Employee mutation authorization is not used by GET.");
+      },
     },
     "@/lib/supabase/admin": {
       getSupabaseAdminClient: () => ({
@@ -153,6 +171,8 @@ test("Regular users always receive active employees regardless of requested stat
   assert.equal(activePayload.status, "active");
   assert.equal(activePayload.statusCounts, null);
   assert.equal(activePayload.permissions.showAdminColumns, false);
+  assert.equal(activePayload.permissions.canAdd, false);
+  assert.equal(activePayload.permissions.canEdit, false);
   assert.ok(active.calls.filters.some(([column, value]) => column === "is_deleted" && value === false));
   assert.ok(active.calls.selects.includes("empno,lastname,firstname,gender,birthdate,hiredate,sepdate"));
 
