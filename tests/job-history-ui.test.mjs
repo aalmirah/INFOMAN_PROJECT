@@ -99,6 +99,7 @@ async function setup(t, {
   style.textContent = stylesheet;
   dom.window.document.head.append(style);
   const requests = [];
+  const storedRecords = records.map((record) => ({ ...record }));
   let loadFailuresRemaining = loadFailureCount;
   globalThis.fetch = async (input, options = {}) => {
     const request = { url: String(input), ...options };
@@ -115,7 +116,33 @@ async function setup(t, {
         loadFailuresRemaining -= 1;
         return Response.json({ error: "History unavailable." }, { status: 503 });
       }
-      return Response.json({ jobHistory: records });
+      return Response.json({ jobHistory: storedRecords });
+    }
+    if (options.method === "PATCH" && options.body) {
+      const body = JSON.parse(options.body);
+      if (body.action === "restore") {
+        const path = url.pathname.split("/");
+        const jobcode = decodeURIComponent(path.at(-2));
+        const effdate = decodeURIComponent(path.at(-1));
+        const record = storedRecords.find((row) =>
+          row.jobcode === jobcode && row.effdate === effdate,
+        );
+        if (record) {
+          record.status = "Active";
+          record.stamp = "RESTORE HR Admin 2026-01-03";
+        }
+      }
+    } else if (options.method === "DELETE") {
+      const path = url.pathname.split("/");
+      const jobcode = decodeURIComponent(path.at(-2));
+      const effdate = decodeURIComponent(path.at(-1));
+      const record = storedRecords.find((row) =>
+        row.jobcode === jobcode && row.effdate === effdate,
+      );
+      if (record) {
+        record.status = "Inactive";
+        record.stamp = "DELETE HR Admin 2026-01-03";
+      }
     }
     return Response.json({ success: true });
   };
@@ -137,7 +164,7 @@ async function setup(t, {
       onClose() {},
     }),
   ));
-  return { document: dom.window.document, requests };
+  return { document: dom.window.document, requests, storedRecords };
 }
 
 async function setInputValue(input, value) {
@@ -254,6 +281,7 @@ test("admins see deleted rows shaded with status and stamp, but deleted and futu
     ["Eff Date", "Job", "Department", "Salary", "Status", "Stamp", "Actions"],
   );
   assert.equal(document.querySelectorAll("tbody tr").length, 3);
+  assert.equal(document.querySelectorAll('tbody tr [aria-label^="Restore Job History"]').length, 0);
   const toolbar = document.querySelector(".job-history-toolbar");
   const controls = document.querySelector(".job-history-controls");
   assert.equal(document.defaultView.getComputedStyle(toolbar).alignItems, "flex-start");
@@ -294,7 +322,8 @@ test("admins see deleted rows shaded with status and stamp, but deleted and futu
   assert.ok(deletedRow.classList.contains("customer-row--inactive"));
   assert.equal(deletedRow.querySelector('[data-label="Status"]').textContent.includes("Inactive"), true);
   assert.equal(deletedRow.querySelector('[data-label="Stamp"]').textContent.includes("DELETE HR Admin"), true);
-  assert.equal(deletedRow.querySelectorAll("button").length, 0);
+  assert.equal(deletedRow.querySelectorAll("button").length, 1);
+  assert.ok(deletedRow.querySelector('[aria-label="Restore Job History DEL1 effective 2026-01-01"]'));
   assert.equal(deletedRow.querySelector(".job-history-record-marker"), null);
   await act(async () => {
     [...document.querySelectorAll('[role="tab"]')]
@@ -306,6 +335,61 @@ test("admins see deleted rows shaded with status and stamp, but deleted and futu
       .find((row) => row.textContent.includes("FUT1"))
       .querySelector(".is-future").textContent,
     "Future",
+  );
+});
+
+test("admins can restore inactive records after confirmation and see them in active history", async (t) => {
+  const deletedRecord = {
+    empno: "E-001",
+    jobcode: "DEL1",
+    deptcode: "D04",
+    effdate: "2026-01-01",
+    salary: 80000,
+    status: "Inactive",
+    stamp: "DELETE HR Admin 2026-01-02",
+  };
+  const { document, requests, storedRecords } = await setup(t, {
+    records: [...activeAdminRecords, deletedRecord],
+  });
+  await act(async () => {
+    [...document.querySelectorAll('[role="tab"]')]
+      .find((button) => button.textContent.includes("Inactive"))
+      .click();
+  });
+
+  const restore = document.querySelector(
+    '[aria-label="Restore Job History DEL1 effective 2026-01-01"]',
+  );
+  assert.ok(restore);
+  await act(async () => restore.click());
+  assert.match(document.querySelector('[role="alertdialog"]').textContent, /Restore the Job History record/);
+  await act(async () => {
+    document.querySelector('[role="alertdialog"] .customer-dialog-cancel').click();
+  });
+  assert.equal(requests.filter((request) => request.method === "PATCH").length, 0);
+
+  await act(async () => {
+    document.querySelector(
+      '[aria-label="Restore Job History DEL1 effective 2026-01-01"]',
+    ).click();
+  });
+  await act(async () => {
+    document.querySelector('[role="alertdialog"] button.button-primary').click();
+  });
+
+  const restoreRequest = requests.find((request) => request.method === "PATCH");
+  assert.equal(
+    restoreRequest.url,
+    "/api/employees/E-001/job-history/DEL1/2026-01-01",
+  );
+  assert.deepEqual(JSON.parse(restoreRequest.body), { action: "restore" });
+  assert.equal(storedRecords.find((record) => record.jobcode === "DEL1").status, "Active");
+  assert.equal(historyGetCount(requests), 2);
+  assert.match(document.querySelector(".job-history-success").textContent, /restored successfully/);
+  assert.ok([...document.querySelectorAll("tbody tr")].some((row) => row.textContent.includes("DEL1")));
+  assert.equal(
+    document.querySelector('[aria-label="Restore Job History DEL1 effective 2026-01-01"]'),
+    null,
   );
 });
 

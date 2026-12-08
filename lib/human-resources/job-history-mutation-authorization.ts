@@ -12,12 +12,17 @@ export type JobHistoryMutationActor =
   | { allowed: true; name: string }
   | { allowed: false; error: string; status: number };
 
+type MutationAuthorizationOptions = {
+  adminsOnly?: boolean;
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export async function authorizeJobHistoryMutation(
   right: JobHistoryMutationRight,
+  options: MutationAuthorizationOptions = {},
 ): Promise<JobHistoryMutationActor> {
   const authorization = await authorizeRight(right);
   if (!authorization.allowed) {
@@ -25,6 +30,17 @@ export async function authorizeJobHistoryMutation(
       allowed: false,
       error: authorization.error,
       status: authorization.status,
+    };
+  }
+  if (
+    options.adminsOnly &&
+    authorization.actor.role !== "admin" &&
+    authorization.actor.role !== "superadmin"
+  ) {
+    return {
+      allowed: false,
+      error: "Only Admins and Superadmins can restore Job History.",
+      status: 403,
     };
   }
 

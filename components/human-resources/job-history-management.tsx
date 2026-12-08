@@ -41,6 +41,11 @@ type FormMode =
   | { action: "add" }
   | { action: "edit"; source: JobHistoryRecord };
 
+type PendingHistoryAction = {
+  action: "delete" | "restore";
+  record: JobHistoryRecord;
+};
+
 const EMPTY_FORM: HistoryForm = {
   jobcode: "",
   deptcode: "",
@@ -214,7 +219,7 @@ export default function JobHistoryManagement({
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [formMode, setFormMode] = useState<FormMode | null>(null);
   const [form, setForm] = useState<HistoryForm>(EMPTY_FORM);
-  const [pendingDelete, setPendingDelete] = useState<JobHistoryRecord | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingHistoryAction | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [retryKey, setRetryKey] = useState(0);
@@ -222,7 +227,7 @@ export default function JobHistoryManagement({
   const [status, setStatus] = useState<"active" | "inactive" | "all">("active");
   const modalRef = useRef<HTMLElement | null>(null);
   const formModalRef = useRef<HTMLElement | null>(null);
-  const deleteModalRef = useRef<HTMLElement | null>(null);
+  const confirmationModalRef = useRef<HTMLElement | null>(null);
   const savingRef = useRef(false);
 
   const today = getPhilippineCurrentDate();
@@ -256,6 +261,7 @@ export default function JobHistoryManagement({
     4 +
     (permissions.showAdminColumns ? 2 : 0) +
     (permissions.canEdit || permissions.canDelete ? 1 : 0);
+  const canRestore = permissions.showAdminColumns && permissions.canDelete;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -363,8 +369,8 @@ export default function JobHistoryManagement({
   }, [employee.empno, referenceRetryKey]);
 
   useEffect(() => {
-    const modal = pendingDelete
-      ? deleteModalRef.current
+    const modal = pendingAction
+      ? confirmationModalRef.current
       : formMode
         ? formModalRef.current
         : modalRef.current;
@@ -386,7 +392,7 @@ export default function JobHistoryManagement({
       if (event.key === "Escape") {
         event.preventDefault();
         if (savingRef.current) return;
-        if (pendingDelete) setPendingDelete(null);
+        if (pendingAction) setPendingAction(null);
         else if (formMode) setFormMode(null);
         else onClose();
         return;
@@ -418,7 +424,7 @@ export default function JobHistoryManagement({
       document.removeEventListener("keydown", keepFocusInModal);
       if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
-  }, [formMode, onClose, pendingDelete]);
+  }, [formMode, onClose, pendingAction]);
 
   function closeForm() {
     if (savingRef.current) return;
@@ -548,38 +554,70 @@ export default function JobHistoryManagement({
     }
     setActionError(null);
     setActionSuccess(null);
-    setPendingDelete(record);
+    setPendingAction({ action: "delete", record });
   }
 
-  async function deleteHistoryRecord() {
-    const record = pendingDelete;
-    if (!record || savingRef.current || !permissions.canDelete) return;
+  function openRestoreConfirmation(record: JobHistoryRecord) {
+    if (
+      !canRestore ||
+      record.status !== "Inactive" ||
+      savingRef.current
+    ) {
+      return;
+    }
+    setActionError(null);
+    setActionSuccess(null);
+    setPendingAction({ action: "restore", record });
+  }
+
+  async function confirmHistoryAction() {
+    const pending = pendingAction;
+    if (!pending || savingRef.current) return;
+    if (
+      pending.action === "delete"
+        ? !permissions.canDelete
+        : !canRestore
+    ) {
+      return;
+    }
 
     savingRef.current = true;
     setIsSaving(true);
-    setPendingDelete(null);
+    setPendingAction(null);
     setActionError(null);
     setActionSuccess(null);
     try {
       const endpoint =
-        `/api/employees/${encodeURIComponent(employee.empno)}/job-history/${encodeURIComponent(record.jobcode)}/${encodeURIComponent(record.effdate)}`;
-      const response = await fetch(endpoint, { method: "DELETE" });
+        `/api/employees/${encodeURIComponent(employee.empno)}/job-history/${encodeURIComponent(pending.record.jobcode)}/${encodeURIComponent(pending.record.effdate)}`;
+      const response = await fetch(endpoint, pending.action === "restore"
+        ? {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "restore" }),
+        }
+        : { method: "DELETE" });
       const payload = await readJsonResponse(response);
       if (!response.ok) {
         throw new Error(
-          getErrorMessage(payload) ?? "Could not delete Job History. Please try again.",
+          getErrorMessage(payload) ??
+            `Could not ${pending.action} Job History. Please try again.`,
         );
       }
       if (!isRecord(payload) || payload.success !== true) {
-        throw new Error("The Job History delete response was invalid.");
+        throw new Error(`The Job History ${pending.action} response was invalid.`);
       }
-      setActionSuccess("Job History record deleted successfully.");
+      if (pending.action === "restore") setStatus("active");
+      setActionSuccess(
+        pending.action === "restore"
+          ? "Job History record restored successfully."
+          : "Job History record deleted successfully.",
+      );
       setRefreshKey((current) => current + 1);
     } catch (error) {
       setActionError(
         error instanceof Error
           ? error.message
-          : "Could not delete Job History. Please try again.",
+          : `Could not ${pending.action} Job History. Please try again.`,
       );
     } finally {
       savingRef.current = false;
@@ -597,7 +635,7 @@ export default function JobHistoryManagement({
       className="customer-modal-layer job-history-modal-layer"
       onMouseDown={(event) => {
         if (event.target !== event.currentTarget || savingRef.current) return;
-        if (pendingDelete) setPendingDelete(null);
+        if (pendingAction) setPendingAction(null);
         else if (formMode) closeForm();
         else closeDialog();
       }}
@@ -607,7 +645,7 @@ export default function JobHistoryManagement({
         aria-labelledby="job-history-dialog-title"
         aria-modal="true"
         aria-busy={isLoading || isSaving}
-        aria-hidden={Boolean(formMode || pendingDelete)}
+        aria-hidden={Boolean(formMode || pendingAction)}
         className="customer-dialog job-history-dialog"
         ref={modalRef}
         role="dialog"
@@ -675,7 +713,7 @@ export default function JobHistoryManagement({
           </div>
 
           {actionSuccess && <p className="job-history-success" role="status">{actionSuccess}</p>}
-          {actionError && !formMode && !pendingDelete && (
+          {actionError && !formMode && !pendingAction && (
             <p className="um-error" role="alert">{actionError}</p>
           )}
           {isLoadingReferences && (
@@ -829,7 +867,18 @@ export default function JobHistoryManagement({
                                   Delete
                                 </button>
                               )}
-                              {!active && <span>—</span>}
+                              {!active && canRestore && (
+                                <button
+                                  aria-label={`Restore Job History ${record.jobcode} effective ${record.effdate}`}
+                                  className="customer-action-button"
+                                  disabled={isSaving}
+                                  onClick={() => openRestoreConfirmation(record)}
+                                  type="button"
+                                >
+                                  Restore
+                                </button>
+                              )}
+                              {!active && !canRestore && <span>—</span>}
                             </div>
                           </td>
                         )}
@@ -987,44 +1036,56 @@ export default function JobHistoryManagement({
         </div>
       )}
 
-      {pendingDelete && (
+      {pendingAction && (
         <div className="customer-modal-layer job-history-confirmation-layer">
           <div
             aria-hidden="true"
             className="customer-modal-backdrop"
-            onMouseDown={() => setPendingDelete(null)}
+            onMouseDown={() => setPendingAction(null)}
           />
           <section
             aria-labelledby="job-history-confirm-title"
             aria-modal="true"
             className="customer-dialog customer-confirmation-dialog department-dialog"
-            ref={deleteModalRef}
+            ref={confirmationModalRef}
             role="alertdialog"
           >
             <div className="customer-dialog-header">
-              <h2 id="job-history-confirm-title">Confirm Delete</h2>
+              <h2 id="job-history-confirm-title">
+                Confirm {pendingAction.action === "restore" ? "Restore" : "Delete"}
+              </h2>
             </div>
             <p className="customer-confirmation-message">
-              Soft-delete the Job History record for {employee.empno}, Job Code{" "}
-              {pendingDelete.jobcode}, effective {pendingDelete.effdate}? The record and its
-              relationships will be retained.
+              {pendingAction.action === "restore"
+                ? "Restore the Job History record"
+                : "Soft-delete the Job History record"}{" "}
+              for {employee.empno}, Job Code {pendingAction.record.jobcode}, effective{" "}
+              {pendingAction.record.effdate}? The record and its relationships will be retained.
             </p>
             <div className="customer-dialog-actions department-dialog-actions">
               <button
                 className="customer-dialog-cancel"
                 disabled={isSaving}
-                onClick={() => setPendingDelete(null)}
+                onClick={() => setPendingAction(null)}
                 type="button"
               >
                 Cancel
               </button>
               <button
-                className="customer-confirm-button is-danger"
+                className={pendingAction.action === "restore"
+                  ? "button button-primary"
+                  : "customer-confirm-button is-danger"}
                 disabled={isSaving}
-                onClick={() => void deleteHistoryRecord()}
+                onClick={() => void confirmHistoryAction()}
                 type="button"
               >
-                {isSaving ? "Deleting..." : "Delete"}
+                {isSaving
+                  ? pendingAction.action === "restore"
+                    ? "Restoring..."
+                    : "Deleting..."
+                  : pendingAction.action === "restore"
+                    ? "Restore"
+                    : "Delete"}
               </button>
             </div>
           </section>

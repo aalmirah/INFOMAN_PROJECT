@@ -28,18 +28,22 @@ function errorResponse(error: string, status: number): Response {
 
 function mutationError(
   error: { code?: string } | null,
-  action: "edit" | "delete",
+  action: "edit" | "delete" | "restore",
 ): Response {
   console.error(`Job History ${action} failed.`, { code: error?.code });
   if (error?.code === "23505") {
     return errorResponse(
-      "An active Job History record already exists for this employee and effective date.",
+      action === "restore"
+        ? "Cannot restore this Job History record because an active record already exists for the same employee and effective date."
+        : "An active Job History record already exists for this employee and effective date.",
       409,
     );
   }
   if (error?.code === "PGRST202" || error?.code === "42883") {
     return errorResponse(
-      "Job History save service is not configured. Please contact an administrator.",
+      action === "restore"
+        ? "Job History restore service is not configured. Please contact an administrator."
+        : "Job History save service is not configured. Please contact an administrator.",
       503,
     );
   }
@@ -69,15 +73,23 @@ function validateSourceKeys(params: RouteParams): {
 }
 
 async function mutate(
-  action: "edit" | "delete",
+  action: "edit" | "delete" | "restore",
   keys: { empno: string; jobcode: string; effdate: string },
   actorName: string,
   input: JobHistoryInput | null,
 ): Promise<Response> {
   try {
-    const { data, error } = await getSupabaseAdminClient().rpc(
-      "mutate_jobhistory_with_actor",
-      {
+    const rpcName = action === "restore"
+      ? "restore_jobhistory_with_actor"
+      : "mutate_jobhistory_with_actor";
+    const rpcArgs = action === "restore"
+      ? {
+        p_empno: keys.empno,
+        p_source_jobcode: keys.jobcode,
+        p_source_effdate: keys.effdate,
+        p_actor_name: actorName,
+      }
+      : {
         p_action: action,
         p_empno: keys.empno,
         p_source_jobcode: keys.jobcode,
@@ -87,11 +99,16 @@ async function mutate(
         p_salary: input?.salary ?? null,
         p_deptcode: input?.deptcode ?? null,
         p_actor_name: actorName,
-      },
-    );
+      };
+    const { data, error } = await getSupabaseAdminClient().rpc(rpcName, rpcArgs);
     if (error) return mutationError(error, action);
     if (data === false) {
-      return errorResponse("Active Job History record not found.", 404);
+      return errorResponse(
+        action === "restore"
+          ? "Inactive Job History record not found."
+          : "Active Job History record not found.",
+        404,
+      );
     }
     if (data !== true) {
       console.error(`Job History ${action} RPC returned an invalid result.`);
@@ -115,6 +132,26 @@ export async function PATCH(
     return errorResponse("Job History update request origin is not allowed.", 403);
   }
 
+  const body = await readJsonRequestBody(request);
+  if (isRecord(body) && body.action === "restore") {
+    if (!hasOnlyFields(body, ["action"], ["action"])) {
+      return errorResponse("Invalid Job History restore fields.", 400);
+    }
+
+    const authorization = await authorizeJobHistoryMutation(
+      "hr.job_history_delete",
+      { adminsOnly: true },
+    );
+    if (!authorization.allowed) {
+      return errorResponse(authorization.error, authorization.status);
+    }
+
+    const keys = validateSourceKeys(await context.params);
+    if (!keys) return errorResponse("Enter valid Job History record keys.", 400);
+
+    return mutate("restore", keys, authorization.name, null);
+  }
+
   const authorization = await authorizeJobHistoryMutation("hr.job_history_edit");
   if (!authorization.allowed) {
     return errorResponse(authorization.error, authorization.status);
@@ -123,7 +160,6 @@ export async function PATCH(
   const keys = validateSourceKeys(await context.params);
   if (!keys) return errorResponse("Enter valid Job History record keys.", 400);
 
-  const body = await readJsonRequestBody(request);
   if (
     !isRecord(body) ||
     !hasOnlyFields(

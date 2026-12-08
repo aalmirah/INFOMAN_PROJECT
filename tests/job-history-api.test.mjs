@@ -197,7 +197,7 @@ function setup({
             const permitted = role === "admin" || role === "superadmin" ||
               grants.includes(right) || grants.includes(rights[right]);
             return authorized && permitted
-              ? { allowed: true, actor: { authUserId: actorId } }
+              ? { allowed: true, actor: { authUserId: actorId, role } }
               : {
                 allowed: false,
                 status: deniedStatus,
@@ -437,6 +437,94 @@ test("Regular User with Delete Job History permission invokes only soft-delete R
   assert.equal(calls.rpcs[0].args.p_effdate, null);
   assert.equal(calls.rpcs[0].args.p_salary, null);
   assert.equal(calls.rpcs[0].args.p_actor_name, "Maria Santos");
+});
+
+test("Admin and Superadmin restore using the verified actor RPC and original record keys", async () => {
+  for (const role of ["admin", "superadmin"]) {
+    const { recordRoute, calls } = setup({ role });
+    const response = await recordRoute.PATCH(
+      request(`/api/employees/${employeeNo}/job-history/CLK1/2020-01-01`, {
+        method: "PATCH",
+        body: { action: "restore" },
+      }),
+      context({ jobcode: "CLK1", effdate: "2020-01-01" }),
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(calls.rights[0], "hr.job_history_delete");
+    assert.equal(calls.profileLookups, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.rpcs[0])), {
+      name: "restore_jobhistory_with_actor",
+      args: {
+        p_empno: employeeNo,
+        p_source_jobcode: "CLK1",
+        p_source_effdate: "2020-01-01",
+        p_actor_name: "Maria Santos",
+      },
+    });
+  }
+});
+
+test("Regular Users cannot restore even with the Job History Delete right", async () => {
+  const { recordRoute, calls } = setup({
+    role: "user",
+    grants: ["JOBHISTORY_DELETE"],
+  });
+  const response = await recordRoute.PATCH(
+    request(`/api/employees/${employeeNo}/job-history/CLK1/2020-01-01`, {
+      method: "PATCH",
+      body: { action: "restore" },
+    }),
+    context({ jobcode: "CLK1", effdate: "2020-01-01" }),
+  );
+
+  assert.equal(response.status, 403);
+  assert.equal(calls.rights[0], "hr.job_history_delete");
+  assert.equal(calls.profileLookups, 0);
+  assert.equal(calls.rpcs.length, 0);
+});
+
+test("Restore rejects duplicate active Employee and Effective Date records", async () => {
+  const { recordRoute, calls } = setup({
+    role: "admin",
+    rpcResult: { data: null, error: { code: "23505" } },
+  });
+  const response = await recordRoute.PATCH(
+    request(`/api/employees/${employeeNo}/job-history/CLK1/2020-01-01`, {
+      method: "PATCH",
+      body: { action: "restore" },
+    }),
+    context({ jobcode: "CLK1", effdate: "2020-01-01" }),
+  );
+
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /already exists.*same employee and effective date/i);
+  assert.equal(calls.rpcs[0].name, "restore_jobhistory_with_actor");
+});
+
+test("Restore handles missing inactive records and unavailable RPC configuration", async () => {
+  const missing = setup({ role: "superadmin", rpcResult: { data: false, error: null } });
+  const missingResponse = await missing.recordRoute.PATCH(
+    request(`/api/employees/${employeeNo}/job-history/CLK1/2020-01-01`, {
+      method: "PATCH",
+      body: { action: "restore" },
+    }),
+    context({ jobcode: "CLK1", effdate: "2020-01-01" }),
+  );
+  assert.equal(missingResponse.status, 404);
+
+  const unavailable = setup({
+    role: "admin",
+    rpcResult: { data: null, error: { code: "PGRST202" } },
+  });
+  const unavailableResponse = await unavailable.recordRoute.PATCH(
+    request(`/api/employees/${employeeNo}/job-history/CLK1/2020-01-01`, {
+      method: "PATCH",
+      body: { action: "restore" },
+    }),
+    context({ jobcode: "CLK1", effdate: "2020-01-01" }),
+  );
+  assert.equal(unavailableResponse.status, 503);
 });
 
 test("Each mutation right is enforced before profile lookup or RPC access", async () => {
