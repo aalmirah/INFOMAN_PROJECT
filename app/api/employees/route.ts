@@ -207,6 +207,7 @@ export async function GET(request: Request): Promise<Response> {
           showAdminColumns: authorization.actor.role !== "user",
           canAdd: hasGrantedRight(authorization.rights, "hr.employee_add"),
           canEdit: hasGrantedRight(authorization.rights, "hr.employee_edit"),
+          canDelete: hasGrantedRight(authorization.rights, "hr.employee_delete"),
         },
       },
       { headers: NO_STORE },

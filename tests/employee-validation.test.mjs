@@ -69,3 +69,25 @@ test("Employee field validation rejects invalid dates and date relationships", (
     /cannot be earlier than Hire Date/,
   );
 });
+
+test("Separation-date-only validation accepts clearing and rejects invalid or pre-hire dates", () => {
+  assert.equal(exports.validateEmployeeSeparationDate(null), null);
+  assert.equal(exports.validateEmployeeSeparationDate(null, null), null);
+  assert.match(
+    exports.validateEmployeeSeparationDate("2025-01-15"),
+    /valid Hire Date/,
+  );
+  assert.match(
+    exports.validateEmployeeSeparationDate("2025-01-15", "invalid"),
+    /valid Hire Date/,
+  );
+  assert.equal(exports.validateEmployeeSeparationDate("2025-01-15", "2024-01-15"), null);
+  assert.match(
+    exports.validateEmployeeSeparationDate("2025-02-29"),
+    /valid Separation Date/,
+  );
+  assert.match(
+    exports.validateEmployeeSeparationDate("2023-12-31", "2024-01-15"),
+    /cannot be earlier than Hire Date/,
+  );
+});

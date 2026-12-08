@@ -118,6 +118,7 @@ async function setup(t, role, rows = adminRows) {
         showAdminColumns: role !== "user",
         canAdd: role !== "user",
         canEdit: role !== "user",
+        canDelete: role !== "user",
       },
     });
   };
@@ -137,7 +138,11 @@ async function setup(t, role, rows = adminRows) {
 }
 
 test("Employee UI renders admin columns, status controls, and permitted actions", async (t) => {
-  const document = await setup(t, "admin");
+  const rows = [
+    { ...adminRows[0], stamp: "EDITED Rich Anne 2026-12-08 01:53 PM" },
+    adminRows[1],
+  ];
+  const document = await setup(t, "admin", rows);
   assert.deepEqual(
     [...document.querySelectorAll("thead th")].map((th) => th.textContent),
     ["Emp No.", "Last Name", "First Name", "Gender", "Birth Date", "Hire Date", "Sep Date", "Status", "Stamp", "Actions"],
@@ -151,9 +156,19 @@ test("Employee UI renders admin columns, status controls, and permitted actions"
       .map((badge) => badge.textContent),
     ["Active", "Inactive"],
   );
-  assert.equal(document.querySelector("tbody tr td:last-child").textContent.includes("Edit"), true);
-  assert.equal(document.querySelector("tbody tr:last-child td:last-child").textContent.includes("Edit"), false);
-  assert.equal(document.querySelector("tbody tr td:last-child").textContent.includes("Delete"), false);
+  const stamp = document.querySelector(".department-stamp");
+  assert.equal(stamp.textContent, "EDITED Rich Anne 2026-12-08 01:53 PM");
+  assert.equal(document.defaultView.getComputedStyle(stamp).whiteSpace, "normal");
+  assert.deepEqual(
+    [...document.querySelectorAll("tbody tr:first-child td:last-child button")]
+      .map((button) => button.textContent.trim()),
+    ["Edit", "Delete"],
+  );
+  assert.deepEqual(
+    [...document.querySelectorAll("tbody tr:last-child td:last-child button")]
+      .map((button) => button.textContent.trim()),
+    ["Restore"],
+  );
   assert.ok([...document.querySelectorAll("button")].some((button) =>
     button.textContent.includes("Add Employee"),
   ));
@@ -164,6 +179,13 @@ test("Employee UI renders admin columns, status controls, and permitted actions"
   assert.equal(
     document.defaultView.getComputedStyle(document.querySelector(".employee-lastname-value")).whiteSpace,
     "nowrap",
+  );
+  const dateFontSize = document.defaultView.getComputedStyle(
+    document.querySelector(".employee-date-value"),
+  ).fontSize;
+  assert.ok(
+    [...document.querySelectorAll("tbody tr:first-child td:nth-child(-n + 4) .department-cell-value")]
+      .every((value) => document.defaultView.getComputedStyle(value).fontSize === dateFontSize),
   );
   assert.equal(
     document.defaultView.getComputedStyle(document.querySelector("thead th:nth-child(1)")).whiteSpace,
@@ -176,6 +198,33 @@ test("Employee UI renders admin columns, status controls, and permitted actions"
   assert.ok([...document.querySelectorAll(".employee-date-value")].every((value) =>
     document.defaultView.getComputedStyle(value).whiteSpace === "nowrap",
   ));
+});
+
+test("Employee UI confirms deletion and restore", async (t) => {
+  const document = await setup(t, "admin");
+  await act(async () => {
+    document.querySelector('[aria-label="Delete employee E-001"]').click();
+  });
+  assert.match(
+    document.querySelector('[role="dialog"]').textContent,
+    /record and related records will be retained/,
+  );
+  await act(async () => {
+    document.querySelector('[role="dialog"] .customer-confirm-button').click();
+  });
+  const deleteRequest = document.employeeRequests.at(-1);
+  assert.equal(deleteRequest.method, "PATCH");
+  assert.deepEqual(JSON.parse(deleteRequest.body), { action: "delete" });
+
+  await act(async () => {
+    document.querySelector('[aria-label="Restore employee E-004"]').click();
+  });
+  await act(async () => {
+    document.querySelector('[role="dialog"] .customer-confirm-button').click();
+  });
+  const restoreRequest = document.employeeRequests.at(-1);
+  assert.equal(restoreRequest.method, "PATCH");
+  assert.deepEqual(JSON.parse(restoreRequest.body), { action: "restore" });
 });
 
 test("Employee UI omits admin-only columns and status controls for regular users", async (t) => {
@@ -217,7 +266,11 @@ test("Employee UI omits admin-only columns and status controls for regular users
 });
 
 test("Employee Add and Edit forms follow the wireframe and omit system-managed fields", async (t) => {
-  const document = await setup(t, "admin");
+  const rows = [
+    { ...adminRows[0], sepdate: "2025-01-15" },
+    adminRows[1],
+  ];
+  const document = await setup(t, "admin", rows);
   const addButton = [...document.querySelectorAll("button")]
     .find((button) => button.textContent.includes("Add Employee"));
   assert.ok(addButton.classList.contains("customer-add-button"));
@@ -267,10 +320,47 @@ test("Employee Add and Edit forms follow the wireframe and omit system-managed f
   assert.equal(dialog.querySelector('[name="empno"]').value, "E-001");
   assert.equal(dialog.querySelector('[name="firstname"]').value, "Maria");
   assert.equal(dialog.querySelector('[name="lastname"]').value, "Santos");
+  const separationDateInput = dialog.querySelector('[name="sepdate"]');
+  assert.equal(separationDateInput.value, "2025-01-15");
+  assert.equal(separationDateInput.readOnly, false);
   assert.equal(dialog.querySelector('[name="empno"]').getAttribute("placeholder"), null);
   assert.equal(dialog.querySelector('[name="status"]'), null);
   assert.equal(dialog.querySelector('[name="stamp"]'), null);
   assert.equal(dialog.querySelector('[name="actor"]'), null);
+
+  await act(async () => {
+    dialog.querySelector('button[type="submit"]').click();
+  });
+  const editRequest = document.employeeRequests.at(-1);
+  assert.equal(editRequest.method, "PATCH");
+  assert.deepEqual(JSON.parse(editRequest.body), {
+    lastname: "Santos",
+    firstname: "Maria",
+    gender: "F",
+    birthdate: "1995-04-12",
+    hiredate: "2024-01-15",
+    sepdate: "2025-01-15",
+  });
+});
+
+test("Employee Edit validates separation date against hire date", async (t) => {
+  const rows = [
+    { ...adminRows[0], sepdate: "2023-12-31" },
+    adminRows[1],
+  ];
+  const document = await setup(t, "admin", rows);
+  await act(async () => {
+    document.querySelector('[aria-label="Edit employee E-001"]').click();
+  });
+  const dialog = document.querySelector('[role="dialog"]');
+  await act(async () => {
+    dialog.querySelector('button[type="submit"]').click();
+  });
+  assert.match(
+    dialog.querySelector('[role="alert"]').textContent,
+    /cannot be earlier than Hire Date/,
+  );
+  assert.equal(document.employeeRequests.length, 0);
 });
 
 test("Employee UI displays an em dash for null, empty, and unavailable separation dates", async (t) => {

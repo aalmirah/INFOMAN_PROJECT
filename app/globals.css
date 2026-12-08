@@ -3788,12 +3788,78 @@
   white-space: nowrap;
 }
 
+.employee-list-panel .employee-list-table .employee-date-value {
+  font-size: 0.875rem;
+}
+
+.employee-list-panel .employee-list-table td:nth-child(-n + 4) .department-cell-value {
+  font-size: 0.875rem;
+}
+
+.employee-list-panel .department-stamp {
+  white-space: normal;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
 .department-admin-table th:nth-child(1),
 .department-admin-table th:nth-child(5) {
   white-space: nowrap;
 }
 
 @media (min-width: 64.0625rem) {
+  .employee-list-panel .employee-list-table.department-admin-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table th,
+  .employee-list-panel .employee-list-table.department-admin-table td {
+    padding-right: var(--space-3);
+    padding-left: var(--space-3);
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(1) { width: 8%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(2),
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(3) { width: 9%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(4) { width: 6%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(5),
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(6),
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(7) { width: 11%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(8) { width: 8%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(9) { width: 14%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(10) { width: 13%; }
+
+  .employee-list-panel .employee-list-table.department-admin-table .employee-lastname-value,
+  .employee-list-panel .employee-list-table.department-admin-table .employee-date-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table td:nth-child(5) .employee-date-value,
+  .employee-list-panel .employee-list-table.department-admin-table td:nth-child(6) .employee-date-value,
+  .employee-list-panel .employee-list-table.department-admin-table td:nth-child(7) .employee-date-value {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table .department-stamp {
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .employee-list-table .department-row-actions {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: var(--space-1);
+  }
+
+  .employee-list-panel .employee-list-table .department-row-actions .customer-action-button {
+    min-height: 2rem;
+    padding: var(--space-1) var(--space-2);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
   .department-user-table th:nth-child(1) { width: 12%; }
   .department-user-table th:nth-child(2) { width: 16%; }
   .department-user-table th:nth-child(3) { width: 16%; }

@@ -3,7 +3,10 @@ import "server-only";
 import { authorizeRight } from "@/lib/auth/rights-authorization";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export type EmployeeMutationRight = "hr.employee_add" | "hr.employee_edit";
+export type EmployeeMutationRight =
+  | "hr.employee_add"
+  | "hr.employee_edit"
+  | "hr.employee_delete";
 
 export type EmployeeMutationActor =
   | { allowed: true; name: string }
