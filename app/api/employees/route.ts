@@ -1,5 +1,18 @@
-import { authorizeModule } from "@/lib/auth/rights-authorization";
+import {
+  authorizeModule,
+  hasGrantedRight,
+} from "@/lib/auth/rights-authorization";
+import {
+  isSameOriginRequest,
+  readJsonRequestBody,
+} from "@/lib/user-management/request";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  parseEmployeeFields,
+  validateEmployeeForm,
+  type EmployeeFormValues,
+} from "@/lib/human-resources/employee-validation";
+import { authorizeEmployeeMutation } from "@/lib/human-resources/employee-mutation-authorization";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const EMPLOYEE_STATUSES = ["all", "active", "inactive"] as const;
@@ -29,6 +42,41 @@ function sanitizeSearch(value: string): string {
 
 function errorResponse(error: string, status: number): Response {
   return Response.json({ error }, { status, headers: NO_STORE });
+}
+
+function hasOnlyFields(
+  value: Record<string, unknown>,
+  allowed: string[],
+  required: string[],
+): boolean {
+  const keys = Object.keys(value);
+  return keys.every((key) => allowed.includes(key)) &&
+    required.every((key) => Object.hasOwn(value, key));
+}
+
+function employeeMutationError(
+  error: { code?: string } | null,
+  action: "add" | "edit",
+): Response {
+  console.error(`Employee ${action} failed.`, { code: error?.code });
+  if (error?.code === "23505") {
+    return errorResponse("An employee with that number already exists.", 409);
+  }
+  if (error?.code === "PGRST202" || error?.code === "42883") {
+    return errorResponse(
+      "Employee save service is not configured. Please contact an administrator.",
+      503,
+    );
+  }
+  if (error?.code === "22023" || error?.code === "22008" || error?.code === "23514") {
+    return errorResponse("Enter valid employee details and dates.", 400);
+  }
+  return errorResponse(
+    action === "add"
+      ? "Could not add employee. Please try again."
+      : "Could not update employee. Please try again.",
+    502,
+  );
 }
 
 export const dynamic = "force-dynamic";
@@ -157,6 +205,8 @@ export async function GET(request: Request): Promise<Response> {
         statusCounts,
         permissions: {
           showAdminColumns: authorization.actor.role !== "user",
+          canAdd: hasGrantedRight(authorization.rights, "hr.employee_add"),
+          canEdit: hasGrantedRight(authorization.rights, "hr.employee_edit"),
         },
       },
       { headers: NO_STORE },
@@ -167,5 +217,62 @@ export async function GET(request: Request): Promise<Response> {
       error instanceof Error ? { message: error.message } : {},
     );
     return errorResponse("Employee list is temporarily unavailable.", 503);
+  }
+}
+
+export async function POST(request: Request): Promise<Response> {
+  if (!isSameOriginRequest(request)) {
+    return errorResponse("Employee creation request origin is not allowed.", 403);
+  }
+
+  const actor = await authorizeEmployeeMutation("hr.employee_add");
+  if (!actor.allowed) return errorResponse(actor.error, actor.status);
+
+  const body = await readJsonRequestBody(request);
+  if (
+    !isRecord(body) ||
+    !hasOnlyFields(
+      body,
+      ["empno", "lastname", "firstname", "gender", "birthdate", "hiredate", "sepdate"],
+      ["empno", "lastname", "firstname", "gender", "birthdate", "hiredate"],
+    )
+  ) {
+    return errorResponse("Invalid employee fields.", 400);
+  }
+
+  const employee: EmployeeFormValues | null = parseEmployeeFields(body, body.empno);
+  if (!employee) {
+    return errorResponse("Enter valid employee fields.", 400);
+  }
+  const validationError = validateEmployeeForm(employee);
+  if (validationError) return errorResponse(validationError, 400);
+
+  try {
+    const { data, error } = await getSupabaseAdminClient().rpc(
+      "mutate_employee_with_actor",
+      {
+        p_action: "add",
+        p_empno: employee.empno,
+        p_lastname: employee.lastname,
+        p_firstname: employee.firstname,
+        p_gender: employee.gender,
+        p_birthdate: employee.birthdate,
+        p_hiredate: employee.hiredate,
+        p_sepdate: employee.sepdate || null,
+        p_actor_name: actor.name,
+      },
+    );
+    if (error) return employeeMutationError(error, "add");
+    if (data !== true) {
+      console.error("Employee creation RPC returned an invalid result.");
+      return errorResponse("Could not add employee. Please try again.", 502);
+    }
+    return Response.json({ success: true }, { status: 201, headers: NO_STORE });
+  } catch (error) {
+    console.error(
+      "Employee creation service is unavailable.",
+      error instanceof Error ? { message: error.message } : {},
+    );
+    return errorResponse("Could not add employee. Please try again.", 503);
   }
 }
