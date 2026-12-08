@@ -125,7 +125,8 @@ function setup({ actorRole = "admin", targetRole = "user", enabled = true,
   const rightsLibrary = compile("../lib/user-management/rights.ts", {}, { Set });
   const route = compile("../app/api/user-management/[userId]/rights/route.ts", {
     "@/lib/auth/user-management": {
-      getUserManagementActor: async () => actor
+      getUserManagementActor: async () => actor &&
+        (actorRole === "admin" || actorRole === "superadmin")
         ? { actor: { id: actorId, role: actorRole } }
         : { actor: null, error: "Administrator access is required.", status: 403 },
     },
@@ -179,6 +180,15 @@ test("disabled and unauthorized requests cannot access the database", async () =
     assert.equal(response.status, options.enabled === false ? 503 : 403);
     assert.equal(route.calls.length, 0);
   }
+});
+
+test("Regular Users cannot view or change anyone's rights", async () => {
+  const route = setup({ actorRole: "user" });
+  const view = await route.GET(getRequest(), context);
+  const save = await route.PUT(putRequest(selection), context);
+  assert.equal(view.status, 403);
+  assert.equal(save.status, 403);
+  assert.equal(route.calls.length, 0);
 });
 
 test("Admin cannot manage Admin or ineligible User rights", async () => {

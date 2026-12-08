@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import RefreshAccess from "@/components/dashboard/refresh-access";
 import Sidebar from "@/components/dashboard/sidebar";
+import { canAccessModule } from "@/lib/auth/rights-authorization";
 import { getDashboardContext } from "@/lib/dashboard/context";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export default async function SystemSettingsPage() {
   const context = await getDashboardContext();
   if ("error" in context) return <main className="dashboard-content"><p role="alert">{context.error}</p></main>;
   const { actor, rights } = context;
-  if (actor.role !== "superadmin") redirect("/no-access");
+  if (!canAccessModule(actor, rights, "SYSTEM_SETTINGS")) redirect("/no-access");
   return (
     <div className="app-shell">
       <RefreshAccess />
