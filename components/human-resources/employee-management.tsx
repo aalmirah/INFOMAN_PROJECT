@@ -22,11 +22,16 @@ type EmployeePermissions = {
   showAdminColumns: boolean;
   canAdd: boolean;
   canEdit: boolean;
+  canDelete: boolean;
 };
 type EmployeeStatusCounts = { all: number; active: number; inactive: number };
 type EmployeeDialog =
   | { mode: "add" }
   | { mode: "edit"; employee: Employee };
+type EmployeeConfirmation = {
+  employee: Employee;
+  action: "delete" | "restore";
+};
 type EmployeeResponse = {
   employees: Employee[];
   status: EmployeeStatus;
@@ -79,6 +84,7 @@ function isEmployeeResponse(value: unknown): value is EmployeeResponse {
     typeof value.permissions.showAdminColumns !== "boolean" ||
     typeof value.permissions.canAdd !== "boolean" ||
     typeof value.permissions.canEdit !== "boolean" ||
+    typeof value.permissions.canDelete !== "boolean" ||
     (value.status !== "all" &&
       value.status !== "active" &&
       value.status !== "inactive")
@@ -127,6 +133,8 @@ export default function EmployeeManagement() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [confirmation, setConfirmation] = useState<EmployeeConfirmation | null>(null);
+  const [busyEmployee, setBusyEmployee] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const savingRef = useRef(false);
 
@@ -301,9 +309,7 @@ export default function EmployeeManagement() {
       }
 
       setDialog(null);
-      setActionSuccess(isAdding
-        ? "Employee added successfully."
-        : "Employee updated successfully.");
+      setActionSuccess(isAdding ? "Employee added successfully." : "Employee updated successfully.");
       setRefreshKey((current) => current + 1);
     } catch (saveError) {
       setActionError(
@@ -314,6 +320,63 @@ export default function EmployeeManagement() {
     } finally {
       savingRef.current = false;
       setIsSaving(false);
+    }
+  }
+
+  function openStateConfirmation(
+    employee: Employee,
+    action: "delete" | "restore",
+  ) {
+    if (
+      !permissions?.canDelete ||
+      (action === "delete" && employee.status === "Inactive") ||
+      (action === "restore" && employee.status !== "Inactive")
+    ) {
+      return;
+    }
+    setActionError(null);
+    setConfirmation({ employee, action });
+  }
+
+  async function changeEmployeeState(
+    employee: Employee,
+    action: "delete" | "restore",
+  ) {
+    if (busyEmployee || !permissions?.canDelete) return;
+    setConfirmation(null);
+    setBusyEmployee(employee.empno);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const response = await fetch(
+        `/api/employees/${encodeURIComponent(employee.empno)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        },
+      );
+      const payload = await readJsonResponse(response);
+      if (!response.ok) {
+        throw new Error(
+          getErrorMessage(payload) ?? `Could not ${action} employee. Please try again.`,
+        );
+      }
+      if (!isRecord(payload) || payload.success !== true) {
+        throw new Error(`The employee ${action} response was invalid.`);
+      }
+      setActionSuccess(action === "delete"
+        ? "Employee marked inactive."
+        : "Employee restored successfully.");
+      setRefreshKey((current) => current + 1);
+    } catch (stateError) {
+      setActionError(
+        stateError instanceof Error
+          ? stateError.message
+          : `Could not ${action} employee. Please try again.`,
+      );
+    } finally {
+      setBusyEmployee(null);
     }
   }
 
@@ -378,6 +441,9 @@ export default function EmployeeManagement() {
       </div>
 
       {actionSuccess && <p role="status">{actionSuccess}</p>}
+      {actionError && !dialog && !confirmation && (
+        <p className="um-error" role="alert">{actionError}</p>
+      )}
       {isLoading ? (
         <p role="status">Loading employees...</p>
       ) : error ? (
@@ -484,6 +550,28 @@ export default function EmployeeManagement() {
                           Edit
                         </button>
                       )}
+                      {permissions?.canDelete && employee.status !== "Inactive" && (
+                        <button
+                          aria-label={`Delete employee ${employee.empno}`}
+                          className="customer-action-button"
+                          disabled={busyEmployee === employee.empno}
+                          onClick={() => openStateConfirmation(employee, "delete")}
+                          type="button"
+                        >
+                          {busyEmployee === employee.empno ? "Saving..." : "Delete"}
+                        </button>
+                      )}
+                      {permissions?.canDelete && employee.status === "Inactive" && (
+                        <button
+                          aria-label={`Restore employee ${employee.empno}`}
+                          className="customer-action-button"
+                          disabled={busyEmployee === employee.empno}
+                          onClick={() => openStateConfirmation(employee, "restore")}
+                          type="button"
+                        >
+                          {busyEmployee === employee.empno ? "Saving..." : "Restore"}
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -512,7 +600,9 @@ export default function EmployeeManagement() {
             <div className="customer-dialog-header">
               <div>
                 <h2 id="employee-dialog-title">
-                  {dialog.mode === "add" ? "Add Employee" : "Edit Employee"}
+                  {dialog.mode === "add"
+                    ? "Add Employee"
+                    : "Edit Employee"}
                 </h2>
                 <p className="customer-dialog-subtitle">
                   {dialog.mode === "add"
@@ -658,6 +748,52 @@ export default function EmployeeManagement() {
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+      {confirmation && (
+        <div className="customer-modal-layer department-modal-layer">
+          <div aria-hidden="true" className="customer-modal-backdrop" />
+          <section
+            aria-labelledby="employee-confirmation-title"
+            aria-modal="true"
+            className="customer-dialog department-dialog"
+            role="dialog"
+          >
+            <div className="customer-dialog-header">
+              <h2 id="employee-confirmation-title">
+                {confirmation.action === "delete"
+                  ? "Confirm Delete"
+                  : "Confirm Restore"}
+              </h2>
+            </div>
+            <p className="customer-confirmation-message department-confirmation-message">
+              {confirmation.action === "delete"
+                ? `Mark employee ${confirmation.employee.empno} as inactive? Their record and related records will be retained.`
+                : `Restore employee ${confirmation.employee.empno} to active status?`}
+            </p>
+            {actionError && <p className="um-error" role="alert">{actionError}</p>}
+            <div className="customer-dialog-actions department-dialog-actions">
+              <button
+                className="customer-dialog-cancel"
+                disabled={busyEmployee !== null}
+                onClick={() => setConfirmation(null)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className={`customer-confirm-button${confirmation.action === "delete" ? " is-danger" : ""}`}
+                disabled={busyEmployee !== null}
+                onClick={() => void changeEmployeeState(
+                  confirmation.employee,
+                  confirmation.action,
+                )}
+                type="button"
+              >
+                {confirmation.action === "delete" ? "Delete" : "Restore"}
+              </button>
+            </div>
           </section>
         </div>
       )}

@@ -297,3 +297,99 @@ test("Employee editing reports missing or inactive records", async () => {
   );
   assert.equal(response.status, 404);
 });
+
+test("Employee delete and restore use Delete Employee authorization and the actor RPC", async () => {
+  for (const action of ["delete", "restore"]) {
+    const { editRoute, calls } = setup();
+    const response = await editRoute.PATCH(
+      request(`/api/employees/E-001`, "PATCH", { action }),
+      { params: Promise.resolve({ empno: "E-001" }) },
+    );
+    assert.equal(response.status, 200);
+    assert.equal(calls.right, "hr.employee_delete");
+    assert.equal(calls.rpc.name, "mutate_employee_with_actor");
+    assert.equal(calls.rpc.args.p_action, action);
+    assert.equal(calls.rpc.args.p_empno, "E-001");
+    assert.equal(calls.rpc.args.p_actor_name, "Maria Santos");
+    assert.equal(calls.rpc.args.p_lastname, null);
+    assert.equal(calls.rpc.args.p_sepdate, null);
+  }
+});
+
+test("Employee delete and restore reject unauthorized and invalid direct requests", async () => {
+  for (const action of ["delete", "restore"]) {
+    const denied = setup({ authorized: false });
+    const response = await denied.editRoute.PATCH(
+      request("/api/employees/E-001", "PATCH", { action }),
+      { params: Promise.resolve({ empno: "E-001" }) },
+    );
+    assert.equal(response.status, 403);
+    assert.equal(denied.calls.right, "hr.employee_delete");
+    assert.equal(denied.calls.rpc, null);
+  }
+
+  const extraFields = setup();
+  const extraFieldsResponse = await extraFields.editRoute.PATCH(
+    request("/api/employees/E-001", "PATCH", {
+      action: "delete",
+      is_deleted: false,
+    }),
+    { params: Promise.resolve({ empno: "E-001" }) },
+  );
+  assert.equal(extraFieldsResponse.status, 400);
+  assert.equal(extraFields.calls.rpc, null);
+});
+
+test("Separation date changes use Edit Employee authorization and mutate only the date", async () => {
+  const { editRoute, calls } = setup();
+  const response = await editRoute.PATCH(
+    request("/api/employees/E-001", "PATCH", {
+      action: "sepdate",
+      sepdate: "2025-01-15",
+    }),
+    { params: Promise.resolve({ empno: "E-001" }) },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(calls.right, "hr.employee_edit");
+  assert.equal(calls.rpc.args.p_action, "sepdate");
+  assert.equal(calls.rpc.args.p_sepdate, "2025-01-15");
+  assert.equal(calls.rpc.args.p_lastname, null);
+
+  const clearDate = setup();
+  const clearResponse = await clearDate.editRoute.PATCH(
+    request("/api/employees/E-001", "PATCH", {
+      action: "sepdate",
+      sepdate: null,
+    }),
+    { params: Promise.resolve({ empno: "E-001" }) },
+  );
+  assert.equal(clearResponse.status, 200);
+  assert.equal(clearDate.calls.rpc.args.p_action, "sepdate");
+  assert.equal(clearDate.calls.rpc.args.p_sepdate, null);
+});
+
+test("Separation date endpoint validates dates server-side and leaves hire-date comparison to the RPC", async () => {
+  const invalid = setup();
+  const invalidResponse = await invalid.editRoute.PATCH(
+    request("/api/employees/E-001", "PATCH", {
+      action: "sepdate",
+      sepdate: "2025-02-29",
+    }),
+    { params: Promise.resolve({ empno: "E-001" }) },
+  );
+  assert.equal(invalidResponse.status, 400);
+  assert.equal(invalid.calls.rpc, null);
+
+  const beforeHireDate = setup({
+    rpcResult: { data: null, error: { code: "22023" } },
+  });
+  const beforeHireDateResponse = await beforeHireDate.editRoute.PATCH(
+    request("/api/employees/E-001", "PATCH", {
+      action: "sepdate",
+      sepdate: "2023-12-31",
+    }),
+    { params: Promise.resolve({ empno: "E-001" }) },
+  );
+  assert.equal(beforeHireDateResponse.status, 400);
+  assert.match((await beforeHireDateResponse.json()).error, /earlier than Hire Date/);
+});

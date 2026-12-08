@@ -52,6 +52,35 @@ function isCalendarDate(value: string): boolean {
     date.getUTCDate() === day;
 }
 
+function isValidSeparationDateFormat(value: unknown): value is string | null {
+  return value === null || (typeof value === "string" && isCalendarDate(value));
+}
+
+export function validateEmployeeSeparationDateFormat(
+  value: unknown,
+): string | null {
+  return isValidSeparationDateFormat(value)
+    ? null
+    : "Enter a valid Separation Date.";
+}
+
+export function validateEmployeeSeparationDate(
+  value: unknown,
+  hiredate?: string | null,
+): string | null {
+  if (!isValidSeparationDateFormat(value)) {
+    return "Enter a valid Separation Date.";
+  }
+  if (value === null) return null;
+  if (typeof hiredate !== "string" || !isCalendarDate(hiredate)) {
+    return "Enter a valid Hire Date.";
+  }
+  if (value < hiredate) {
+    return "Separation Date cannot be earlier than Hire Date.";
+  }
+  return null;
+}
+
 export function validateEmployeeForm(
   value: EmployeeFormValues,
 ): string | null {
