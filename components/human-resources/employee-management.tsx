@@ -5,6 +5,8 @@ import {
   validateEmployeeForm,
   type EmployeeFormValues,
 } from "@/lib/human-resources/employee-validation";
+import type { JobHistoryUiPermissions } from "@/lib/human-resources/job-history-ui";
+import JobHistoryManagement from "@/components/human-resources/job-history-management";
 
 type EmployeeStatus = "all" | "active" | "inactive";
 type Employee = {
@@ -47,6 +49,14 @@ const EMPTY_EMPLOYEE_FORM: EmployeeFormValues = {
   birthdate: "",
   hiredate: "",
   sepdate: "",
+};
+
+const NO_JOB_HISTORY_PERMISSIONS: JobHistoryUiPermissions = {
+  canView: false,
+  canAdd: false,
+  canEdit: false,
+  canDelete: false,
+  showAdminColumns: false,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -120,7 +130,11 @@ async function readJsonResponse(response: Response): Promise<unknown> {
   }
 }
 
-export default function EmployeeManagement() {
+export default function EmployeeManagement({
+  jobHistoryPermissions = NO_JOB_HISTORY_PERMISSIONS,
+}: {
+  jobHistoryPermissions?: JobHistoryUiPermissions;
+} = {}) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<EmployeeStatus | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -134,6 +148,7 @@ export default function EmployeeManagement() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [confirmation, setConfirmation] = useState<EmployeeConfirmation | null>(null);
+  const [historyEmployee, setHistoryEmployee] = useState<Employee | null>(null);
   const [busyEmployee, setBusyEmployee] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const savingRef = useRef(false);
@@ -256,6 +271,11 @@ export default function EmployeeManagement() {
     setActionError(null);
     setActionSuccess(null);
     setDialog({ mode: "edit", employee });
+  }
+
+  function openJobHistory(employee: Employee) {
+    if (!jobHistoryPermissions.canView) return;
+    setHistoryEmployee(employee);
   }
 
   async function submitEmployee(event: FormEvent<HTMLFormElement>) {
@@ -539,37 +559,49 @@ export default function EmployeeManagement() {
                   )}
                   <td data-label="Actions">
                     <span className="department-card-label">Actions</span>
-                    <div className="customer-row-actions department-row-actions">
-                      {permissions?.canEdit && employee.status !== "Inactive" && (
+                    <div className="customer-row-actions department-row-actions employee-actions-layout">
+                      <div className="employee-actions-primary-row">
+                        {permissions?.canEdit && employee.status !== "Inactive" && (
+                          <button
+                            aria-label={`Edit employee ${employee.empno}`}
+                            className="customer-action-button employee-action-edit"
+                            onClick={() => openEditDialog(employee)}
+                            type="button"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {permissions?.canDelete && employee.status !== "Inactive" && (
+                          <button
+                            aria-label={`Delete employee ${employee.empno}`}
+                            className="customer-action-button employee-action-delete"
+                            disabled={busyEmployee === employee.empno}
+                            onClick={() => openStateConfirmation(employee, "delete")}
+                            type="button"
+                          >
+                            {busyEmployee === employee.empno ? "Saving..." : "Delete"}
+                          </button>
+                        )}
+                        {permissions?.canDelete && employee.status === "Inactive" && (
+                          <button
+                            aria-label={`Restore employee ${employee.empno}`}
+                            className="customer-action-button employee-action-restore"
+                            disabled={busyEmployee === employee.empno}
+                            onClick={() => openStateConfirmation(employee, "restore")}
+                            type="button"
+                          >
+                            {busyEmployee === employee.empno ? "Saving..." : "Restore"}
+                          </button>
+                        )}
+                      </div>
+                      {jobHistoryPermissions.canView && employee.status !== "Inactive" && (
                         <button
-                          aria-label={`Edit employee ${employee.empno}`}
-                          className="customer-action-button"
-                          onClick={() => openEditDialog(employee)}
+                          aria-label={`View Job History for employee ${employee.empno}`}
+                          className="customer-action-button employee-history-button"
+                          onClick={() => openJobHistory(employee)}
                           type="button"
                         >
-                          Edit
-                        </button>
-                      )}
-                      {permissions?.canDelete && employee.status !== "Inactive" && (
-                        <button
-                          aria-label={`Delete employee ${employee.empno}`}
-                          className="customer-action-button"
-                          disabled={busyEmployee === employee.empno}
-                          onClick={() => openStateConfirmation(employee, "delete")}
-                          type="button"
-                        >
-                          {busyEmployee === employee.empno ? "Saving..." : "Delete"}
-                        </button>
-                      )}
-                      {permissions?.canDelete && employee.status === "Inactive" && (
-                        <button
-                          aria-label={`Restore employee ${employee.empno}`}
-                          className="customer-action-button"
-                          disabled={busyEmployee === employee.empno}
-                          onClick={() => openStateConfirmation(employee, "restore")}
-                          type="button"
-                        >
-                          {busyEmployee === employee.empno ? "Saving..." : "Restore"}
+                          History
                         </button>
                       )}
                     </div>
@@ -796,6 +828,17 @@ export default function EmployeeManagement() {
             </div>
           </section>
         </div>
+      )}
+      {historyEmployee && jobHistoryPermissions.canView && (
+        <JobHistoryManagement
+          employee={historyEmployee}
+          employeeIsActive={historyEmployee.status !== "Inactive"}
+          onClose={() => setHistoryEmployee(null)}
+          permissions={{
+            ...jobHistoryPermissions,
+            showAdminColumns,
+          }}
+        />
       )}
     </section>
   );
