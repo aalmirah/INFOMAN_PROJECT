@@ -280,10 +280,12 @@ function setup({
           "@/components/human-resources/department-management": {
             default: DepartmentManagementStub,
           },
+
+          "@/lib/auth/rights-authorization": auth,
         },
       ).default;
 
-      const element = route();
+      const element = await route();
 
       return element.type(element.props);
     },
@@ -335,12 +337,17 @@ test(
           path,
         );
       } else if (path === "human-resources") {
-        assert.ok(
-          page.some(
-            (node) =>
-              node?.type?.name === "DepartmentManagementStub",
-          ),
-          path,
+        const management = page.find(
+          (node) => node?.type?.name === "DepartmentManagementStub",
+        );
+        assert.ok(management, path);
+        assert.equal(
+          management.props.jobHistoryPermissions.canView,
+          true,
+        );
+        assert.equal(
+          management.props.jobHistoryPermissions.showAdminColumns,
+          false,
         );
       } else {
         assert.ok(page.includes(right), path);
@@ -377,11 +384,15 @@ test(
           `${role}: ${path}`,
         );
 
-        assert.ok(
-          nodes(await app.render(path)).some(
-            (node) => node?.type === "main",
-          ),
-        );
+        const page = nodes(await app.render(path));
+        assert.ok(page.some((node) => node?.type === "main"));
+        if (path === "human-resources") {
+          const management = page.find(
+            (node) => node?.type?.name === "DepartmentManagementStub",
+          );
+          assert.ok(management);
+          assert.equal(management.props.jobHistoryPermissions.showAdminColumns, true);
+        }
       }
     }
   },

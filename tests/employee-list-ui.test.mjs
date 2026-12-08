@@ -40,9 +40,21 @@ vm.runInThisContext(`(function(exports) { ${validationCompiled}\n})`)(validation
 const exports = {};
 vm.runInThisContext(`(function(exports, require) { ${compiled}\n})`)(
   exports,
-  (name) => name === "@/lib/human-resources/employee-validation"
-    ? validationExports
-    : require(name),
+  (name) => {
+    if (name === "@/lib/human-resources/employee-validation") {
+      return validationExports;
+    }
+    if (name === "@/components/human-resources/job-history-management") {
+      return {
+        default: ({ employee }) => React.createElement(
+          "section",
+          { role: "dialog" },
+          React.createElement("h2", null, `Job History — Employee ${employee.empno}`),
+        ),
+      };
+    }
+    return require(name);
+  },
 );
 const EmployeeManagement = exports.default;
 
@@ -51,7 +63,7 @@ const adminRows = [
   { empno: "E-004", lastname: "Garcia", firstname: "Miguel", gender: "M", birthdate: "1990-11-03", hiredate: "2023-08-01", sepdate: "2025-12-31", is_deleted: true, stamp: "EDIT Alex" },
 ];
 
-async function setup(t, role, rows = adminRows) {
+async function setup(t, role, rows = adminRows, canViewJobHistory = role !== "user") {
   const dom = new JSDOM("<!doctype html><html><body><main></main></body></html>", {
     url: "http://localhost",
   });
@@ -65,15 +77,20 @@ async function setup(t, role, rows = adminRows) {
   globalThis.HTMLElement = dom.window.HTMLElement;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const employeeRequests = [];
+  const historyRequests = [];
   const style = dom.window.document.createElement("style");
   style.textContent = stylesheet;
   dom.window.document.head.append(style);
   globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input, "http://localhost");
+    if (url.pathname.endsWith("/job-history")) {
+      historyRequests.push({ url: String(input), ...options });
+      return Response.json({ jobHistory: [] });
+    }
     if (options.method) {
       employeeRequests.push({ url: String(input), ...options });
       return Response.json({ success: true });
     }
-    const url = new URL(input, "http://localhost");
     const status = url.searchParams.get("status") ?? (role === "user" ? "active" : "all");
     const search = (url.searchParams.get("search") ?? "").toLowerCase();
     const filtered = rows.filter((row) =>
@@ -132,8 +149,17 @@ async function setup(t, role, rows = adminRows) {
     globalThis.fetch = oldFetch;
     globalThis.IS_REACT_ACT_ENVIRONMENT = oldActEnvironment;
   });
-  await act(async () => root.render(React.createElement(EmployeeManagement)));
+  await act(async () => root.render(React.createElement(EmployeeManagement, {
+    jobHistoryPermissions: {
+      canView: canViewJobHistory,
+      canAdd: role !== "user",
+      canEdit: role !== "user",
+      canDelete: role !== "user",
+      showAdminColumns: role !== "user",
+    },
+  })));
   dom.window.document.employeeRequests = employeeRequests;
+  dom.window.document.historyRequests = historyRequests;
   return dom.window.document;
 }
 
@@ -162,13 +188,35 @@ test("Employee UI renders admin columns, status controls, and permitted actions"
   assert.deepEqual(
     [...document.querySelectorAll("tbody tr:first-child td:last-child button")]
       .map((button) => button.textContent.trim()),
-    ["Edit", "Delete"],
+    ["Edit", "Delete", "History"],
   );
   assert.deepEqual(
     [...document.querySelectorAll("tbody tr:last-child td:last-child button")]
       .map((button) => button.textContent.trim()),
     ["Restore"],
   );
+  const actionLayout = document.querySelector(".employee-actions-layout");
+  const firstActionRow = document.querySelector(".employee-actions-primary-row");
+  const editAction = firstActionRow.querySelector(".employee-action-edit");
+  const deleteAction = firstActionRow.querySelector(".employee-action-delete");
+  const historyAction = actionLayout.querySelector(".employee-history-button");
+  assert.equal(document.defaultView.getComputedStyle(firstActionRow).display, "grid");
+  assert.equal(
+    document.defaultView.getComputedStyle(firstActionRow).gridTemplateColumns,
+    "repeat(2, minmax(0, 1fr))",
+  );
+  assert.equal(document.defaultView.getComputedStyle(actionLayout).flexDirection, "column");
+  assert.equal(document.defaultView.getComputedStyle(editAction).width, "100%");
+  assert.equal(document.defaultView.getComputedStyle(deleteAction).width, "100%");
+  assert.equal(document.defaultView.getComputedStyle(historyAction).width, "100%");
+  const actionButtonStyles = [editAction, deleteAction, historyAction].map((button) =>
+    document.defaultView.getComputedStyle(button),
+  );
+  assert.ok(actionButtonStyles.every((style) => style.minHeight === "2.25rem"));
+  assert.equal(actionButtonStyles[0].padding, actionButtonStyles[1].padding);
+  assert.equal(actionButtonStyles[0].fontSize, actionButtonStyles[1].fontSize);
+  await act(async () => historyAction.click());
+  assert.match(document.querySelector('[role="dialog"] h2').textContent, /Employee E-001/);
   assert.ok([...document.querySelectorAll("button")].some((button) =>
     button.textContent.includes("Add Employee"),
   ));
@@ -243,7 +291,9 @@ test("Employee UI omits admin-only columns and status controls for regular users
   const actionCell = document.querySelector('tbody td[data-label="Actions"]');
   assert.ok(actionCell);
   assert.ok(actionCell.querySelector(".department-row-actions"));
-  assert.equal(actionCell.querySelector(".department-row-actions").childElementCount, 0);
+  assert.equal(actionCell.querySelector(".department-row-actions").childElementCount, 1);
+  assert.equal(actionCell.querySelector(".employee-actions-primary-row").childElementCount, 0);
+  assert.equal(actionCell.querySelector(".employee-history-button"), null);
   assert.equal(
     [...document.querySelectorAll("button")].some((button) =>
       button.textContent.includes("Add Employee"),
@@ -263,6 +313,18 @@ test("Employee UI omits admin-only columns and status controls for regular users
   assert.ok([...document.querySelectorAll(".employee-date-value")].every((value) =>
     document.defaultView.getComputedStyle(value).whiteSpace === "nowrap",
   ));
+});
+
+test("regular users with View Job History permission can open it but do not see administrative columns", async (t) => {
+  const document = await setup(t, "user", adminRows, true);
+  const historyButton = document.querySelector(
+    '[aria-label="View Job History for employee E-001"]',
+  );
+  assert.ok(historyButton);
+  await act(async () => historyButton.click());
+  const dialog = document.querySelector('[role="dialog"]');
+  assert.ok(dialog);
+  assert.match(dialog.textContent, /Employee E-001/);
 });
 
 test("Employee Add and Edit forms follow the wireframe and omit system-managed fields", async (t) => {
