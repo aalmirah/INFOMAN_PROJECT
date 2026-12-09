@@ -214,6 +214,7 @@ function setup({
   };
 
   const DepartmentManagementStub = () => null;
+  const ReportsDashboardStub = () => null;
   const SalesListStub = () => null;
   const modules = compile("../lib/dashboard/modules.ts", {});
 
@@ -268,6 +269,10 @@ function setup({
 
           "@/components/dashboard/module-page": {
             default: modulePage,
+          },
+
+          "@/components/reports/reports-dashboard": {
+            default: ReportsDashboardStub,
           },
 
           "@/components/customers/customer-list": {
@@ -362,6 +367,11 @@ test(
         assert.equal(
           management.props.jobHistoryPermissions.showAdminColumns,
           false,
+        );
+      } else if (path === "reports") {
+        assert.ok(
+          page.some((node) => node?.type?.name === "ReportsDashboardStub"),
+          path,
         );
       } else {
         assert.ok(page.includes(right), path);
@@ -474,7 +484,7 @@ test(
 );
 
 test(
-  "Reports remains a permissions-only placeholder with no report API",
+  "Reports renders its dashboard and has a report API",
   () => {
     const reportPage = fs.readFileSync(
       fileURLToPath(new URL("../app/reports/page.tsx", import.meta.url)),
@@ -484,7 +494,8 @@ test(
       new URL("../app/api/reports", import.meta.url),
     );
 
-    assert.match(reportPage, /<ModulePage code="REPORTS" \/>/);
-    assert.equal(fs.existsSync(reportsApiDirectory), false);
+    assert.match(reportPage, /<ModulePage code="REPORTS">/);
+    assert.match(reportPage, /<ReportsDashboard \/>/);
+    assert.equal(fs.existsSync(reportsApiDirectory), true);
   },
 );
