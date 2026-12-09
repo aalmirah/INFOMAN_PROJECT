@@ -4,6 +4,10 @@ This project uses PostgreSQL and a Node.js migration runner. Follow these steps
 on Windows, macOS, or Linux. The npm commands are the same on all three
 operating systems. No Docker is required.
 
+The HOPE table dictionary is in [SCHEMA.md](SCHEMA.md). The final rebuild,
+backup, restore, and sign-off procedure is in
+[FINAL_REVIEW.md](FINAL_REVIEW.md).
+
 ## Repository layout
 
 ```text
@@ -13,6 +17,8 @@ operating systems. No Docker is required.
 |-- package.json
 |-- db
 |   |-- README.md
+|   |-- SCHEMA.md
+|   |-- FINAL_REVIEW.md
 |   |-- migrations
 |   |   |-- 001_customer_product_active_views.sql
 |   |   |-- 002_dev07_price_history.sql

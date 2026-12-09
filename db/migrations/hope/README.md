@@ -4,6 +4,10 @@ These numbered PostgreSQL migrations create the base structure and its sample
 records in separate transactions. They are the `hope` migration stream and
 must use a different development database from the application stream.
 
+The current HOPE table dictionary is in [`../../SCHEMA.md`](../../SCHEMA.md);
+the final rebuild and backup/restore runbook is in
+[`../../FINAL_REVIEW.md`](../../FINAL_REVIEW.md).
+
 Sprint 2 role-filtered customer, product, and price-history views are defined
 in [`006_customers_products_access.md`](006_customers_products_access.md).
 Migration 006 also calculates product current prices from active `pricehist`
