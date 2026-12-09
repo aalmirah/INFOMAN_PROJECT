@@ -27,7 +27,9 @@ operating systems. No Docker is required.
 |   |       |-- 007_customer_product_validation.sql
 |   |       |-- 008_customer_product_delete_checks.sql
 |   |       |-- 009_employee_current_assignment.sql
-|   |       |-- 010_department_actor_mutations.sql
+|   |       |-- 010_jobhistory_active_effective_date.sql
+|   |       |-- 011_module_access_rights.sql
+|   |       |-- 012_sales_totals.sql
 |   |       `-- README.md
 |   |-- scripts
 |   |   |-- migrate.js
@@ -53,6 +55,8 @@ error codes, and verification are documented in
 [migrations/hope/007_customer_product_validation.md](migrations/hope/007_customer_product_validation.md).
 Soft-delete and restore rules are in
 [migrations/hope/008_customer_product_delete_checks.md](migrations/hope/008_customer_product_delete_checks.md).
+Point-in-time sales line amounts and transaction totals are in
+[migrations/hope/012_sales_totals.md](migrations/hope/012_sales_totals.md).
 
 ## Team database approach
 
@@ -159,19 +163,17 @@ npm ci
 Expected: npm installs the locked `pg` and `dotenv` dependencies and finishes
 without errors.
 
-### 6. Choose a migration stream
+### 6. Apply migrations
 
 ```text
+npm run db:hope:migrate
 npm run db:hope:status
 ```
 
-The standalone HOPE Sprint 2 migration stream has a status-based Department
-schema and does not contain the five legacy Department triggers required by
-migration 010. That migration now fails its preflight on this stream by
-design. Do not run `npm run db:hope:migrate` against a fresh standalone HOPE
-database expecting migration 010 to apply; use only the separately reviewed
-Supabase migration against a database whose existing Department schema and
-triggers match its preflight.
+Apply the numbered HOPE migrations to the separate development database.
+Department actor mutations for the legacy `is_deleted` schema are maintained
+in `supabase/migration/dev09_department_actor_mutations.sql` and are not part
+of this status-based HOPE stream.
 
 For the application stream, configure `DB_NAME` for its separate database and
 use `npm run db:application:status` and `npm run db:application:migrate`.
@@ -203,18 +205,12 @@ npm run db:hope:verify
 npm run db:hope:verify:delete-checks
 ```
 
-For a standalone HOPE database that already has migrations 001-009 applied,
-migration 010 is expected to remain pending because the schema and trigger
-preflight intentionally do not match. The Department correction does not
-change the standalone HOPE tables. Do not execute the HOPE migration command
-until migration 010 has been replaced by a migration appropriate for that
-separate schema.
-
 `db:hope:verify` prints `PASS` lines for the guide fixture and role-based view
 checks. Expected key values: C-001..C-005 and P-001..P-005 are present; C-004
 and P-004 are Inactive; P-003 current price is 28.00; P-004 has no current
-price; sales totals are T-001 234.50, T-002 140.00, T-003 510.00; active sales
-total 884.50. It also checks User views hide `status` and `stamp` and that
+price; sales totals are T-001 234.50, T-002 140.00, T-003 510.00, and T-004
+228.00; active sales total is 884.50. It also checks User views hide `status`
+and `stamp` and that
 DELETE/TRUNCATE are rejected without changing fixture data. Constraint tests
 report PASS for valid legacy/guide values and print SQLSTATE plus database
 error message for rejected values, including `Net 99`, `bananas`, empty names,
