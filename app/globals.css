@@ -1981,6 +1981,11 @@
   width: min(100%, 28rem);
 }
 
+.sales-details-confirmation-dialog,
+.sales-header-confirmation-dialog {
+  width: min(100%, 32.5rem);
+}
+
 .price-history-dialog {
   width: min(100%, 60rem);
   padding: 0;
@@ -2347,6 +2352,13 @@
   border-radius: var(--radius-md);
 }
 
+.price-history-total {
+  margin: var(--space-4) 0 0;
+  text-align: right;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
 .price-history-table {
   min-width: 54rem;
 }
@@ -2479,6 +2491,105 @@
 .customer-form-field input:disabled,
 .customer-form-field input:read-only {
   background: var(--color-secondary-50);
+  color: var(--color-text-secondary);
+}
+
+.sales-search-dropdown {
+  position: relative;
+}
+
+.sales-search-dropdown-options {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: min(12rem, 35vh);
+  overflow-y: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.sales-search-dropdown-option,
+.sales-search-dropdown-empty {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-primary);
+  font: var(--font-body);
+}
+
+.sales-search-dropdown-option {
+  cursor: pointer;
+}
+
+.sales-search-dropdown-option:hover,
+.sales-search-dropdown-option[aria-selected="true"],
+.sales-search-dropdown-option[data-active="true"] {
+  background: var(--color-primary-50);
+}
+
+.sales-search-dropdown-empty {
+  color: var(--color-text-secondary);
+}
+
+.sales-detail-product-dropdown {
+  position: relative;
+}
+
+.sales-detail-product-trigger:read-only:not(:disabled) {
+  padding-right: calc(var(--space-4) + 1.25rem);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.sales-detail-product-chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.sales-detail-product-options {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: min(8rem, 35vh);
+  overflow-y: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.sales-detail-product-option,
+.sales-detail-product-empty {
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text-primary);
+  font: var(--font-body);
+}
+
+.sales-detail-product-option {
+  cursor: pointer;
+}
+
+.sales-detail-product-option:hover,
+.sales-detail-product-option[aria-selected="true"],
+.sales-detail-product-option[data-active="true"] {
+  background: var(--color-primary-600);
+  color: var(--color-bg-surface);
+}
+
+.sales-detail-product-empty {
   color: var(--color-text-secondary);
 }
 
@@ -4473,6 +4584,48 @@
     padding: var(--space-4);
   }
 
+  .sales-details-confirmation-layer,
+  .sales-header-confirmation-layer {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    padding: var(--space-4);
+  }
+
+  .sales-details-confirmation-dialog,
+  .sales-header-confirmation-dialog {
+    box-sizing: border-box;
+    width: min(100%, 32.5rem);
+    min-width: 0;
+    max-height: calc(100dvh - 2rem);
+    overflow-x: hidden;
+  }
+
+  .sales-details-confirmation-dialog *,
+  .sales-details-confirmation-actions,
+  .sales-header-confirmation-dialog *,
+  .sales-header-confirmation-actions {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .sales-details-confirmation-actions,
+  .sales-header-confirmation-actions {
+    flex-wrap: wrap;
+  }
+
+  .sales-details-confirmation-actions button,
+  .sales-header-confirmation-actions button {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .sales-details-confirmation-dialog .customer-confirmation-message,
+  .sales-header-confirmation-dialog .customer-confirmation-message {
+    overflow-wrap: anywhere;
+  }
+
   .department-dialog {
     box-sizing: border-box;
     width: min(100%, 32.5rem);
@@ -4623,6 +4776,51 @@
 
 .employee-list-panel .employee-list-table .employee-actions-layout .customer-action-button {
   min-height: 2.25rem;
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.sales-actions-layout {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.sales-actions-primary-row,
+.sales-actions-details-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.sales-actions-details-row .sales-action-button {
+  grid-column: 1 / -1;
+}
+
+.sales-stamp {
+  display: block;
+  max-width: 10rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sales-stamp > span {
+  display: block;
+}
+
+.sales-actions-layout .sales-action-button {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.25rem;
+  margin: 0;
   padding: var(--space-1) var(--space-2);
   font-size: 0.75rem;
   line-height: 1.2;

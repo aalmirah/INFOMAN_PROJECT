@@ -13,8 +13,10 @@ The price lookup only considers active `pricehist` rows effective on or before
 the sale date, choosing the greatest eligible `effdate`. An active detail line
 with no eligible price is retained in the line view with `NULL` price/amount;
 its transaction total is `NULL` and `unpriced_line_count` is nonzero rather
-than silently reporting a partial total. Lines are rounded to two decimal
-places, and inactive detail lines are excluded. Both views use
+than silently reporting a partial total. Line amounts and transaction totals
+use unrounded quantity-times-price products, matching the existing Sales RPC;
+round only when presenting currency to users. Inactive detail lines are
+excluded. Both views use
 `security_invoker`, so querying them does not bypass the caller's table
 privileges or row-level security.
 
