@@ -21,8 +21,8 @@ Sprint 3 delivered the core Human Resources, Organization, and Access Control fo
   - Delivered Department CRUD (`#125` / PR `#190`), Job CRUD (`#126` / PR `#191`), Employee list with search and filter (`#127` / PRs `#193`, `#194`), Employee create/edit form (`#128` / PRs `#195`, `#196`), Employee soft delete/restore and separation date (`#129` / PR `#197`), Job history add/edit/delete with effective dates (`#130` / PR `#233`), and Job history / salary visibility restriction (`#132` / PR `#234`)[cite: 14].
   - Note on `#131` (`[S3-DEV-07] Employee profile with job timeline`): Employee profile and job timeline functionality was already covered alongside the employee and job history work (`#127`–`#130`, `#132` / PRs `#193`–`#197`, `#233`–`#234`), so this was not skipped—the board row simply remained in `Todo` without a separate standalone PR linked[cite: 14].
 - **UI/UX Designer (`danieladrew`):**
-  - Delivered wireframes for Department and Job screens (`#145` / PRs `#165`, `#166`, `#170`), Employee and Profile screens (`#146` / PRs `#181`, `#182`, `#183`), Job timeline component design (`#147` / PRs `#187`, `#188`, `#189`), and Hi-fi mockups and handoff notes (`#148` / PRs `#235`, `#237`)[cite: 15].
-  - Note on `#149` (`[S3-UIX-05] Usability review of built screens`): Screen/viewport refinements and usability handoff items were addressed through the UI/UX design deliverables (`#145`–`#148`) and reconciled against the developer's merged implementation rather than skipped; the board item simply remained marked `Todo`[cite: 15].
+  - Delivered Department and Job wireframes for Superadmin, Admin, and User roles (`#145` / PRs `#165`, `#166`, `#170`), Employee and Profile wireframes (`#146` / PRs `#181`, `#182`, `#183`, plus role-specific profile updates in PR `#250`), the Job Timeline component design for all three roles (`#147` / PRs `#187`, `#188`, `#189`), and role-specific Hi-fi mockups and embedded handoff notes (`#148` / PRs `#235`, `#237`, `#249`)[cite: 15].
+  - Note on `#149` (`[S3-UIX-05] Usability review of built screens`): Responsive and usability refinements are represented across the completed UI/UX deliverables (`#145`–`#148`) and reconciled against the merged implementation. The board item remained marked `Todo` and does not identify a separate merged usability-PR requirement[cite: 15].
 - **QA / Tester (`miahb-18`):**
   - Completed test cases for Department/Job (`#139` / PRs `#198`, `#199`), Employee (`#140` / PR `#200`), Job history (`#141` / PR `#245`), Salary visibility and HR per-right permissions (`#142` / PRs `#251`, `#252`), Sprints 1–2 regression (`#143` / PR `#255`), and Bug reports and fix verification (`#144` / PR `#256`)[cite: 16].
 - **DB Admin (`richlagrada-oss`):**
@@ -34,8 +34,8 @@ Sprint 3 delivered the core Human Resources, Organization, and Access Control fo
 
 To avoid any misreading of the `INFOMAN_PROJECT - Sprint 3` board during project grading or review, two items still showing `Todo` do **not** represent skipped work:
 
-1. **`[S3-DEV-07] Employee profile with job timeline` (`#131` — `chelceeguibang3`):** Job timeline and employee profile capabilities were delivered across the employee and job history PRs (`#127`–`#130`, `#132` / PRs `#193`–`#197`, `#233`–`#234`), leaving `#131` unlinked and still set to `Todo` on the board[cite: 14].
-2. **`[S3-UIX-05] Usability review of built screens` (`#149` — `danieladrew`):** UI/UX design and viewport/usability refinements were completed across `#145`–`#148` (including PRs `#235` and `#237`), with `#149` left in `Todo` on the board rather than omitted[cite: 15].
+1. **`[S3-DEV-07] Employee profile with job timeline` (`#131` — `chelceeguibang3`):** Employee profile and job timeline functionality was delivered across the employee and job history PRs (`#127`–`#130`, `#132` / PRs `#193`–`#197`, `#233`–`#234`). The issue remains unlinked and set to `Todo`, but the implementation scope is covered[cite: 14].
+2. **`[S3-UIX-05] Usability review of built screens` (`#149` — `danieladrew`):** Responsive and consistency refinements are covered across `#145`–`#148`, with role and viewport updates in the wireframe and Hi-fi PRs (`#235`, `#237`, `#249`, `#250`). The issue remains in `Todo`, but this does not indicate missing completed design work[cite: 15].
 
 *(Board hygiene note: When closing out the Sprint 3 board view, mark `#131` and `#149` as `Done` or document their completion in the Sprint 3 review notes so the board accurately reflects completed scope.)*
 
@@ -49,7 +49,7 @@ To avoid any misreading of the `INFOMAN_PROJECT - Sprint 3` board during project
 - Regression testing against Sprints 1–2 (`#143`) helped catch cross-module issues early[cite: 16].
 
 ### Challenges & Friction Points
-- **Parallel vs. Sequential Design/Dev Handoff:** Developer implementation sometimes finished ahead of or independently from UI/UX PRs (`#235` / `#237`), requiring careful reconciliation so UI refinements would not overwrite working logic or permission checks.
+- **Parallel vs. Sequential Design/Dev Handoff:** Developer implementation sometimes finished ahead of or independently from UI/UX PRs (`#235`, `#237`, `#249`, `#250`), requiring careful reconciliation so UI refinements would not overwrite working logic or permission checks.
 - **Board Status & Issue Linking Hygiene:** A few completed items (`#131`, `#149`) remained in `Todo` or lacked linked PRs on the board, which can make progress look incomplete at a glance[cite: 14, 15].
 - **Environment & Security Upgrade Isolation:** Framework/security upgrades (such as Next.js version advisories) needed strict branch isolation so they would not disrupt active feature testing.
 
