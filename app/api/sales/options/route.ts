@@ -1,4 +1,8 @@
-import { authorizeRight } from "@/lib/auth/rights-authorization";
+import {
+  authorizeModule,
+  authorizeRight,
+  hasGrantedRight,
+} from "@/lib/auth/rights-authorization";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   isSameOriginRequest,
@@ -16,9 +20,15 @@ function errorResponse(error: string, status: number): Response {
 }
 
 export async function GET(): Promise<Response> {
-  const authorization = await authorizeRight("sales.sale_add");
+  const authorization = await authorizeModule("SALES");
   if (!authorization.allowed) {
     return errorResponse(authorization.error, authorization.status);
+  }
+  if (
+    !hasGrantedRight(authorization.rights, "sales.sale_add") &&
+    !hasGrantedRight(authorization.rights, "sales.sale_edit")
+  ) {
+    return errorResponse("You do not have permission to edit Sales Headers.", 403);
   }
 
   try {

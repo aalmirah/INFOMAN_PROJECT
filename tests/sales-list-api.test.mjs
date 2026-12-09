@@ -66,6 +66,9 @@ function setup({
   role = "user",
   moduleAllowed = true,
   canAdd = true,
+  canEdit = role !== "user",
+  canDelete = role !== "user",
+  canViewDetails = false,
   queryError = false,
   rpcRows = salesRows,
 } = {}) {
@@ -75,7 +78,12 @@ function setup({
     name: "Verified Seller",
     authUserId: "11111111-1111-4111-8111-111111111111",
   };
-  const rights = canAdd ? [{ code: "sales.sale_add" }] : [];
+  const rights = [
+    ...(canAdd ? [{ code: "sales.sale_add" }] : []),
+    ...(canEdit ? [{ code: "sales.sale_edit" }] : []),
+    ...(canDelete ? [{ code: "sales.sale_delete" }] : []),
+    ...(canViewDetails ? [{ code: "sales.sale_detail_view" }] : []),
+  ];
   const authorizationFailure = {
     allowed: false,
     status: 403,
@@ -164,7 +172,14 @@ function setup({
       },
       authorizeRight: async (code) => {
         calls.rights.push(code);
-        return canAdd
+        const allowed = code === "sales.sale_add"
+          ? canAdd
+          : code === "sales.sale_edit"
+            ? canEdit
+            : code === "sales.sale_delete"
+              ? canDelete
+              : false;
+        return allowed
           ? { allowed: true, actor }
           : authorizationFailure;
       },
@@ -256,6 +271,34 @@ test("Sales list search supports transaction number, customer, and employee; use
     "active",
     "active",
   ]);
+});
+
+test("Sales list only advertises Sales Details when the view right is granted", async () => {
+  const denied = setup({ role: "user", canViewDetails: false });
+  const deniedPayload = await (await denied.route.GET(new Request(
+    "http://localhost/api/sales",
+  ))).json();
+  assert.equal(deniedPayload.permissions.canViewDetails, false);
+
+  const allowed = setup({ role: "user", canViewDetails: true });
+  const allowedPayload = await (await allowed.route.GET(new Request(
+    "http://localhost/api/sales",
+  ))).json();
+  assert.equal(allowedPayload.permissions.canViewDetails, true);
+});
+
+test("Sales list advertises header actions only for granted edit and delete rights", async () => {
+  const permitted = setup({
+    role: "user",
+    canAdd: false,
+    canEdit: true,
+    canDelete: false,
+  });
+  const payload = await (await permitted.route.GET(new Request(
+    "http://localhost/api/sales",
+  ))).json();
+  assert.equal(payload.permissions.canEdit, true);
+  assert.equal(payload.permissions.canDelete, false);
 });
 
 test("Sales API marks missing-data totals unavailable and preserves zero for empty sales", async () => {
@@ -375,11 +418,13 @@ test("Sales options are Sales-authorized and return only active customer and emp
     ["customer", "custno,custname"],
     ["employee", "empno,firstname,lastname"],
   ]);
-  assert.deepEqual(calls.rights, ["sales.sale_add"]);
+  assert.deepEqual(calls.module, ["SALES"]);
+  assert.deepEqual(calls.rights, []);
 
   const denied = setup({ canAdd: false });
   assert.equal((await denied.optionsRoute.GET()).status, 403);
-  assert.deepEqual(denied.calls.rights, ["sales.sale_add"]);
+  assert.deepEqual(denied.calls.module, ["SALES"]);
+  assert.deepEqual(denied.calls.rights, []);
 });
 
 test("Sales reservation is same-origin, Sales-authorized, and bound to the verified user", async () => {

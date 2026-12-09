@@ -8,7 +8,7 @@ SELECT
   detail.prodcode,
   detail.quantity,
   effective_price.unitprice,
-  round(detail.quantity * effective_price.unitprice, 2) AS line_total
+  detail.quantity * effective_price.unitprice AS line_total
 FROM public.sales AS sale
 JOIN public.salesdetail AS detail
   ON detail.transno = sale.transno
