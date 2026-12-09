@@ -359,10 +359,10 @@ test("Sales options are Sales-authorized and return only active customer and emp
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   const payload = await response.json();
   assert.deepEqual(payload, {
-    transNo: "TR000099",
     customers: [{ custNo: "C0001", customerName: "Northwind Clinic" }],
     employees: [{ empNo: "00001", employeeName: "Maria Santos" }],
   });
+  assert.equal(calls.rpc.length, 0);
   assert.ok(calls.filters.some(([table, column, value]) =>
     table === "customer" && column === "is_deleted" && value === false,
   ));
@@ -380,6 +380,42 @@ test("Sales options are Sales-authorized and return only active customer and emp
   const denied = setup({ canAdd: false });
   assert.equal((await denied.optionsRoute.GET()).status, 403);
   assert.deepEqual(denied.calls.rights, ["sales.sale_add"]);
+});
+
+test("Sales reservation is same-origin, Sales-authorized, and bound to the verified user", async () => {
+  const { optionsRoute, calls } = setup();
+  const response = await optionsRoute.POST(new Request(
+    "http://localhost/api/sales/options",
+    { method: "POST", headers: { origin: "http://localhost" } },
+  ));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(await response.json(), { transNo: "TR000099" });
+  assert.deepEqual(calls.rights, ["sales.sale_add"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.rpc[0])), {
+    name: "reserve_sale_transno",
+    args: { p_auth_user_id: "11111111-1111-4111-8111-111111111111" },
+  });
+
+  const wrongOrigin = setup();
+  assert.equal(
+    (await wrongOrigin.optionsRoute.POST(new Request(
+      "http://localhost/api/sales/options",
+      { method: "POST", headers: { origin: "https://attacker.invalid" } },
+    ))).status,
+    403,
+  );
+  assert.equal(wrongOrigin.calls.rights.length, 0);
+
+  const denied = setup({ canAdd: false });
+  assert.equal(
+    (await denied.optionsRoute.POST(new Request(
+      "http://localhost/api/sales/options",
+      { method: "POST", headers: { origin: "http://localhost" } },
+    ))).status,
+    403,
+  );
+  assert.equal(denied.calls.rpc.length, 0);
 });
 
 test("Sales reservation cancellation is same-origin, authorized, and bound to the verified user", async () => {

@@ -27,7 +27,6 @@ type SalesResponse = {
 type CustomerOption = { custNo: string; customerName: string };
 type EmployeeOption = { empNo: string; employeeName: string };
 type SalesOptionsResponse = {
-  transNo: string;
   customers: CustomerOption[];
   employees: EmployeeOption[];
 };
@@ -98,8 +97,6 @@ function isSalesResponse(value: unknown): value is SalesResponse {
 
 function isSalesOptionsResponse(value: unknown): value is SalesOptionsResponse {
   return isRecord(value) &&
-    typeof value.transNo === "string" &&
-    /^TR\d{6}$/.test(value.transNo) &&
     Array.isArray(value.customers) &&
     value.customers.every((customer) =>
       isRecord(customer) &&
@@ -114,6 +111,14 @@ function isSalesOptionsResponse(value: unknown): value is SalesOptionsResponse {
     );
 }
 
+function isSaleReservationResponse(
+  value: unknown,
+): value is { transNo: string } {
+  return isRecord(value) &&
+    typeof value.transNo === "string" &&
+    /^TR\d{6}$/.test(value.transNo);
+}
+
 function getErrorMessage(value: unknown): string | null {
   if (!isRecord(value) || typeof value.error !== "string") return null;
   return value.error;
@@ -125,14 +130,6 @@ async function readJsonResponse(response: Response): Promise<unknown> {
   } catch {
     return null;
   }
-}
-
-function getLocalDate(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 function isValidISODate(value: string): boolean {
@@ -180,6 +177,9 @@ export default function SalesList() {
   const modalRef = useRef<HTMLElement | null>(null);
   const savingRef = useRef(false);
   const optionsRequestIdRef = useRef(0);
+  const reservationRef = useRef<string | null>(null);
+  const reservationRequestRef = useRef<Promise<string | null> | null>(null);
+  const reservationReleaseRef = useRef<Promise<void>>(Promise.resolve());
 
   const showAdminColumns = permissions?.showAdminColumns ?? false;
   const selectedStatus = status ?? (showAdminColumns ? "all" : "active");
@@ -301,10 +301,15 @@ export default function SalesList() {
 
   function closeDialog(releaseReservation = true) {
     optionsRequestIdRef.current += 1;
-    if (releaseReservation && options) {
-      void releaseSaleReservation(options.transNo);
+    const transNo = reservationRef.current;
+    reservationRef.current = null;
+    if (releaseReservation && transNo) {
+      reservationReleaseRef.current = reservationReleaseRef.current.then(() =>
+        releaseSaleReservation(transNo),
+      );
     }
     setOptions(null);
+    setForm(EMPTY_FORM);
     setDialogOpen(false);
     setIsLoadingOptions(false);
   }
@@ -314,7 +319,7 @@ export default function SalesList() {
     const requestId = optionsRequestIdRef.current + 1;
     optionsRequestIdRef.current = requestId;
     setOptions(null);
-    setForm({ ...EMPTY_FORM, salesDate: getLocalDate() });
+    setForm(EMPTY_FORM);
     setActionError(null);
     setActionSuccess(null);
     setIsLoadingOptions(true);
@@ -335,11 +340,9 @@ export default function SalesList() {
         throw new Error("The sale form options response was invalid.");
       }
       if (requestId !== optionsRequestIdRef.current) {
-        void releaseSaleReservation(payload.transNo);
         return;
       }
       setOptions(payload);
-      setForm((current) => ({ ...current, transNo: payload.transNo }));
     } catch (loadError) {
       if (requestId !== optionsRequestIdRef.current) return;
       setActionError(
@@ -349,6 +352,81 @@ export default function SalesList() {
       );
     } finally {
       if (requestId === optionsRequestIdRef.current) setIsLoadingOptions(false);
+    }
+  }
+
+  async function ensureSaleReservation(requestId: number) {
+    try {
+      while (requestId === optionsRequestIdRef.current) {
+        if (reservationRef.current) {
+          setForm((current) => ({
+            ...current,
+            transNo: reservationRef.current ?? current.transNo,
+          }));
+          return;
+        }
+
+        if (reservationRequestRef.current) {
+          await reservationRequestRef.current;
+          continue;
+        }
+
+        const request = (async (): Promise<string | null> => {
+          await reservationReleaseRef.current;
+          if (requestId !== optionsRequestIdRef.current) return null;
+
+          const response = await fetch("/api/sales/options", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+          });
+          const payload = await readJsonResponse(response);
+          if (!response.ok) {
+            throw new Error(
+              getErrorMessage(payload) ?? "Could not reserve a transaction number.",
+            );
+          }
+          if (!isSaleReservationResponse(payload)) {
+            throw new Error("The transaction number reservation response was invalid.");
+          }
+
+          if (requestId !== optionsRequestIdRef.current) {
+            await releaseSaleReservation(payload.transNo);
+            return null;
+          }
+          reservationRef.current = payload.transNo;
+          return payload.transNo;
+        })();
+        reservationRequestRef.current = request;
+        try {
+          const transNo = await request;
+          if (transNo) {
+            setForm((current) => ({ ...current, transNo }));
+          }
+        } finally {
+          if (reservationRequestRef.current === request) {
+            reservationRequestRef.current = null;
+          }
+        }
+        return;
+      }
+    } catch (reservationError) {
+      if (requestId !== optionsRequestIdRef.current) return;
+      setActionError(
+        reservationError instanceof Error
+          ? reservationError.message
+          : "Could not reserve a transaction number.",
+      );
+    }
+  }
+
+  function updateHeaderField(
+    field: "salesDate" | "custNo" | "empNo",
+    value: string,
+  ) {
+    setForm((current) => ({ ...current, [field]: value }));
+    if (value) {
+      setActionError(null);
+      void ensureSaleReservation(optionsRequestIdRef.current);
     }
   }
 
@@ -397,6 +475,7 @@ export default function SalesList() {
         payload.transNo !== form.transNo) {
         throw new Error("The sale creation response was invalid.");
       }
+      reservationRef.current = null;
       closeDialog(false);
       setActionSuccess(`Sale ${form.transNo} created successfully.`);
       setRefreshVersion((version) => version + 1);
@@ -580,6 +659,7 @@ export default function SalesList() {
                 <span>Transaction No.</span>
                 <input
                   name="transNo"
+                  placeholder="Auto Generated"
                   readOnly
                   required
                   value={form.transNo}
@@ -589,9 +669,7 @@ export default function SalesList() {
                 <span>Sales Date</span>
                 <input
                   name="salesDate"
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, salesDate: event.target.value }))
-                  }
+                  onChange={(event) => updateHeaderField("salesDate", event.target.value)}
                   required
                   type="date"
                   value={form.salesDate}
@@ -601,9 +679,7 @@ export default function SalesList() {
                 <span>Customer</span>
                 <select
                   name="custNo"
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, custNo: event.target.value }))
-                  }
+                  onChange={(event) => updateHeaderField("custNo", event.target.value)}
                   required
                   value={form.custNo}
                 >
@@ -619,9 +695,7 @@ export default function SalesList() {
                 <span>Employee / Salesperson</span>
                 <select
                   name="empNo"
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, empNo: event.target.value }))
-                  }
+                  onChange={(event) => updateHeaderField("empNo", event.target.value)}
                   required
                   value={form.empNo}
                 >

@@ -56,7 +56,6 @@ function listResponse(sales = [adminSale], permissions = adminPermissions) {
 
 function optionsResponse() {
   return Response.json({
-    transNo: "TR000099",
     customers: [
       { custNo: "C0001", customerName: "Northwind Clinic" },
       { custNo: "C0002", customerName: "Bayside Health" },
@@ -195,10 +194,10 @@ test("New Sale loads customers and employees and keeps employee number as option
   const requests = [];
   const document = await setup(t, async (input, options) => {
     requests.push({ input, options });
-    if (options?.method === "POST") {
-      return Response.json({ success: true, transNo: "TR000099" }, { status: 201 });
+    if (input === "/api/sales/options" && options?.method === "POST") {
+      return Response.json({ transNo: "TR000099" });
     }
-    if (options?.method === "DELETE") {
+    if (input === "/api/sales/options" && options?.method === "DELETE") {
       return Response.json({ success: true, released: true });
     }
     return input === "/api/sales/options" ? optionsResponse() : listResponse();
@@ -211,8 +210,10 @@ test("New Sale loads customers and employees and keeps employee number as option
   assert.ok(dialog);
   assert.equal(dialog.contains(document.activeElement), true);
   assert.equal(dialog.querySelector("#sale-dialog-title").textContent, "New Sale");
-  assert.equal(dialog.querySelector('[name="transNo"]').value, "TR000099");
-  assert.equal(dialog.querySelector('[name="transNo"]').readOnly, true);
+  const transNo = dialog.querySelector('[name="transNo"]');
+  assert.equal(transNo.value, "");
+  assert.equal(transNo.placeholder, "Auto Generated");
+  assert.equal(transNo.readOnly, true);
   assert.equal(dialog.querySelector('[name="salesDate"]').required, true);
   const customerOptions = [...dialog.querySelector('[name="custNo"]').options]
     .map((option) => [option.value, option.textContent]);
@@ -229,6 +230,7 @@ test("New Sale loads customers and employees and keeps employee number as option
     ["00002", "Daniel Reyes"],
   ]);
   assert.equal(dialog.querySelector('[name="empNo"]').value, "");
+  assert.equal(requests.some(({ options }) => options?.method === "POST"), false);
   assert.ok(requests.some(({ input }) => input === "/api/sales/options"));
   assert.equal(dialog.querySelector('[name="status"]'), null);
   assert.equal(dialog.querySelector('[name="stamp"]'), null);
@@ -245,12 +247,10 @@ test("New Sale loads customers and employees and keeps employee number as option
   await act(async () => cancelButton.click());
   assert.equal(document.querySelector('[role="dialog"]'), null);
   assert.equal(document.activeElement, newSaleButton);
-  const release = requests.find(({ options }) => options?.method === "DELETE");
-  assert.ok(release);
-  assert.deepEqual(JSON.parse(release.options.body), { transNo: "TR000099" });
+  assert.equal(requests.some(({ options }) => options?.method === "DELETE"), false);
 });
 
-test("Cancelling while options load releases the number when the request completes", async (t) => {
+test("Cancelling while options load does not reserve a transaction number", async (t) => {
   let resolveOptions;
   const requests = [];
   const document = await setup(t, async (input, fetchOptions) => {
@@ -278,11 +278,100 @@ test("Cancelling while options load releases the number when the request complet
     resolveOptions(optionsResponse());
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  const release = requests.find(({ options }) => options?.method === "DELETE");
-  assert.ok(release);
-  assert.deepEqual(JSON.parse(release.options.body), { transNo: "TR000099" });
+  assert.equal(requests.some(({ options }) => options?.method === "POST"), false);
+  assert.equal(requests.some(({ options }) => options?.method === "DELETE"), false);
   assert.equal(document.querySelector('[role="dialog"]'), null);
   assert.equal(document.activeElement, newSaleButton);
+});
+
+test("Selecting a header field reserves once, cancellation releases, and reopening reuses the number", async (t) => {
+  const requests = [];
+  const document = await setup(t, async (input, options) => {
+    requests.push({ input, options });
+    if (input === "/api/sales/options" && options?.method === "POST") {
+      return Response.json({ transNo: "TR000099" });
+    }
+    if (input === "/api/sales/options" && options?.method === "DELETE") {
+      return Response.json({ success: true, released: true });
+    }
+    return input === "/api/sales/options" ? optionsResponse() : listResponse();
+  });
+
+  await act(async () => button(document, "+ New Sale").click());
+  const firstDialog = document.querySelector('[role="dialog"]');
+  const firstTransNo = firstDialog.querySelector('[name="transNo"]');
+  assert.equal(firstTransNo.value, "");
+
+  await act(async () => {
+    setValue(firstDialog.querySelector('[name="salesDate"]'), "2026-10-10");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.equal(firstTransNo.value, "TR000099");
+
+  await act(async () => {
+    setValue(firstDialog.querySelector('[name="custNo"]'), "C0001");
+    setValue(firstDialog.querySelector('[name="empNo"]'), "00001");
+    setValue(firstDialog.querySelector('[name="custNo"]'), "C0002");
+  });
+  assert.equal(firstTransNo.value, "TR000099");
+  assert.equal(requests.filter(({ input, options }) =>
+    input === "/api/sales/options" && options?.method === "POST",
+  ).length, 1);
+  await act(async () => button(firstDialog, "Cancel").click());
+
+  await act(async () => button(document, "+ New Sale").click());
+  const secondDialog = document.querySelector('[role="dialog"]');
+  const secondTransNo = secondDialog.querySelector('[name="transNo"]');
+  assert.equal(secondTransNo.value, "");
+  await act(async () => {
+    setValue(secondDialog.querySelector('[name="empNo"]'), "00002");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.equal(secondTransNo.value, "TR000099");
+  assert.equal(requests.filter(({ input, options }) =>
+    input === "/api/sales/options" && options?.method === "POST",
+  ).length, 2);
+
+  await act(async () => button(secondDialog, "Cancel").click());
+  const releases = requests.filter(({ input, options }) =>
+    input === "/api/sales/options" && options?.method === "DELETE",
+  );
+  assert.equal(releases.length, 2);
+  assert.deepEqual(JSON.parse(releases[0].options.body), { transNo: "TR000099" });
+});
+
+test("Cancelling during reservation releases the number when the request completes", async (t) => {
+  let resolveReservation;
+  const requests = [];
+  const document = await setup(t, async (input, options) => {
+    requests.push({ input, options });
+    if (input === "/api/sales/options" && options?.method === "POST") {
+      return new Promise((resolve) => { resolveReservation = resolve; });
+    }
+    if (input === "/api/sales/options" && options?.method === "DELETE") {
+      return Response.json({ success: true, released: true });
+    }
+    return input === "/api/sales/options" ? optionsResponse() : listResponse();
+  });
+
+  await act(async () => button(document, "+ New Sale").click());
+  const dialog = document.querySelector('[role="dialog"]');
+  await act(async () => {
+    setValue(dialog.querySelector('[name="custNo"]'), "C0001");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.equal(typeof resolveReservation, "function");
+  await act(async () => button(dialog, "Cancel").click());
+
+  await act(async () => {
+    resolveReservation(Response.json({ transNo: "TR000099" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  const releases = requests.filter(({ input, options }) =>
+    input === "/api/sales/options" && options?.method === "DELETE",
+  );
+  assert.equal(releases.length, 1);
+  assert.deepEqual(JSON.parse(releases[0].options.body), { transNo: "TR000099" });
 });
 
 test("New Sale performs client required-field validation before saving", async (t) => {
@@ -305,11 +394,14 @@ test("New Sale prevents duplicate submissions and preserves its saving state", a
   const pendingPost = new Promise((resolve) => { resolvePost = resolve; });
   const document = await setup(t, async (input, options) => {
     requests.push({ input, options });
-    if (options?.method === "POST") {
+    if (input === "/api/sales/options" && options?.method === "POST") {
+      return Response.json({ transNo: "TR000099" });
+    }
+    if (input === "/api/sales" && options?.method === "POST") {
       postCount += 1;
       return pendingPost;
     }
-    if (options?.method === "DELETE") {
+    if (input === "/api/sales/options" && options?.method === "DELETE") {
       return Response.json({ success: true, released: true });
     }
     return input === "/api/sales/options" ? optionsResponse() : listResponse();
@@ -318,9 +410,12 @@ test("New Sale prevents duplicate submissions and preserves its saving state", a
   await act(async () => button(document, "+ New Sale").click());
   const dialog = document.querySelector('[role="dialog"]');
   await act(async () => {
+    setValue(dialog.querySelector('[name="salesDate"]'), "2026-10-10");
     setValue(dialog.querySelector('[name="custNo"]'), "C0001");
     setValue(dialog.querySelector('[name="empNo"]'), "00001");
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
+  assert.equal(dialog.querySelector('[name="transNo"]').value, "TR000099");
   await act(async () => {
     submitForm(document);
     await Promise.resolve();
@@ -328,7 +423,9 @@ test("New Sale prevents duplicate submissions and preserves its saving state", a
   assert.equal(button(dialog, "Saving...").disabled, true);
   await act(async () => submitForm(document));
   assert.equal(postCount, 1);
-  assert.equal(requests.filter(({ options }) => options?.method === "POST").length, 1);
+  assert.equal(requests.filter(({ input, options }) =>
+    input === "/api/sales" && options?.method === "POST",
+  ).length, 1);
 
   await act(async () => {
     resolvePost(Response.json({ success: true, transNo: "TR000099" }, { status: 201 }));

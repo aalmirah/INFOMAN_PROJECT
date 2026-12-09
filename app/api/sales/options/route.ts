@@ -82,19 +82,8 @@ export async function GET(): Promise<Response> {
       return errorResponse("Could not load active customers and employees.", 502);
     }
 
-    const { data: transNo, error: reserveError } = await supabase.rpc(
-      "reserve_sale_transno",
-      { p_auth_user_id: authorization.actor.authUserId },
-    );
-    if (reserveError || typeof transNo !== "string" || !/^TR\d{6}$/.test(transNo)) {
-      console.error("Sale transaction number reservation failed.", {
-        code: reserveError?.code,
-      });
-      return errorResponse("Could not prepare a transaction number. Please try again.", 502);
-    }
-
     return Response.json(
-      { transNo, customers, employees },
+      { customers, employees },
       { headers: NO_STORE },
     );
   } catch (error) {
@@ -103,6 +92,38 @@ export async function GET(): Promise<Response> {
       error instanceof Error ? { message: error.message } : {},
     );
     return errorResponse("Sales form options are temporarily unavailable.", 503);
+  }
+}
+
+export async function POST(request: Request): Promise<Response> {
+  if (!isSameOriginRequest(request)) {
+    return errorResponse("Sale reservation request origin is not allowed.", 403);
+  }
+
+  const authorization = await authorizeRight("sales.sale_add");
+  if (!authorization.allowed) {
+    return errorResponse(authorization.error, authorization.status);
+  }
+
+  try {
+    const { data: transNo, error } = await getSupabaseAdminClient().rpc(
+      "reserve_sale_transno",
+      { p_auth_user_id: authorization.actor.authUserId },
+    );
+    if (error || typeof transNo !== "string" || !/^TR\d{6}$/.test(transNo)) {
+      console.error("Sale transaction number reservation failed.", {
+        code: error?.code,
+      });
+      return errorResponse("Could not prepare a transaction number. Please try again.", 502);
+    }
+
+    return Response.json({ transNo }, { headers: NO_STORE });
+  } catch (error) {
+    console.error(
+      "Sale transaction number reservation service is unavailable.",
+      error instanceof Error ? { message: error.message } : {},
+    );
+    return errorResponse("Could not prepare a transaction number. Please try again.", 503);
   }
 }
 
