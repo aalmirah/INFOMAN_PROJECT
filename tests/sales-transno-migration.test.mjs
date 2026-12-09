@@ -14,6 +14,10 @@ const schema = fs.readFileSync(
   fileURLToPath(new URL("../database/schema.sql", import.meta.url)),
   "utf8",
 );
+const hopeSalesTotalsMigration = fs.readFileSync(
+  fileURLToPath(new URL("../db/migrations/hope/012_sales_totals.sql", import.meta.url)),
+  "utf8",
+);
 
 function salesListFunction() {
   const start = migration.indexOf("FUNCTION public.sales_list_with_totals");
@@ -83,6 +87,14 @@ test("Valid Sales totals use the latest applicable non-deleted historical price"
     /history\.effdate <= sale\.salesdate\s+AND history\.is_deleted = false\s+ORDER BY history\.effdate DESC\s+LIMIT 1/,
   );
   assert.match(listFunction, /pg_catalog\.sum\(detail\.quantity \* price\.unitprice\)/);
+});
+
+test("HOPE sales line amounts preserve unrounded quantity-times-price values", () => {
+  assert.match(
+    hopeSalesTotalsMigration,
+    /detail\.quantity \* effective_price\.unitprice AS line_total/,
+  );
+  assert.doesNotMatch(hopeSalesTotalsMigration, /round\s*\(\s*detail\.quantity/i);
 });
 
 test("A NULL quantity makes the total unavailable", () => {

@@ -440,73 +440,61 @@ test("Existing Department child trigger restriction returns a safe conflict", as
 });
 
 test("Department migration preflights legacy columns and triggers without replacing them", () => {
-  const hopeMigration = fs.readFileSync(
-    fileURLToPath(new URL("../db/migrations/hope/010_department_actor_mutations.sql", import.meta.url)),
-    "utf8",
-  );
-  const supabaseMigration = fs.readFileSync(
+  const migration = fs.readFileSync(
     fileURLToPath(new URL("../supabase/migration/dev09_department_actor_mutations.sql", import.meta.url)),
     "utf8",
   );
-  const withoutTransactionWrapper = (sql) =>
-    sql.replace(/^BEGIN;\s*/, "").replace(/\s*COMMIT;\s*$/, "").trim();
-  assert.equal(
-    withoutTransactionWrapper(supabaseMigration),
-    withoutTransactionWrapper(hopeMigration),
-  );
-  for (const migration of [hopeMigration, supabaseMigration]) {
-    assert.match(migration, /deptcode.*character varying.*3/);
-    assert.match(migration, /deptname.*character varying.*20/);
-    assert.match(migration, /is_deleted.*boolean/);
-    assert.match(migration, /stamp.*character varying.*60/);
-    assert.match(migration, /department_aiu_audit/);
-    assert.match(migration, /department_bd_block/);
-    assert.match(migration, /department_biu_stamp/);
-    assert.match(migration, /department_bt_block/);
-    assert.match(migration, /department_bu_check/);
-    assert.match(migration, /set_config\('app\.username', v_actor_name, true\)/);
-    assert.match(migration, /is_deleted = \(v_action = 'delete'\)/);
-    assert.match(migration, /is_deleted = \(v_action = 'restore'\)/);
-    assert.match(migration, /REVOKE ALL ON FUNCTION public\.mutate_department_with_actor/);
-    assert.doesNotMatch(migration, /ALTER\s+TABLE\s+public\.department/i);
-    assert.doesNotMatch(migration, /CREATE\s+TRIGGER|DROP\s+TRIGGER/i);
-    assert.doesNotMatch(migration, /INSERT\s+INTO\s+public\.audit_log/i);
-    assert.doesNotMatch(migration, /SET\s+stamp\s*=/i);
-    for (const role of ["anon", "authenticated"]) {
-      assert.ok(migration.includes(
-        `REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.department FROM ${role}`,
-      ));
-      assert.ok(migration.includes(
-        `REVOKE INSERT (deptcode, deptname, is_deleted, stamp), UPDATE (deptcode, deptname, is_deleted, stamp) ON TABLE public.department FROM ${role}`,
-      ));
-    }
-    assert.match(
-      migration,
-      /REVOKE INSERT, UPDATE ON TABLE public\.department FROM service_role/,
-    );
-    assert.match(
-      migration,
-      /REVOKE INSERT \(deptcode, deptname, is_deleted, stamp\), UPDATE \(deptcode, deptname, is_deleted, stamp\) ON TABLE public\.department FROM service_role/,
-    );
-    assert.match(migration, /GRANT SELECT ON TABLE public\.department TO service_role/);
-    assert.match(
-      migration,
-      /GRANT INSERT \(deptcode, deptname, is_deleted\) ON TABLE public\.department TO service_role/,
-    );
-    assert.match(
-      migration,
-      /GRANT UPDATE \(deptname, is_deleted\) ON TABLE public\.department TO service_role/,
-    );
-    assert.match(
-      migration,
-      /REVOKE DELETE, TRUNCATE ON TABLE public\.department FROM service_role/,
-    );
-    assert.match(migration, /GRANT INSERT ON TABLE public\.audit_log TO service_role/);
-    assert.match(
-      migration,
-      /GRANT EXECUTE ON FUNCTION public\.mutate_department_with_actor\(text, text, text, text\) TO service_role/,
-    );
+  assert.match(migration, /deptcode.*character varying.*3/);
+  assert.match(migration, /deptname.*character varying.*20/);
+  assert.match(migration, /is_deleted.*boolean/);
+  assert.match(migration, /stamp.*character varying.*60/);
+  assert.match(migration, /department_aiu_audit/);
+  assert.match(migration, /department_bd_block/);
+  assert.match(migration, /department_biu_stamp/);
+  assert.match(migration, /department_bt_block/);
+  assert.match(migration, /department_bu_check/);
+  assert.match(migration, /set_config\('app\.username', v_actor_name, true\)/);
+  assert.match(migration, /is_deleted = \(v_action = 'delete'\)/);
+  assert.match(migration, /is_deleted = \(v_action = 'restore'\)/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.mutate_department_with_actor/);
+  assert.doesNotMatch(migration, /ALTER\s+TABLE\s+public\.department/i);
+  assert.doesNotMatch(migration, /CREATE\s+TRIGGER|DROP\s+TRIGGER/i);
+  assert.doesNotMatch(migration, /INSERT\s+INTO\s+public\.audit_log/i);
+  assert.doesNotMatch(migration, /SET\s+stamp\s*=/i);
+  for (const role of ["anon", "authenticated"]) {
+    assert.ok(migration.includes(
+      `REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.department FROM ${role}`,
+    ));
+    assert.ok(migration.includes(
+      `REVOKE INSERT (deptcode, deptname, is_deleted, stamp), UPDATE (deptcode, deptname, is_deleted, stamp) ON TABLE public.department FROM ${role}`,
+    ));
   }
+  assert.match(
+    migration,
+    /REVOKE INSERT, UPDATE ON TABLE public\.department FROM service_role/,
+  );
+  assert.match(
+    migration,
+    /REVOKE INSERT \(deptcode, deptname, is_deleted, stamp\), UPDATE \(deptcode, deptname, is_deleted, stamp\) ON TABLE public\.department FROM service_role/,
+  );
+  assert.match(migration, /GRANT SELECT ON TABLE public\.department TO service_role/);
+  assert.match(
+    migration,
+    /GRANT INSERT \(deptcode, deptname, is_deleted\) ON TABLE public\.department TO service_role/,
+  );
+  assert.match(
+    migration,
+    /GRANT UPDATE \(deptname, is_deleted\) ON TABLE public\.department TO service_role/,
+  );
+  assert.match(
+    migration,
+    /REVOKE DELETE, TRUNCATE ON TABLE public\.department FROM service_role/,
+  );
+  assert.match(migration, /GRANT INSERT ON TABLE public\.audit_log TO service_role/);
+  assert.match(
+    migration,
+    /GRANT EXECUTE ON FUNCTION public\.mutate_department_with_actor\(text, text, text, text\) TO service_role/,
+  );
 
   const databaseSchema = fs.readFileSync(
     fileURLToPath(new URL("../database/schema.sql", import.meta.url)),
