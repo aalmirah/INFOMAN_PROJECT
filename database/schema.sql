@@ -457,7 +457,7 @@ INSERT INTO product VALUES('PS0003','Cisco Virt Hardware', 'pc');
 -- Create salesDETAIL
 CREATE TABLE salesDetail (transNo VARCHAR(8) NOT NULL REFERENCES sales, 
 													prodCode VARCHAR(6) NOT NULL REFERENCES product, 
-													quantity DECIMAL(10,2) CONSTRAINT quantity_ck 
+													quantity DECIMAL(10,2) NOT NULL CONSTRAINT quantity_ck
 													CHECK (quantity >= 0.0), 
 													PRIMARY KEY (transNo, prodCode));
 													

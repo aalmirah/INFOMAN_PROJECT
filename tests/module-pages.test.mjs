@@ -214,6 +214,7 @@ function setup({
   };
 
   const DepartmentManagementStub = () => null;
+  const SalesListStub = () => null;
   const modules = compile("../lib/dashboard/modules.ts", {});
 
   const dependencies = {
@@ -277,6 +278,10 @@ function setup({
             default: () => null,
           },
 
+          "@/components/sales/sales-list": {
+            default: SalesListStub,
+          },
+
           "@/components/human-resources/department-management": {
             default: DepartmentManagementStub,
           },
@@ -334,6 +339,15 @@ test(
       } else if (path === "products") {
         assert.ok(
           page.some((node) => node?.props?.children != null),
+          path,
+        );
+      } else if (path === "sales") {
+        assert.ok(
+          page.some((node) => node?.type?.name === "SalesListStub"),
+          path,
+        );
+        assert.ok(
+          page.some((node) => node?.props?.children === "Sales Management"),
           path,
         );
       } else if (path === "human-resources") {
