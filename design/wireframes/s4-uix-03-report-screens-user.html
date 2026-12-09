@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S4-UIX-03 | User Report Screens</title>
+  <style>
+    :root {
+      --white: #FFFFFF;
+      --gray-50: #F9FAFB;
+      --gray-100: #F3F4F6;
+      --gray-200: #E5E7EB;
+      --gray-300: #D1D5DB;
+      --gray-400: #9CA3AF;
+      --gray-600: #4B5563;
+      --gray-900: #111827;
+      --radius: 6px;
+      --font: "Segoe UI", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; max-width: 100%; min-width: 0; min-height: 100%; margin: 0; overflow-x: hidden; }
+    body { background: var(--gray-50); color: var(--gray-900); font: 400 14px/1.45 var(--font); }
+    button, input, select { max-width: 100%; font: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--gray-900); outline-offset: 2px; }
+
+    .content { width: min(1440px, 100%); min-width: 0; margin: 0 auto; padding: 18px 24px 36px; }
+    .wireframe-screen { width: 100%; height: 790px; min-width: 0; margin-bottom: 24px; break-inside: avoid; }
+
+    .app-shell {
+      display: grid;
+      width: 100%;
+      min-width: 0;
+      height: 790px;
+      grid-template-columns: 204px minmax(0, 1fr);
+      grid-template-rows: 52px minmax(0, 1fr);
+      border: 1px solid var(--gray-300);
+      background: var(--white);
+    }
+
+    .app-sidebar {
+      grid-column: 1;
+      grid-row: 1 / 3;
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      border-right: 1px solid var(--gray-600);
+      background: var(--gray-900);
+      color: var(--white);
+    }
+
+    .app-brand {
+      display: flex;
+      height: 52px;
+      align-items: center;
+      gap: 9px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--gray-600);
+      font-size: 12px;
+      line-height: 1;
+      font-weight: 800;
+    }
+
+    .app-brand-mark {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      flex: 0 0 32px;
+      place-items: center;
+      border: 1px solid var(--gray-400);
+      border-radius: 4px;
+    }
+
+    .app-nav { padding: 10px 8px; }
+    .app-nav-label {
+      margin: 10px 8px 4px;
+      color: var(--gray-300);
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: .08em;
+    }
+
+    .app-nav-item {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 9px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      color: var(--white);
+      font-size: 11px;
+    }
+
+    .app-nav-item.active { border-color: var(--gray-400); background: var(--gray-600); }
+    .app-nav-icon { width: 16px; text-align: center; }
+
+    .app-footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: auto 10px 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--gray-600);
+    }
+
+    .app-avatar {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 34px;
+      place-items: center;
+      border: 1px solid var(--gray-400);
+      border-radius: 50%;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .app-profile { min-width: 0; flex: 1; font-size: 9px; }
+    .app-profile strong, .app-profile small { display: block; }
+    .app-profile small { color: var(--gray-300); }
+
+    .app-logout {
+      display: inline-flex;
+      min-height: 22px;
+      align-items: center;
+      border: 1px solid var(--gray-400);
+      border-radius: 3px;
+      padding: 0 5px;
+      background: transparent;
+      color: var(--white);
+      font-size: 8px;
+    }
+
+    .app-main { grid-column: 2; grid-row: 1 / 3; min-width: 0; background: var(--white); }
+
+    .app-topbar {
+      grid-column: 2;
+      grid-row: 1;
+      display: flex;
+      height: 52px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--gray-200);
+      background: var(--white);
+    }
+
+    .app-topbar strong { display: flex; height: 32px; align-items: center; font-size: 14px; line-height: 32px; }
+
+    .app-role {
+      display: flex;
+      height: 24px;
+      align-items: center;
+      padding: 0 9px;
+      border: 1px solid var(--gray-300);
+      border-radius: 999px;
+      background: var(--gray-100);
+      font-size: 8px;
+      line-height: 24px;
+      font-weight: 800;
+    }
+
+    .report-tabs {
+      display: flex;
+      min-height: 50px;
+      align-items: center;
+      gap: 18px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .report-tab {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 0 8px;
+      color: var(--gray-600);
+      font-size: 9px;
+    }
+
+    .report-tab.active { border-color: var(--gray-300); background: var(--gray-100); color: var(--gray-900); }
+    .report-content { padding: 18px 20px 20px; }
+
+    .panel { min-width: 0; border: 1px solid var(--gray-300); border-radius: var(--radius); background: var(--white); }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .panel-header h3 { margin: 0; font-size: 15px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .button {
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 11px;
+      border: 1px solid var(--gray-300);
+      border-radius: 4px;
+      background: var(--white);
+      color: var(--gray-900);
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .button.secondary { border-color: var(--gray-400); background: var(--gray-50); }
+    .button.primary { border-color: var(--gray-600); background: var(--gray-600); color: var(--white); }
+
+    .filters {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: end;
+      gap: 8px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .field { min-width: 0; }
+    .field label { display: block; margin-bottom: 4px; color: var(--gray-600); font-size: 9px; font-weight: 800; }
+    .field input { min-width: 0; width: 150px; min-height: 36px; border: 1px solid var(--gray-300); border-radius: 4px; background: var(--white); color: var(--gray-900); padding: 7px 9px; }
+    .field.narrow input { width: 76px; }
+
+    .filter-action-row .button { min-height: 36px; }
+
+    .table-wrap { width: 100%; max-width: 100%; overflow-x: hidden; }
+    table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; }
+    th { padding: 9px 8px; border-bottom: 1px solid var(--gray-300); background: var(--gray-100); color: var(--gray-600); font-size: 9px; text-align: left; text-transform: uppercase; }
+    td { min-width: 0; padding: 11px 8px; border-bottom: 1px solid var(--gray-200); font-size: 11px; overflow-wrap: anywhere; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .money { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .product-master-table { width: 100%; table-layout: fixed; }
+    .product-master-table th:nth-child(1), .product-master-table td:nth-child(1) { width: 18%; }
+    .product-master-table th:nth-child(2), .product-master-table td:nth-child(2) { width: 42%; }
+    .product-master-table th:nth-child(3), .product-master-table td:nth-child(3) { width: 18%; }
+    .product-master-table th:nth-child(4), .product-master-table td:nth-child(4) { width: 22%; }
+    .product-master-table th:nth-child(3), .product-master-table td:nth-child(3) { text-align: center; }
+    .product-master-table th:nth-child(4), .product-master-table td:nth-child(4) { text-align: center; }
+
+    @media print {
+      html, body { background: var(--white); }
+      .content { max-width: none; width: 100%; min-width: 0; padding: 0; }
+      .wireframe-screen { display: block !important; break-after: page; }
+      .panel { break-inside: avoid; }
+      table { table-layout: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="content">
+
+    <section class="wireframe-screen" data-screen="1">
+      <div class="app-shell">
+        <aside class="app-sidebar">
+          <div class="app-brand"><span class="app-brand-mark">H</span><span>Hope, Inc. ERP</span></div>
+          <nav class="app-nav">
+            <div class="app-nav-label">MODULES</div>
+            <div class="app-nav-item"><span class="app-nav-icon">⌂</span>Dashboard</div>
+            <div class="app-nav-item"><span class="app-nav-icon">◉</span>Customers</div>
+            <div class="app-nav-item"><span class="app-nav-icon">▣</span>Products</div>
+            <div class="app-nav-item"><span class="app-nav-icon">▥</span>Sales</div>
+            <div class="app-nav-item active"><span class="app-nav-icon">▦</span>Reports</div>
+          </nav>
+          <div class="app-footer">
+            <span class="app-avatar">S</span>
+            <div class="app-profile"><strong>Super</strong><small>USER</small></div>
+            <span class="app-logout">Logout</span>
+          </div>
+        </aside>
+
+        <main class="app-main">
+          <header class="app-topbar"><strong>Reports</strong><span class="app-role">USER</span></header>
+          <nav class="report-tabs">
+            <span class="report-tab active">Product Master List</span>
+            <span class="report-tab">Top Sales</span>
+          </nav>
+          <div class="report-content">
+            <section class="panel">
+              <header class="panel-header">
+                <div><h3>Product Master List (Current Price)</h3></div>
+                <div class="toolbar"><button class="button secondary" type="button">▧ Print</button><button class="button primary" type="button">▣ Save as PDF</button></div>
+              </header>
+              <div class="table-wrap">
+                <table class="product-master-table">
+                  <thead><tr><th>PROD CODE</th><th>DESCRIPTION</th><th>UNIT</th><th>CURRENT PRICE</th></tr></thead>
+                  <tbody>
+                    <tr><td>P-003</td><td>Lubricant Oil 5L</td><td>can</td><td>$28.00</td></tr>
+                    <tr><td>P-005</td><td>Copper Wire 2.5mm</td><td>meter</td><td>$2.35</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <section class="wireframe-screen" data-screen="2">
+      <div class="app-shell">
+        <aside class="app-sidebar">
+          <div class="app-brand"><span class="app-brand-mark">H</span><span>Hope, Inc. ERP</span></div>
+          <nav class="app-nav">
+            <div class="app-nav-label">MODULES</div>
+            <div class="app-nav-item"><span class="app-nav-icon">⌂</span>Dashboard</div>
+            <div class="app-nav-item"><span class="app-nav-icon">◉</span>Customers</div>
+            <div class="app-nav-item"><span class="app-nav-icon">▣</span>Products</div>
+            <div class="app-nav-item"><span class="app-nav-icon">▥</span>Sales</div>
+            <div class="app-nav-item active"><span class="app-nav-icon">▦</span>Reports</div>
+          </nav>
+          <div class="app-footer">
+            <span class="app-avatar">S</span>
+            <div class="app-profile"><strong>Super</strong><small>USER</small></div>
+            <span class="app-logout">Logout</span>
+          </div>
+        </aside>
+
+        <main class="app-main">
+          <header class="app-topbar"><strong>Reports</strong><span class="app-role">USER</span></header>
+          <nav class="report-tabs">
+            <span class="report-tab">Product Master List</span>
+            <span class="report-tab active">Top Sales</span>
+          </nav>
+          <div class="report-content">
+            <section class="panel">
+              <header class="panel-header"><div><h3>Top Sales</h3></div></header>
+              <div class="filters filter-action-row">
+                <div class="field"><label for="ts-from">From</label><input id="ts-from" placeholder="mm/dd/yyyy"></div>
+                <div class="field"><label for="ts-to">To</label><input id="ts-to" placeholder="mm/dd/yyyy"></div>
+                <div class="field narrow"><label for="ts-n">Top N</label><input id="ts-n" value="11"></div>
+                <button class="button secondary" type="button">▧ Print</button>
+                <button class="button primary" type="button">▣ Save as PDF</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>RANK</th><th>TRANS NO</th><th>DATE</th><th>CUSTOMER</th><th>EMPLOYEE</th><th class="money">TOTAL</th></tr></thead>
+                  <tbody>
+                    <tr><td>1</td><td>T-003</td><td>2026-10-08</td><td>Initech LLC</td><td>Juan Reyes</td><td class="money">$510.00</td></tr>
+                    <tr><td>2</td><td>T-001</td><td>2026-10-01</td><td>Acme Corporation</td><td>Juan Reyes</td><td class="money">$234.50</td></tr>
+                    <tr><td>3</td><td>T-002</td><td>2026-10-05</td><td>Globex Industries</td><td>Maria Santos</td><td class="money">$140.00</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </section>
+
+  </main>
+</body>
+</html>
