@@ -60,6 +60,8 @@ Point-in-time sales line amounts and transaction totals are in
 [migrations/hope/012_sales_totals.md](migrations/hope/012_sales_totals.md).
 Payment and customer balance views are in
 [migrations/hope/013_payment_balances.md](migrations/hope/013_payment_balances.md).
+Sales hard-delete restrictions and soft-delete expectations are verified in
+[migrations/hope/sales_delete_restrict.md](migrations/hope/sales_delete_restrict.md).
 
 ## Team database approach
 
@@ -220,7 +222,9 @@ DELETE/TRUNCATE are rejected without changing fixture data. Constraint tests
 report PASS for valid legacy/guide values and print SQLSTATE plus database
 error message for rejected values, including `Net 99`, `bananas`, empty names,
 negative prices, missing effective dates, and malformed codes. All test writes
-are rolled back.
+are rolled back. The delete-check verifier also confirms that sales with
+detail/payment children reject hard deletes with SQLSTATE `23503` and preserve
+those links when a sale is soft-deleted.
 
 To confirm the connected database version, run `SHOW server_version;` in
 `psql` using the connection settings from `.env`. Expected: PostgreSQL `16` or

@@ -37,6 +37,11 @@ Migration 013 adds transaction payment balances and active-customer balance
 rollups. See [`013_payment_balances.md`](013_payment_balances.md) for the
 inactive-record and unpaid/partial/full-payment rules.
 
+Sprint 4 Task 5 verifies the existing `ON DELETE RESTRICT` foreign keys from
+sales details and payments to sales. See
+[`sales_delete_restrict.md`](sales_delete_restrict.md) for the catalog query,
+rollback-only verifier behavior, expected output, and soft-delete expectations.
+
 Department actor mutations for the legacy `is_deleted` schema are maintained
 in [`../../../supabase/migration/dev09_department_actor_mutations.sql`](../../../supabase/migration/dev09_department_actor_mutations.sql);
 they are separate from this status-based HOPE migration stream.

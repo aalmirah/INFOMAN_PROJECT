@@ -4,6 +4,7 @@ const { randomUUID } = require('node:crypto');
 const dotenv = require('dotenv');
 const { Client } = require('pg');
 const path = require('node:path');
+const { requireDevelopmentTarget } = require('./lib/database');
 
 const ROOT = path.resolve(__dirname, '../..');
 dotenv.config({ path: path.join(ROOT, '.env'), quiet: true });
@@ -61,6 +62,168 @@ async function expectRejected(client, label, query, values, expectedCode, messag
   report(label, passed, detail, failures);
 }
 
+async function expectSalesDeleteRestricted(client, label, transno, constraint, failures) {
+  await client.query('SAVEPOINT sales_delete_restrict');
+  let caught;
+  try {
+    await client.query('DELETE FROM public.sales WHERE transno = $1', [transno]);
+  } catch (error) {
+    caught = error;
+  }
+  await client.query('ROLLBACK TO SAVEPOINT sales_delete_restrict');
+  await client.query('RELEASE SAVEPOINT sales_delete_restrict');
+
+  const passed = Boolean(
+    caught
+    && caught.code === '23503'
+    && caught.constraint === constraint,
+  );
+  const detail = caught
+    ? `expected SQLSTATE 23503/${constraint}; got ${caught.code}/${caught.constraint}: ${caught.message}`
+    : 'expected a foreign-key rejection; DELETE succeeded';
+  report(label, passed, detail, failures);
+}
+
+async function verifySalesDeleteRestrictions(client, failures) {
+  const suffix = randomUUID().replace(/-/g, '').slice(0, 7).toUpperCase();
+  const detailSale = `D${suffix}`;
+  const paymentSale = `P${suffix}`;
+  const paymentOrno = `M${suffix}`;
+
+  const { rows: constraints } = await client.query(`
+    SELECT conname, confdeltype
+    FROM pg_constraint
+    WHERE contype = 'f'
+      AND (
+        (conrelid = 'public.salesdetail'::regclass
+          AND confrelid = 'public.sales'::regclass
+          AND conname = 'salesdetail_sales_fk')
+        OR
+        (conrelid = 'public.payment'::regclass
+          AND confrelid = 'public.sales'::regclass
+          AND conname = 'payment_sales_fk')
+      )
+    ORDER BY conname
+  `);
+  const deleteActions = {
+    r: 'RESTRICT',
+    a: 'NO ACTION',
+    c: 'CASCADE',
+    n: 'SET NULL',
+    d: 'SET DEFAULT',
+  };
+  report(
+    'salesdetail and payment foreign keys use ON DELETE RESTRICT',
+    constraints.length === 2 && constraints.every((row) => row.confdeltype === 'r'),
+    constraints.map((row) => `${row.conname}=${deleteActions[row.confdeltype] || row.confdeltype}`)
+      .join(', ') || 'no matching constraints',
+    failures,
+  );
+
+  await client.query(`
+    INSERT INTO public.sales (transno, salesdate, custno, empno, status)
+    VALUES
+      ($1, CURRENT_DATE, 'C-001', 'E-001', 'Active'),
+      ($2, CURRENT_DATE, 'C-001', 'E-001', 'Active')
+  `, [detailSale, paymentSale]);
+  await client.query(`
+    INSERT INTO public.salesdetail (transno, prodcode, quantity, status)
+    VALUES ($1, 'P-001', 1, 'Inactive')
+  `, [detailSale]);
+  await client.query(`
+    INSERT INTO public.payment (orno, paydate, amount, transno, status)
+    VALUES ($1, CURRENT_DATE, 1.00, $2, 'Inactive')
+  `, [paymentOrno, paymentSale]);
+
+  await expectSalesDeleteRestricted(
+    client,
+    'sales with a detail row reject physical DELETE',
+    detailSale,
+    'salesdetail_sales_fk',
+    failures,
+  );
+  const { rows: detailAfterDelete } = await client.query(`
+    SELECT
+      (SELECT count(*)::integer FROM public.sales WHERE transno = $1) AS sales,
+      (SELECT count(*)::integer FROM public.salesdetail WHERE transno = $1) AS details
+  `, [detailSale]);
+  report(
+    'rejected detail-linked DELETE preserves both rows',
+    detailAfterDelete[0].sales === 1 && detailAfterDelete[0].details === 1,
+    `sales=${detailAfterDelete[0].sales}, details=${detailAfterDelete[0].details}`,
+    failures,
+  );
+  await client.query(
+    "UPDATE public.sales SET status = 'Inactive' WHERE transno = $1",
+    [detailSale],
+  );
+  const { rows: softDeletedDetailSale } = await client.query(`
+    SELECT s.status,
+      (SELECT count(*)::integer FROM public.salesdetail WHERE transno = s.transno) AS details
+    FROM public.sales AS s
+    WHERE s.transno = $1
+  `, [detailSale]);
+  report(
+    'soft-deleting a sale preserves its detail row',
+    softDeletedDetailSale[0]?.status === 'Inactive'
+      && softDeletedDetailSale[0]?.details === 1,
+    `status=${softDeletedDetailSale[0]?.status}, details=${softDeletedDetailSale[0]?.details}`,
+    failures,
+  );
+  await expectSalesDeleteRestricted(
+    client,
+    'soft-deleted sale with detail still rejects physical DELETE',
+    detailSale,
+    'salesdetail_sales_fk',
+    failures,
+  );
+
+  await expectSalesDeleteRestricted(
+    client,
+    'sales with a payment row reject physical DELETE',
+    paymentSale,
+    'payment_sales_fk',
+    failures,
+  );
+  const { rows: paymentAfterDelete } = await client.query(`
+    SELECT
+      (SELECT count(*)::integer FROM public.sales WHERE transno = $1) AS sales,
+      (SELECT count(*)::integer FROM public.payment WHERE transno = $1) AS payments
+  `, [paymentSale]);
+  report(
+    'rejected payment-linked DELETE preserves both rows',
+    paymentAfterDelete[0].sales === 1 && paymentAfterDelete[0].payments === 1,
+    `sales=${paymentAfterDelete[0].sales}, payments=${paymentAfterDelete[0].payments}`,
+    failures,
+  );
+  await client.query(
+    "UPDATE public.sales SET status = 'Inactive' WHERE transno = $1",
+    [paymentSale],
+  );
+  const { rows: softDeletedPaymentSale } = await client.query(`
+    SELECT s.status,
+      (SELECT count(*)::integer FROM public.payment WHERE transno = s.transno) AS payments
+    FROM public.sales AS s
+    WHERE s.transno = $1
+  `, [paymentSale]);
+  report(
+    'soft-deleting a sale preserves its payment row',
+    softDeletedPaymentSale[0]?.status === 'Inactive'
+      && softDeletedPaymentSale[0]?.payments === 1,
+    `status=${softDeletedPaymentSale[0]?.status}, payments=${softDeletedPaymentSale[0]?.payments}`,
+    failures,
+  );
+  await expectSalesDeleteRestricted(
+    client,
+    'soft-deleted sale with payment still rejects physical DELETE',
+    paymentSale,
+    'payment_sales_fk',
+    failures,
+  );
+
+  return { transnos: [detailSale, paymentSale], paymentOrno };
+}
+
 async function activeSalesTotal(client) {
   const { rows } = await client.query(`
     SELECT COALESCE(SUM(sd.quantity * effective_price.unitprice), 0)::numeric(12, 2) AS total
@@ -81,8 +244,11 @@ async function activeSalesTotal(client) {
 }
 
 async function main() {
-  const client = new Client(databaseConfig());
+  const config = databaseConfig();
+  requireDevelopmentTarget(config);
+  const client = new Client(config);
   const failures = [];
+  let salesDeleteFixtures;
   await client.connect();
   try {
     await client.query('BEGIN');
@@ -113,6 +279,8 @@ async function main() {
     const userId = String(userResult.rows[0].user_id);
     await client.query("SELECT set_config('app.actor_user_id', $1, true)", [adminId]);
     await client.query("SELECT set_config('app.username', 'Task 04 Verifier', true)");
+
+    salesDeleteFixtures = await verifySalesDeleteRestrictions(client, failures);
 
     const { rows: customerCounts } = await client.query(
       'SELECT * FROM public.count_customer_children($1)',
@@ -395,7 +563,24 @@ async function main() {
         (SELECT count(*)::integer FROM public.product
          WHERE prodcode IN ('P-900', 'P-901')) AS test_products
     `);
+    const { rows: salesDeleteRollbackRows } = await client.query(`
+      SELECT
+        (SELECT count(*)::integer FROM public.sales
+         WHERE transno = ANY($1::varchar[])) AS sales,
+        (SELECT count(*)::integer FROM public.salesdetail
+         WHERE transno = ANY($1::varchar[])) AS details,
+        (SELECT count(*)::integer FROM public.payment
+         WHERE transno = ANY($1::varchar[]) OR orno = $2) AS payments
+    `, [salesDeleteFixtures.transnos, salesDeleteFixtures.paymentOrno]);
     report('active sales total after rollback', afterTotal === 884.5, `expected 884.50, got ${afterTotal.toFixed(2)}`, failures);
+    report(
+      'sales delete test fixtures rolled back',
+      salesDeleteRollbackRows[0].sales === 0
+        && salesDeleteRollbackRows[0].details === 0
+        && salesDeleteRollbackRows[0].payments === 0,
+      `sales=${salesDeleteRollbackRows[0].sales}, details=${salesDeleteRollbackRows[0].details}, payments=${salesDeleteRollbackRows[0].payments}`,
+      failures,
+    );
     report(
       'all verifier writes rolled back',
       rollbackRows[0].c004_inactive === 1 && rollbackRows[0].test_products === 0,
