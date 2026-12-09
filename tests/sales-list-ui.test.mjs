@@ -22,9 +22,14 @@ const compiled = ts.transpileModule(source, {
   },
 }).outputText;
 const exports = {};
+function SalesDetailsDialogStub({ transactionNumber }) {
+  return React.createElement("div", { "data-detail-transaction": transactionNumber });
+}
 vm.runInThisContext(`(function(exports, require) { ${compiled}\n})`)(
   exports,
-  require,
+  (name) => name === "@/components/sales/sales-details-dialog"
+    ? { __esModule: true, default: SalesDetailsDialogStub }
+    : require(name),
 );
 const SalesList = exports.default;
 
@@ -41,8 +46,20 @@ const adminSale = {
   is_deleted: false,
   stamp: "ADD Verified Seller 2026:10-03 10:00 AM",
 };
-const adminPermissions = { showAdminColumns: true, canAdd: true };
-const userPermissions = { showAdminColumns: false, canAdd: false };
+const adminPermissions = {
+  showAdminColumns: true,
+  canAdd: true,
+  canEdit: false,
+  canDelete: false,
+  canViewDetails: false,
+};
+const userPermissions = {
+  showAdminColumns: false,
+  canAdd: false,
+  canEdit: false,
+  canDelete: false,
+  canViewDetails: false,
+};
 
 function listResponse(sales = [adminSale], permissions = adminPermissions) {
   const isAdmin = permissions.showAdminColumns;
@@ -79,6 +96,7 @@ async function setup(t, fetchHandler) {
   globalThis.document = dom.window.document;
   globalThis.fetch = fetchHandler;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  dom.window.confirm = () => true;
   const root = createRoot(dom.window.document.querySelector("main"));
   t.after(async () => {
     await act(async () => root.unmount());
@@ -105,6 +123,28 @@ function setValue(input, value) {
   input[propsKey].onChange({ target: { value } });
 }
 
+function callInputHandler(input, name) {
+  const propsKey = Object.keys(input).find((key) => key.startsWith("__reactProps$"));
+  assert.ok(propsKey, "React input props are attached");
+  input[propsKey][name]({});
+}
+
+async function chooseSalesOption(document, name, query, optionText = query) {
+  const input = document.querySelector(`[name="${name}"]`);
+  await act(async () => {
+    callInputHandler(input, "onFocus");
+    setValue(input, query);
+    await Promise.resolve();
+  });
+  const option = [...document.querySelectorAll(`#sales-${name}-listbox [role="option"]`)]
+    .find((item) => item.textContent.toLowerCase().includes(optionText.toLowerCase()));
+  assert.ok(option, `Missing ${name} option matching ${query}`);
+  await act(async () => {
+    option.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 function submitForm(document) {
   document.querySelector(".customer-dialog form").dispatchEvent(
     new window.Event("submit", { bubbles: true, cancelable: true }),
@@ -129,11 +169,212 @@ test("Sales list renders required columns and sorts by Trans No ascending", asyn
   assert.equal(document.querySelector("tbody tr").cells[7].textContent, "");
   assert.equal(document.querySelectorAll("tbody tr button").length, 0);
   assert.equal(document.querySelector("tbody tr").cells[6].textContent, adminSale.stamp);
+  assert.deepEqual(
+    [...document.querySelector("tbody tr .sales-stamp").children]
+      .map((line) => line.textContent),
+    ["ADD Verified Seller", " 2026:10-03 10:00 AM"],
+  );
   assert.equal(document.body.textContent.includes("Northwind Clinic"), true);
   assert.equal(document.body.textContent.includes("Maria Santos"), true);
   assert.equal(document.body.textContent.includes("$234.50"), true);
   assert.equal(document.querySelector(".customer-status-badge").textContent, "Active");
   assert.equal(document.querySelector('input[type="search"]').placeholder, "Search sales...");
+});
+
+test("Sales list opens the selected transaction when Details view is granted", async (t) => {
+  const withRight = await setup(t, async () =>
+    listResponse([adminSale], { ...adminPermissions, canViewDetails: true }),
+  );
+  const detailsButton = withRight.querySelector(
+    'button[aria-label="View details for TR000003"]',
+  );
+  assert.ok(detailsButton);
+  await act(async () => detailsButton.dispatchEvent(new window.MouseEvent("click", {
+    bubbles: true,
+  })));
+  assert.equal(
+    withRight.querySelector("[data-detail-transaction]").getAttribute("data-detail-transaction"),
+    "TR000003",
+  );
+});
+
+test("Sales list aligns Edit and Delete above full-width Details", async (t) => {
+  const permissions = {
+    ...adminPermissions,
+    canEdit: true,
+    canDelete: true,
+    canViewDetails: true,
+  };
+  const document = await setup(t, async () =>
+    listResponse([adminSale], permissions),
+  );
+  const primaryRow = document.querySelector(".sales-actions-primary-row");
+  const detailsRow = document.querySelector(".sales-actions-details-row");
+  assert.deepEqual(
+    [...primaryRow.querySelectorAll("button")].map((item) => item.textContent.trim()),
+    ["Edit", "Delete"],
+  );
+  assert.equal(detailsRow.querySelector("button").textContent.trim(), "Details");
+  assert.equal(detailsRow.querySelector("button").getAttribute("aria-label"), "View details for TR000003");
+  assert.equal(
+    document.querySelectorAll(".sales-action-button").length,
+    3,
+  );
+});
+
+test("Sales Header edit prepopulates values and leaves transaction number read-only", async (t) => {
+  const requests = [];
+  const document = await setup(t, async (input, options) => {
+    requests.push({ input, options });
+    if (input === "/api/sales/TR000003" && options?.method === "PATCH") {
+      return Response.json({ success: true, action: "edit", transNo: "TR000003" });
+    }
+    if (input === "/api/sales/TR000003") {
+      return Response.json({
+        transNo: "TR000003",
+        salesDate: "2026-10-03",
+        custNo: "C0001",
+        empNo: "00001",
+      });
+    }
+    if (input === "/api/sales/options") return optionsResponse();
+    return listResponse([adminSale], {
+      ...adminPermissions,
+      canEdit: true,
+      canDelete: true,
+    });
+  });
+  const editButton = document.querySelector('button[aria-label="Edit sale TR000003"]');
+  assert.ok(editButton);
+  await act(async () => editButton.click());
+  const dialog = document.querySelector('[role="dialog"]');
+  assert.equal(dialog.querySelector("#sale-dialog-title").textContent, "Edit Sale");
+  assert.equal(dialog.querySelector('[name="transNo"]').value, "TR000003");
+  assert.equal(dialog.querySelector('[name="transNo"]').readOnly, true);
+  assert.equal(dialog.querySelector('[name="salesDate"]').value, "2026-10-03");
+  assert.equal(dialog.querySelector('[name="custNo"]').value, "C0001 — Northwind Clinic");
+  assert.equal(dialog.querySelector('[name="empNo"]').value, "Maria Santos");
+
+  await act(async () => {
+    setValue(dialog.querySelector('[name="salesDate"]'), "2026-10-04");
+    await Promise.resolve();
+  });
+  await chooseSalesOption(dialog, "custNo", "C0002");
+  await chooseSalesOption(dialog, "empNo", "00002", "Daniel");
+  await act(async () => {
+    submitForm(document);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  const patch = requests.find(({ options }) => options?.method === "PATCH");
+  assert.deepEqual(JSON.parse(patch.options.body), {
+    action: "edit",
+    salesDate: "2026-10-04",
+    custNo: "C0002",
+    empNo: "00002",
+  });
+  assert.equal(document.body.textContent.includes("Sale TR000003 updated successfully."), true);
+});
+
+test("Sales Header delete confirms, updates the list, and displays child-record protection", async (t) => {
+  const requests = [];
+  let rejectDelete = true;
+  const document = await setup(t, async (input, options) => {
+    requests.push({ input, options });
+    if (options?.method === "PATCH") {
+      return rejectDelete
+        ? Response.json({
+          error: "This sale cannot be deleted while active Sales Details or Payments exist. Deactivate the related records first.",
+        }, { status: 409 })
+        : Response.json({ success: true, action: "delete", transNo: "TR000003" });
+    }
+    return listResponse([adminSale], {
+      ...adminPermissions,
+      canEdit: true,
+      canDelete: true,
+    });
+  });
+  const deleteButton = document.querySelector('button[aria-label="Delete sale TR000003"]');
+  assert.ok(deleteButton);
+  await act(async () => deleteButton.click());
+  let confirmation = document.querySelector(".sales-header-confirmation-dialog");
+  assert.ok(confirmation);
+  assert.equal(confirmation.querySelector("h2").textContent, "Confirm Delete");
+  assert.match(confirmation.textContent, /TR000003\? It will be marked inactive/i);
+  assert.equal(requests.some(({ options }) => options?.method === "PATCH"), false);
+  await act(async () => button(confirmation, "Cancel").click());
+  assert.equal(document.querySelector(".sales-header-confirmation-dialog"), null);
+  assert.equal(requests.some(({ options }) => options?.method === "PATCH"), false);
+
+  await act(async () => deleteButton.click());
+  confirmation = document.querySelector(".sales-header-confirmation-dialog");
+  await act(async () => button(confirmation, "Delete").click());
+  assert.ok(requests.some(({ options }) => options?.method === "PATCH"));
+  assert.match(document.querySelector('[role="alert"]').textContent, /active Sales Details or Payments/);
+
+  rejectDelete = false;
+  await act(async () => deleteButton.click());
+  confirmation = document.querySelector(".sales-header-confirmation-dialog");
+  await act(async () => button(confirmation, "Delete").click());
+  assert.equal(
+    requests.filter(({ options }) => options?.method === "PATCH").length,
+    2,
+  );
+  assert.equal(document.body.textContent.includes("Sale TR000003 deleted successfully."), true);
+});
+
+test("Inactive Sales Headers show only Restore and restore after confirmation", async (t) => {
+  const requests = [];
+  let isDeleted = true;
+  const permissions = {
+    ...adminPermissions,
+    canEdit: true,
+    canDelete: true,
+    canViewDetails: true,
+  };
+  const document = await setup(t, async (input, options) => {
+    requests.push({ input, options });
+    if (options?.method === "PATCH") {
+      assert.deepEqual(JSON.parse(options.body), { action: "restore" });
+      isDeleted = false;
+      return Response.json({
+        success: true,
+        action: "restore",
+        transNo: "TR000003",
+      });
+    }
+    return listResponse(
+      [{ ...adminSale, is_deleted: isDeleted }],
+      permissions,
+    );
+  });
+  const row = document.querySelector("tbody tr");
+  assert.deepEqual(
+    [...row.querySelectorAll("button")].map((item) => item.textContent.trim()),
+    ["Restore"],
+  );
+  const restoreButton = document.querySelector(
+    'button[aria-label="Restore sale TR000003"]',
+  );
+  assert.ok(restoreButton);
+  await act(async () => restoreButton.click());
+  let confirmation = document.querySelector(".sales-header-confirmation-dialog");
+  assert.ok(confirmation);
+  assert.equal(confirmation.querySelector("h2").textContent, "Confirm Restore");
+  assert.match(confirmation.textContent, /restore Sales transaction TR000003/i);
+  assert.equal(requests.some(({ options }) => options?.method === "PATCH"), false);
+  await act(async () => button(confirmation, "Cancel").click());
+  assert.equal(document.querySelector(".sales-header-confirmation-dialog"), null);
+  assert.equal(requests.some(({ options }) => options?.method === "PATCH"), false);
+
+  await act(async () => restoreButton.click());
+  confirmation = document.querySelector(".sales-header-confirmation-dialog");
+  await act(async () => button(confirmation, "Restore").click());
+  assert.equal(document.body.textContent.includes("Sale TR000003 restored successfully."), true);
+  assert.deepEqual(
+    [...document.querySelector("tbody tr").querySelectorAll("button")]
+      .map((item) => item.textContent.trim()),
+    ["Edit", "Delete", "Details"],
+  );
 });
 
 test("Sales list labels unavailable totals and renders zero for sales with no detail lines", async (t) => {
@@ -190,7 +431,7 @@ test("Sales list search requests transaction, customer, and employee queries", a
   assert.equal(document.querySelector("tbody tr").cells[0].textContent, "TR000003");
 });
 
-test("New Sale loads customers and employees and keeps employee number as option value", async (t) => {
+test("New Sale loads searchable customer and employee dropdown options", async (t) => {
   const requests = [];
   const document = await setup(t, async (input, options) => {
     requests.push({ input, options });
@@ -215,20 +456,35 @@ test("New Sale loads customers and employees and keeps employee number as option
   assert.equal(transNo.placeholder, "Auto Generated");
   assert.equal(transNo.readOnly, true);
   assert.equal(dialog.querySelector('[name="salesDate"]').required, true);
-  const customerOptions = [...dialog.querySelector('[name="custNo"]').options]
-    .map((option) => [option.value, option.textContent]);
+  const customerDropdown = dialog.querySelector('[name="custNo"]');
+  assert.equal(customerDropdown.getAttribute("role"), "combobox");
+  assert.equal(customerDropdown.placeholder, "Search customers...");
+  await act(async () => callInputHandler(customerDropdown, "onFocus"));
+  const customerOptions = [...dialog.querySelectorAll("#sales-custNo-listbox [role=option]")]
+    .map((option) => option.textContent);
   assert.deepEqual(customerOptions, [
-    ["", "Select a customer"],
-    ["C0001", "C0001 — Northwind Clinic"],
-    ["C0002", "C0002 — Bayside Health"],
+    "C0001 — Northwind Clinic",
+    "C0002 — Bayside Health",
   ]);
-  const employeeOptions = [...dialog.querySelector('[name="empNo"]').options]
-    .map((option) => [option.value, option.textContent]);
-  assert.deepEqual(employeeOptions, [
-    ["", "Select an employee"],
-    ["00001", "Maria Santos"],
-    ["00002", "Daniel Reyes"],
-  ]);
+  await act(async () => {
+    setValue(customerDropdown, "Bayside");
+    await Promise.resolve();
+  });
+  assert.deepEqual(
+    [...dialog.querySelectorAll("#sales-custNo-listbox [role=option]")]
+      .map((option) => option.textContent),
+    ["C0002 — Bayside Health"],
+  );
+  const employeeDropdown = dialog.querySelector('[name="empNo"]');
+  assert.equal(employeeDropdown.getAttribute("role"), "combobox");
+  assert.equal(employeeDropdown.placeholder, "Search employees...");
+  await act(async () => {
+    callInputHandler(customerDropdown, "onBlur");
+    callInputHandler(employeeDropdown, "onFocus");
+  });
+  const employeeOptions = [...dialog.querySelectorAll("#sales-empNo-listbox [role=option]")]
+    .map((option) => option.textContent);
+  assert.deepEqual(employeeOptions, ["Maria Santos", "Daniel Reyes"]);
   assert.equal(dialog.querySelector('[name="empNo"]').value, "");
   assert.equal(requests.some(({ options }) => options?.method === "POST"), false);
   assert.ok(requests.some(({ input }) => input === "/api/sales/options"));
@@ -308,11 +564,9 @@ test("Selecting a header field reserves once, cancellation releases, and reopeni
   });
   assert.equal(firstTransNo.value, "TR000099");
 
-  await act(async () => {
-    setValue(firstDialog.querySelector('[name="custNo"]'), "C0001");
-    setValue(firstDialog.querySelector('[name="empNo"]'), "00001");
-    setValue(firstDialog.querySelector('[name="custNo"]'), "C0002");
-  });
+  await chooseSalesOption(firstDialog, "custNo", "C0001");
+  await chooseSalesOption(firstDialog, "empNo", "00001", "Maria");
+  await chooseSalesOption(firstDialog, "custNo", "C0002");
   assert.equal(firstTransNo.value, "TR000099");
   assert.equal(requests.filter(({ input, options }) =>
     input === "/api/sales/options" && options?.method === "POST",
@@ -323,10 +577,7 @@ test("Selecting a header field reserves once, cancellation releases, and reopeni
   const secondDialog = document.querySelector('[role="dialog"]');
   const secondTransNo = secondDialog.querySelector('[name="transNo"]');
   assert.equal(secondTransNo.value, "");
-  await act(async () => {
-    setValue(secondDialog.querySelector('[name="empNo"]'), "00002");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  await chooseSalesOption(secondDialog, "empNo", "00002", "Daniel");
   assert.equal(secondTransNo.value, "TR000099");
   assert.equal(requests.filter(({ input, options }) =>
     input === "/api/sales/options" && options?.method === "POST",
@@ -356,10 +607,7 @@ test("Cancelling during reservation releases the number when the request complet
 
   await act(async () => button(document, "+ New Sale").click());
   const dialog = document.querySelector('[role="dialog"]');
-  await act(async () => {
-    setValue(dialog.querySelector('[name="custNo"]'), "C0001");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  await chooseSalesOption(dialog, "custNo", "C0001");
   assert.equal(typeof resolveReservation, "function");
   await act(async () => button(dialog, "Cancel").click());
 
@@ -411,10 +659,10 @@ test("New Sale prevents duplicate submissions and preserves its saving state", a
   const dialog = document.querySelector('[role="dialog"]');
   await act(async () => {
     setValue(dialog.querySelector('[name="salesDate"]'), "2026-10-10");
-    setValue(dialog.querySelector('[name="custNo"]'), "C0001");
-    setValue(dialog.querySelector('[name="empNo"]'), "00001");
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
+  await chooseSalesOption(dialog, "custNo", "C0001");
+  await chooseSalesOption(dialog, "empNo", "00001", "Maria");
   assert.equal(dialog.querySelector('[name="transNo"]').value, "TR000099");
   await act(async () => {
     submitForm(document);
@@ -423,6 +671,15 @@ test("New Sale prevents duplicate submissions and preserves its saving state", a
   assert.equal(button(dialog, "Saving...").disabled, true);
   await act(async () => submitForm(document));
   assert.equal(postCount, 1);
+  const salePost = requests.find(({ input, options }) =>
+    input === "/api/sales" && options?.method === "POST",
+  );
+  assert.deepEqual(JSON.parse(salePost.options.body), {
+    transNo: "TR000099",
+    salesDate: "2026-10-10",
+    custNo: "C0001",
+    empNo: "00001",
+  });
   assert.equal(requests.filter(({ input, options }) =>
     input === "/api/sales" && options?.method === "POST",
   ).length, 1);
@@ -437,7 +694,13 @@ test("New Sale prevents duplicate submissions and preserves its saving state", a
 
 test("Sales empty state renders when the active list has no records", async (t) => {
   const empty = await setup(t, async () =>
-    listResponse([], { showAdminColumns: false, canAdd: false }),
+    listResponse([], {
+      showAdminColumns: false,
+      canAdd: false,
+      canEdit: false,
+      canDelete: false,
+      canViewDetails: false,
+    }),
   );
   assert.equal(empty.querySelector('[role="status"]').textContent, "No active sales found.");
 });

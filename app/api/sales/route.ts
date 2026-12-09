@@ -198,6 +198,12 @@ export async function GET(request: Request): Promise<Response> {
         permissions: {
           showAdminColumns: isAdmin,
           canAdd: hasGrantedRight(authorization.rights, "sales.sale_add"),
+          canEdit: hasGrantedRight(authorization.rights, "sales.sale_edit"),
+          canDelete: hasGrantedRight(authorization.rights, "sales.sale_delete"),
+          canViewDetails: hasGrantedRight(
+            authorization.rights,
+            "sales.sale_detail_view",
+          ),
         },
       },
       { headers: NO_STORE },
