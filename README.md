@@ -163,13 +163,6 @@ expects the five existing triggers: `department_aiu_audit`,
 function and grants; the existing triggers continue to generate audit records
 and stamps.
 
-The standalone HOPE migration stream has a separate, status-based Department
-and Job schema and is incompatible with these legacy tables. Its migration
-010 preflight intentionally fails on the status-based Department schema,
-which uses `status` instead of `is_deleted`. Do not apply
-[`db/migrations/hope/010_department_actor_mutations.sql`](./db/migrations/hope/010_department_actor_mutations.sql)
-to that schema or bypass its preflight.
-
 ### DEV07 Rights Management
 
 Rights Management is disabled by default. Keep

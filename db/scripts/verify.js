@@ -438,6 +438,171 @@ async function verifyCustomerProductConstraints(client, failures) {
   }
 }
 
+async function verifySalesTotals(client, failures) {
+  const { rows: lineSummary } = await client.query(`
+    SELECT count(*)::integer AS line_count,
+           count(*) FILTER (WHERE unitprice IS NULL)::integer AS unpriced_line_count
+    FROM public.v_sales_line_amounts
+  `);
+  report('active sale-detail lines', lineSummary[0].line_count, 13, failures);
+  report(
+    'active sale-detail lines with an eligible price',
+    lineSummary[0].unpriced_line_count,
+    0,
+    failures,
+  );
+
+  const { rows: sampleLineRows } = await client.query(`
+    SELECT transno, prodcode, unitprice, line_total
+    FROM public.v_sales_line_amounts
+    WHERE (transno, prodcode) IN (
+      ('T-001', 'P-001'),
+      ('T-002', 'P-003'),
+      ('T-003', 'P-001'),
+      ('T-004', 'P-003')
+    )
+  `);
+  const sampleLines = new Map(
+    sampleLineRows.map((row) => [`${row.transno}:${row.prodcode}`, row]),
+  );
+  const expectedLines = [
+    ['T-001', 'P-001', 100, 100],
+    ['T-002', 'P-003', 20, 20],
+    ['T-003', 'P-001', 200, 400],
+    ['T-004', 'P-003', 28, 28],
+  ];
+  for (const [transno, prodcode, expectedPrice, expectedAmount] of expectedLines) {
+    const actual = sampleLines.get(`${transno}:${prodcode}`);
+    report(`${transno} ${prodcode} effective unit price`,
+      actual?.unitprice === null || actual === undefined ? null : Number(actual.unitprice),
+      expectedPrice,
+      failures);
+    report(`${transno} ${prodcode} line amount`,
+      actual?.line_total === null || actual === undefined ? null : Number(actual.line_total),
+      expectedAmount,
+      failures);
+  }
+
+  const { rows: totalRows } = await client.query(`
+    SELECT transno, sales_status, total_sales, unpriced_line_count
+    FROM public.v_sales_transaction_totals
+    WHERE transno IN ('T-001', 'T-002', 'T-003', 'T-004')
+  `);
+  const totals = new Map(totalRows.map((row) => [row.transno, row]));
+  const expectedTotals = [
+    ['T-001', 'Active', 234.5],
+    ['T-002', 'Active', 140],
+    ['T-003', 'Active', 510],
+    ['T-004', 'Inactive', 228],
+  ];
+  for (const [transno, expectedStatus, expectedTotal] of expectedTotals) {
+    const actual = totals.get(transno);
+    report(`${transno} sales status`, actual?.sales_status, expectedStatus, failures);
+    report(
+      `${transno} transaction total`,
+      actual === undefined || actual.total_sales === null ? null : Number(actual.total_sales),
+      expectedTotal,
+      failures,
+    );
+    report(`${transno} unpriced active lines`, actual?.unpriced_line_count, 0, failures);
+  }
+
+  const { rows: activeSalesRows } = await client.query(`
+    SELECT CASE
+             WHEN count(*) FILTER (WHERE unpriced_line_count > 0) > 0 THEN NULL
+             ELSE coalesce(sum(total_sales), 0::numeric)
+           END AS total
+    FROM public.v_sales_transaction_totals
+    WHERE sales_status = 'Active'
+  `);
+  report('active sales total', Number(activeSalesRows[0].total), 884.5, failures);
+
+  await client.query('BEGIN');
+  try {
+    const { rows: priceRows } = await client.query(`
+      UPDATE public.pricehist
+      SET status = 'Inactive'
+      WHERE prodcode = 'P-003'
+        AND effdate = DATE '2025-02-01'
+        AND status = 'Active'
+      RETURNING prodcode
+    `);
+    report('temporary price-history deactivation fixture', priceRows.length, 1, failures);
+
+    const { rows: fallbackRows } = await client.query(`
+      SELECT unitprice, line_total
+      FROM public.v_sales_line_amounts
+      WHERE transno = 'T-003'
+        AND prodcode = 'P-003'
+    `);
+    report('latest active historical price fallback', Number(fallbackRows[0]?.unitprice), 20, failures);
+    report('fallback-priced line amount', Number(fallbackRows[0]?.line_total), 20, failures);
+
+    await client.query('SAVEPOINT missing_price_check');
+    try {
+      const { rows: missingPriceRows } = await client.query(`
+        UPDATE public.pricehist
+        SET status = 'Inactive'
+        WHERE prodcode = 'P-005'
+          AND status = 'Active'
+        RETURNING effdate
+      `);
+      report('temporary missing-price fixture', missingPriceRows.length, 2, failures);
+
+      const { rows: incompleteTotals } = await client.query(`
+        SELECT total_sales, unpriced_line_count
+        FROM public.v_sales_transaction_totals
+        WHERE transno = 'T-001'
+      `);
+      report('missing effective price leaves total unknown',
+        incompleteTotals[0]?.total_sales === null ? null : Number(incompleteTotals[0]?.total_sales),
+        null,
+        failures);
+      report('missing effective price is visible',
+        incompleteTotals[0]?.unpriced_line_count,
+        1,
+        failures);
+    } finally {
+      await client.query('ROLLBACK TO SAVEPOINT missing_price_check');
+      await client.query('RELEASE SAVEPOINT missing_price_check');
+    }
+
+    const { rows: detailRows } = await client.query(`
+      UPDATE public.salesdetail
+      SET status = 'Inactive'
+      WHERE transno = 'T-001'
+        AND prodcode = 'P-003'
+        AND status = 'Active'
+      RETURNING prodcode
+    `);
+    report('temporary inactive sale-detail fixture', detailRows.length, 1, failures);
+
+    const { rows: inactiveLineRows } = await client.query(`
+      SELECT total_sales,
+             (SELECT count(*)::integer
+              FROM public.v_sales_line_amounts
+              WHERE transno = 'T-001') AS active_line_count
+      FROM public.v_sales_transaction_totals
+      WHERE transno = 'T-001'
+    `);
+    report('inactive sale-detail line excluded from transaction total',
+      Number(inactiveLineRows[0]?.total_sales), 206.5, failures);
+    report('inactive sale-detail line excluded from line view',
+      inactiveLineRows[0]?.active_line_count, 3, failures);
+
+    const { rows: reducedActiveSales } = await client.query(`
+      SELECT coalesce(sum(total_sales), 0::numeric) AS total
+      FROM public.v_sales_transaction_totals
+      WHERE sales_status = 'Active'
+        AND unpriced_line_count = 0
+    `);
+    report('inactive sale-detail line excluded from active sales',
+      Number(reducedActiveSales[0].total), 856.5, failures);
+  } finally {
+    await client.query('ROLLBACK');
+  }
+}
+
 async function main() {
   const client = new Client(databaseConfig());
   try {
@@ -509,44 +674,7 @@ async function main() {
     );
     report('active rights count', activeRightRows[0].count, 36, failures);
 
-    const saleTotals = await client.query(`
-      SELECT s.transno,
-             COALESCE(SUM(sd.quantity * effective_price.unitprice), 0)::numeric(12, 2) AS total
-      FROM sales s
-      LEFT JOIN salesdetail sd ON sd.transno = s.transno AND sd.status = 'Active'
-      LEFT JOIN LATERAL (
-        SELECT ph.unitprice
-        FROM pricehist ph
-        WHERE ph.prodcode = sd.prodcode
-          AND ph.effdate <= s.salesdate
-          AND ph.status = 'Active'
-        ORDER BY ph.effdate DESC
-        LIMIT 1
-      ) effective_price ON true
-      WHERE s.transno IN ('T-001', 'T-002', 'T-003')
-      GROUP BY s.transno
-    `);
-    const totals = new Map(saleTotals.rows.map((row) => [row.transno, Number(row.total)]));
-    for (const [transno, expected] of [['T-001', 234.5], ['T-002', 140], ['T-003', 510]]) {
-      report(`${transno} total`, totals.get(transno), expected, failures);
-    }
-
-    const { rows: activeSalesRows } = await client.query(`
-      SELECT COALESCE(SUM(sd.quantity * effective_price.unitprice), 0)::numeric(12, 2) AS total
-      FROM sales s
-      JOIN salesdetail sd ON sd.transno = s.transno AND sd.status = 'Active'
-      LEFT JOIN LATERAL (
-        SELECT ph.unitprice
-        FROM pricehist ph
-        WHERE ph.prodcode = sd.prodcode
-          AND ph.effdate <= s.salesdate
-          AND ph.status = 'Active'
-        ORDER BY ph.effdate DESC
-        LIMIT 1
-      ) effective_price ON true
-      WHERE s.status = 'Active'
-    `);
-    report('active sales total', Number(activeSalesRows[0].total), 884.5, failures);
+    await verifySalesTotals(client, failures);
 
     const { rows: currentPriceRows } = await client.query(`
       SELECT unitprice
