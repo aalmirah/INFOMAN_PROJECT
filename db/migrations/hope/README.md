@@ -2,9 +2,9 @@
 
 These numbered PostgreSQL migrations create the base structure and its sample
 records in separate transactions. They are the `hope` migration stream and
-must use a different development database from the application stream. Apply
-them from the repository root with `npm run db:hope:migrate`, then run
-`npm run db:hope:verify` to see fixture and access assertions.
+must use a different development database from the application stream. The
+standalone stream's Department schema does not satisfy migration 010's
+preflight; see that migration's note below before running the full stream.
 
 Sprint 2 role-filtered customer, product, and price-history views are defined
 in [`006_customers_products_access.md`](006_customers_products_access.md).
@@ -24,13 +24,13 @@ effective job-history dates. See
 [`009_employee_current_assignment.md`](009_employee_current_assignment.md)
 for the selection rules, sample queries, and rollback-only verification.
 
-Migration 013 replaces redundant single-column HR filter and timeline indexes
-with query-shaped composites; see
-[`013_hr_query_indexes.md`](013_hr_query_indexes.md).
-
-The legacy Department mutation for the separate Supabase schema is maintained
-in `supabase/migration/dev09_department_actor_mutations.sql`; it is not part
-of this standalone HOPE migration stream.
+Migration 010 validates the legacy `department` columns and existing audit,
+stamp, hard-delete, and child-check triggers before adding the actor-aware
+Department mutation function and its grants. The function sets the verified
+actor in transaction-local `app.username` and relies on those triggers for
+audit and stamp generation. The standalone HOPE stream's status-based
+Department schema does not match that preflight and is intentionally rejected;
+do not apply migration 010 to that schema.
 
 ## Source and assumptions
 
@@ -56,8 +56,8 @@ Differences and resolutions:
   the requested codes.
 - The legacy source Department uses `deptcode varchar(3)` and nullable
   `deptname varchar(20)`, while the standalone HOPE base migration uses its
-  separate status-based Department schema. The separate legacy Department
-  mutation is not included in this migration stream.
+  separate status-based Department schema. Migration 010 now targets only the
+  legacy columns and does not alter either schema to make them match.
 - Live and source `customer.custname` is `varchar(20)`; this migration uses
   `varchar(30)` for provisional sample names.
 - Source `priceHist.unitPrice` requires `> 0`, and `salesDetail.quantity`
@@ -65,8 +65,9 @@ Differences and resolutions:
   the migration implements.
 - The actual legacy Department table uses `is_deleted boolean NOT NULL DEFAULT
   false` and nullable `stamp varchar(60)`. The standalone HOPE base migration
-  has a different `status`-based Department schema; the separate legacy
-  Department mutation is not applied to or used to alter this schema.
+  has a different `status`-based Department schema; migration 010 validates
+  the legacy columns and existing triggers and intentionally rejects that
+  standalone schema rather than altering the table.
 - The live source foreign keys omit `ON DELETE` actions (PostgreSQL's default
   `NO ACTION`). This migration uses the explicitly requested `RESTRICT`.
 - The provided Supabase schema diagram confirms the core relationships:
@@ -100,3 +101,11 @@ that complete legacy audit layer. Instead, migrations 005/006 define the
 module views and hard-delete guards, and migration 008 adds the focused
 `audit_user()`, `audit_log`, status stamps, and transition logging required
 for Customer/Product deletion and restoration.
+
+## Sprint 3 job-history validation
+
+Migration 010 prevents multiple active job-history assignments for the same
+employee and effective date. Inactive history remains available for audit and
+does not block an active replacement. See
+[`010_jobhistory_active_effective_date.md`](010_jobhistory_active_effective_date.md)
+for error handling and rollback-only test instructions.

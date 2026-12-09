@@ -6,6 +6,7 @@ export type UserManagementActor = {
 export type ManagedProfile = {
   id: string;
   role: string;
+  rightsEligible?: boolean;
 };
 
 export function canManageProfile(
@@ -29,6 +30,7 @@ export function canShowRightsButton(
   return (
     profile.id !== actor.id &&
     profile.role === "user" &&
+    profile.rightsEligible === true &&
     canManageProfile(actor, profile)
   );
 }

@@ -27,12 +27,10 @@ operating systems. No Docker is required.
 |   |       |-- 007_customer_product_validation.sql
 |   |       |-- 008_customer_product_delete_checks.sql
 |   |       |-- 009_employee_current_assignment.sql
-|   |       |-- 013_hr_query_indexes.sql
-|   |       |-- 013_hr_query_indexes.md
+|   |       |-- 010_department_actor_mutations.sql
 |   |       `-- README.md
 |   |-- scripts
 |   |   |-- migrate.js
-|   |   |-- backup-hope.js
 |   |   |-- seed.js
 |   |   |-- verify.js
 |   |   `-- verify-delete-checks.js
@@ -75,8 +73,7 @@ Migrations, not manual database edits, define the schema. Never use
 ### 1. Install the tools
 
 Install **Node.js 20 LTS or newer** and **PostgreSQL 16 or newer**. For
-PostgreSQL, install the server and command-line tools (`psql`, `pg_dump`,
-`pg_restore`, `createdb`, and `dropdb`) using the
+PostgreSQL, install the server and command-line client (`psql`) using the
 official installer for your operating system or your operating system's
 package manager. Keep the PostgreSQL server running.
 
@@ -147,9 +144,9 @@ Expected: no output and a new `.env` file. Open `.env` in a text editor, set
 `DB_HOST=localhost`, `DB_PORT=5432`, and `DB_SSL=disable` for a standard local
 installation. Set `DB_NAME=infoman_hope` when running the HOPE commands in
 this guide; use `DB_NAME=infoman_project` for the separate application
-database. Only set `DB_RESET_USER` and `DB_RESET_PASSWORD` if you intend to use the
-local reset or HOPE restore command. `.env` is ignored by Git; never commit it
-or send its contents to teammates.
+database. Only set `DB_RESET_USER` and `DB_RESET_PASSWORD` if you intend to
+use the local reset command. `.env` is ignored by Git; never commit it or send
+its contents to teammates.
 
 ### 5. Install project dependencies
 
@@ -162,28 +159,19 @@ npm ci
 Expected: npm installs the locked `pg` and `dotenv` dependencies and finishes
 without errors.
 
-### 6. Choose a migration stream and apply it
+### 6. Choose a migration stream
 
 ```text
 npm run db:hope:status
-npm run db:hope:migrate
 ```
 
-For the standalone HOPE Sprint 2 database, set `.env`'s `DB_NAME` to that
-database. On a new HOPE database, the migration output ends with:
-
-```text
-Applied 008_customer_product_delete_checks.sql
-Applied 009_employee_current_assignment.sql
-Applied 013_hr_query_indexes.sql
-Migrations complete. Applied 10 migration(s).
-```
-
-The count above is for a checkout with migrations 001-009 and 013. If the
-separately reviewed legacy Department mutation is needed, it is maintained at
-`supabase/migration/dev09_department_actor_mutations.sql`; it is not part of
-the standalone HOPE migration stream and must only be applied to a database
-whose legacy Department schema and triggers match its preflight.
+The standalone HOPE Sprint 2 migration stream has a status-based Department
+schema and does not contain the five legacy Department triggers required by
+migration 010. That migration now fails its preflight on this stream by
+design. Do not run `npm run db:hope:migrate` against a fresh standalone HOPE
+database expecting migration 010 to apply; use only the separately reviewed
+Supabase migration against a database whose existing Department schema and
+triggers match its preflight.
 
 For the application stream, configure `DB_NAME` for its separate database and
 use `npm run db:application:status` and `npm run db:application:migrate`.
@@ -215,26 +203,12 @@ npm run db:hope:verify
 npm run db:hope:verify:delete-checks
 ```
 
-Expected status after setup:
-
-```text
-applied  001_hope_base_tables.sql
-applied  002_hope_sample_data.sql
-applied  003_user_management.sql
-applied  004_password_reset_token.sql
-applied  005_customer_product_active_views.sql
-applied  006_customers_products_access.sql
-applied  007_customer_product_validation.sql
-applied  008_customer_product_delete_checks.sql
-applied  009_employee_current_assignment.sql
-applied 013_hr_query_indexes.sql
-Status complete. 0 pending.
-```
-
-On a fresh database with all Sprint 3 database migrations present, migrations
-009-013 apply in filename order. If 013 has already been applied before 010-012
-are merged, the runner applies newly available migrations afterward; review
-the combined migration order before promoting that database.
+For a standalone HOPE database that already has migrations 001-009 applied,
+migration 010 is expected to remain pending because the schema and trigger
+preflight intentionally do not match. The Department correction does not
+change the standalone HOPE tables. Do not execute the HOPE migration command
+until migration 010 has been replaced by a migration appropriate for that
+separate schema.
 
 `db:hope:verify` prints `PASS` lines for the guide fixture and role-based view
 checks. Expected key values: C-001..C-005 and P-001..P-005 are present; C-004
@@ -254,47 +228,6 @@ with the number pending. The Task 04 verifier rolls back all test mutations
 and reports delete blockers, restore guards, audit stamps, hard-delete
 rejection, and the unchanged 884.50 active-sales total.
 
-### 9. Back up and restore the standalone HOPE database
-
-These commands are development-only and require `DB_ENV=development` and a
-local database host (or a host explicitly allowed by `DB_ALLOWED_DEV_HOSTS`).
-They identify the source by its HOPE migration history, so they refuse the
-separate application database. Ensure the PostgreSQL command-line tools are
-on `PATH`, or set `PG_BIN_DIR` to their installation directory.
-
-Create a custom-format archive in the ignored `db/backups/` directory:
-
-```text
-npm run db:hope:backup
-npm run db:hope:backup -- --output db/backups/hope-before-change.dump
-```
-
-The default filename contains a UTC timestamp. Existing output files are
-never overwritten. The script validates the archive with `pg_restore --list`
-before publishing it. Backups may contain sensitive database data: keep them
-private, store them securely, and never commit or share them.
-
-Restore into a **new** database rather than replacing the source:
-
-```text
-npm run db:hope:restore -- --input db/backups/hope-before-change.dump --target-db infoman_hope_restore
-```
-
-Restore requires `DB_RESET_USER` and `DB_RESET_PASSWORD` to create the new
-database, which is owned by `DB_USER`. The archive contains one database,
-not cluster-wide roles; create `DB_USER` and any other required roles first
-using the setup instructions above. It refuses protected database names,
-the configured source name, and names that already exist. Restore runs in a
-single transaction, verifies the restored HOPE migration history and core
-tables, and removes the newly created target if restore fails. The source
-database is not modified. To validate the restored copy, temporarily set
-`DB_NAME=infoman_hope_restore` in `.env`, then run `npm run db:hope:status`,
-`npm run db:hope:verify`, and `npm run db:hope:verify:delete-checks`.
-
-The index plan test uses synthetic rows and refreshes planner statistics; run
-it only in a disposable test database, as documented in
-[`migrations/hope/013_hr_query_indexes.md`](migrations/hope/013_hr_query_indexes.md).
-
 ## Available commands
 
 | Command | Purpose |
@@ -303,8 +236,6 @@ it only in a disposable test database, as documented in
 | `npm run db:application:status` | Show application-stream migration status |
 | `npm run db:hope:migrate` | Apply standalone HOPE migrations |
 | `npm run db:hope:status` | Show HOPE migration status |
-| `npm run db:hope:backup` | Create and validate a custom-format HOPE database archive |
-| `npm run db:hope:restore` | Restore a HOPE archive into a new development database |
 | `npm run db:hope:seed` | Load repeat-safe HOPE role/module/right seed data |
 | `npm run db:hope:verify` | Verify HOPE fixtures, prices, totals, role filters, and constraints |
 | `npm run db:hope:verify:delete-checks` | Verify delete/restore rules and audit behavior; rollback test writes |
@@ -330,7 +261,7 @@ for this local setup.
 |---|---|
 | Port in use | Check whether PostgreSQL is already running and which port it uses. Set `DB_PORT` in `.env` to the server's actual port; do not start a second server on the same port. |
 | Authentication failed | Check `DB_USER`, `DB_PASSWORD`, and `DB_HOST` in `.env`; confirm the role can log in and that the password matches. Do not paste credentials into chat or Git. |
-| Permission denied | Confirm the database exists and is owned by `infoman_app`. The app role needs permission to create and alter project objects in this database. Reset and HOPE restore also need their separate admin credentials. |
+| Permission denied | Confirm the database exists and is owned by `infoman_app`. The app role needs permission to create and alter project objects in this database. Reset also needs its separate admin credentials. |
 | Migration checksum mismatch | Do not edit an applied migration. Restore the exact file from version control, then put the schema change in a new migration. |
 | Wrong engine version | Run `psql --version` and `SHOW server_version;`. Install/use PostgreSQL 16 or newer and have every teammate use the same major version. |
 

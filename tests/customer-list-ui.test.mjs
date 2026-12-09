@@ -68,7 +68,7 @@ async function setup(t, fetchHandler) {
   return dom.window.document;
 }
 
-function listResponse(rows = customers) {
+function listResponse(rows = customers, responsePermissions = permissions) {
   return Response.json({
     customers: rows,
     status: "all",
@@ -77,7 +77,7 @@ function listResponse(rows = customers) {
       active: rows.filter((customer) => !customer.is_deleted).length,
       inactive: rows.filter((customer) => customer.is_deleted).length,
     },
-    permissions,
+    permissions: responsePermissions,
   });
 }
 
@@ -99,6 +99,26 @@ function submitForm(document) {
     new window.Event("submit", { bubbles: true, cancelable: true }),
   );
 }
+
+test("Customer Module Access keeps search available without showing CRUD actions", async (t) => {
+  const document = await setup(t, async () => listResponse(customers, {
+    canAdd: false,
+    canEdit: false,
+    canDelete: false,
+    showAdminColumns: false,
+  }));
+  const search = document.querySelector('input[type="search"]');
+  assert.ok(search);
+  assert.equal(search.disabled, false);
+  await act(async () => setValue(search, "Globus"));
+  assert.equal(search.value, "Globus");
+
+  const buttonLabels = [...document.querySelectorAll("button")]
+    .map((item) => item.textContent.trim());
+  assert.equal(buttonLabels.includes("+ Add Customer"), false);
+  assert.equal(buttonLabels.includes("Edit"), false);
+  assert.equal(buttonLabels.includes("Delete"), false);
+});
 
 test("Add Customer submits once and refreshes the list with mutations enabled", async (t) => {
   let resolveSave;

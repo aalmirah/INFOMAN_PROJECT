@@ -135,12 +135,20 @@ sales totals remain restricted until a suitable read permission is confirmed.
 Count failures are shown as unavailable rather than as zero. Dashboard and
 module pages refresh access on focus and every 30 seconds while visible.
 
-### Sprint 3 Department list
+### Sprint 3 Job and Department lists
 
 The Human Resources page includes internal Employees, Jobs, and Departments
-tabs; only Department listing and CRUD are implemented in this task.
-Department mutations require `DEPARTMENT_ADD`, `DEPARTMENT_EDIT`, and
-`DEPARTMENT_DELETE` rights.
+tabs. Job listing and CRUD use the `JOB_ADD`, `JOB_EDIT`, and `JOB_DELETE`
+rights; Department listing and CRUD use the corresponding `DEPARTMENT_*`
+rights.
+
+[`supabase/migration/dev10_job_actor_mutations.sql`](./supabase/migration/dev10_job_actor_mutations.sql)
+preflights the verified legacy `public.job` schema, Job History foreign key,
+and existing Job triggers before adding the actor-aware Job mutation function
+and grants. It does not replace triggers or change Job History. This migration
+is prepared for review and has not been applied to production. Any deployment
+requires the team's normal review and approval.
+
 [`supabase/migration/dev09_department_actor_mutations.sql`](./supabase/migration/dev09_department_actor_mutations.sql)
 has already been applied successfully to the production INFOMAN Supabase
 project. It was manually applied through the Supabase SQL Editor and verified;
@@ -156,9 +164,9 @@ function and grants; the existing triggers continue to generate audit records
 and stamps.
 
 The standalone HOPE migration stream has a separate, status-based Department
-schema and is incompatible with this legacy schema. Its migration 010
-preflight intentionally fails on the status-based schema, which uses `status`
-instead of `is_deleted`. Do not apply
+and Job schema and is incompatible with these legacy tables. Its migration
+010 preflight intentionally fails on the status-based Department schema,
+which uses `status` instead of `is_deleted`. Do not apply
 [`db/migrations/hope/010_department_actor_mutations.sql`](./db/migrations/hope/010_department_actor_mutations.sql)
 to that schema or bypass its preflight.
 
