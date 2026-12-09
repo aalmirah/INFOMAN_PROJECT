@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="S3-UIX-02 Admin employee profile wireframe">
+  <title>S3-UIX-02 | Employee Profile - Admin</title>
+  <style>
+    :root {
+      --teal: #3D7584;
+      --teal-soft: #89B8BF;
+      --pink: #FCAFC1;
+      --ink: #000000;
+      --muted: #52616A;
+      --line: #D7E1E4;
+      --canvas: #F4F8F9;
+      --tint: #EEF5F6;
+      --white: #FFFFFF;
+      --radius: 12px;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    * { box-sizing: border-box; }
+    body { min-width: 320px; margin: 0; background: var(--canvas); font-size: 14px; line-height: 1.45; }
+    button, a { font: inherit; }
+    button:focus-visible, a:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+    .wireframe { width: min(1280px, calc(100% - 48px)); margin: 28px auto; }
+    .page-heading { margin-bottom: 18px; }
+    .eyebrow { margin: 0 0 4px; color: var(--teal); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); line-height: 1.2; }
+    .page-heading p:last-child { margin: 6px 0 0; color: var(--muted); }
+    .profile-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; gap: 20px; }
+    .profile-card, .annotations { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); box-shadow: 0 4px 14px rgba(27, 62, 70, .06); }
+    .profile-header { display: grid; min-width: 0; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 18px; border-bottom: 1px solid var(--line); }
+    .avatar { display: grid; width: 58px; height: 58px; place-items: center; border: 2px solid var(--teal-soft); border-radius: 50%; background: var(--tint); color: var(--teal); font-size: 17px; font-weight: 800; }
+    .identity { min-width: 0; }
+    .identity h2 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+    .employee-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+    .status { display: inline-flex; min-height: 24px; align-items: center; padding: 2px 9px; border: 1px solid var(--teal-soft); border-radius: 999px; background: #DCEBEF; color: #2F5C68; font-size: 11px; font-weight: 700; }
+    .position { margin: 4px 0 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+    .header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; padding: 0 13px; border: 1px solid var(--teal); border-radius: var(--radius); background: var(--white); color: var(--teal); font-weight: 700; text-decoration: none; white-space: nowrap; }
+    .button.primary { background: var(--teal); color: var(--white); }
+    .button.primary:hover { background: #2F6573; }
+    .profile-content { display: grid; min-width: 0; gap: 14px; padding: 16px; }
+    .profile-panels { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .detail-card, .timeline-card { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
+    .detail-card { padding: 15px; }
+    .detail-card h3, .timeline-card h3, .annotations h2 { margin: 0; font-size: 15px; }
+    .detail-grid { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 15px; margin: 14px 0 0; }
+    .detail-grid div { min-width: 0; }
+    dt { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+    dd { margin: 3px 0 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+    .timeline-card { padding: 15px; }
+    .timeline-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+    .timeline-heading .button { min-height: 34px; padding: 0 11px; font-size: 12px; }
+    .timeline-list { display: grid; gap: 9px; }
+    .timeline-item { min-width: 0; padding: 11px 13px; border: 1px solid var(--line); border-left: 4px solid var(--teal); border-radius: 0 8px 8px 0; background: #FBFDFD; }
+    .timeline-item h4 { margin: 0; font-size: 12px; }
+    .timeline-item p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .timeline-meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+    .salary { color: var(--teal); font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .timeline-note { margin: 10px 0 0; color: var(--muted); font-size: 11px; }
+    .annotations { padding: 16px; border-top: 4px solid var(--pink); }
+    .annotations .role-label { display: inline-flex; margin: 0 0 10px; padding: 4px 9px; border-radius: 999px; background: var(--tint); color: var(--teal); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+    .annotations ol { display: grid; gap: 10px; margin: 12px 0 0; padding-left: 19px; }
+    .annotations li { padding-left: 2px; color: #34434A; font-size: 12px; }
+    @media (min-width: 601px) and (max-width: 1024px) {
+      .wireframe { width: calc(100% - 36px); margin: 20px auto; }
+      .profile-layout { grid-template-columns: minmax(0, 1.6fr) minmax(210px, .85fr); gap: 14px; }
+      .profile-header { grid-template-columns: 52px minmax(0, 1fr); gap: 11px; padding: 15px; }
+      .avatar { width: 52px; height: 52px; }
+      .header-actions { grid-column: 1 / -1; justify-content: flex-end; }
+      .profile-content { padding: 13px; }
+      .profile-panels { gap: 10px; }
+      .detail-card, .timeline-card { padding: 12px; }
+      .detail-grid { gap: 11px 10px; }
+      .annotations { padding: 14px; }
+    }
+    @media (min-width: 601px) and (max-width: 760px) {
+      .profile-layout { grid-template-columns: minmax(0, 1fr); }
+      .annotations { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+      .annotations .role-label, .annotations h2 { grid-column: 1 / -1; }
+      .annotations ol { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+    }
+    @media (max-width: 600.99px) {
+      body { font-size: 13px; }
+      .wireframe { width: calc(100% - 24px); margin: 16px auto; }
+      .page-heading { margin-bottom: 13px; }
+      .page-heading p:last-child { font-size: 12px; }
+      .profile-layout, .profile-panels { grid-template-columns: minmax(0, 1fr); }
+      .profile-header { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 13px; }
+      .avatar { width: 48px; height: 48px; font-size: 15px; }
+      .identity h2 { font-size: 18px; }
+      .position { font-size: 12px; }
+      .header-actions { grid-column: 1 / -1; justify-content: stretch; }
+      .header-actions .button { flex: 1 1 0; min-width: 0; padding: 0 8px; font-size: 12px; }
+      .profile-content { gap: 10px; padding: 10px; }
+      .profile-panels { gap: 10px; }
+      .detail-card, .timeline-card { padding: 13px; }
+      .detail-grid { gap: 11px 12px; }
+      .timeline-heading { align-items: flex-start; }
+      .timeline-heading .button { flex: 0 0 auto; }
+      .annotations { padding: 14px; }
+      .annotations ol { gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wireframe">
+    <header class="page-heading">
+      <p class="eyebrow">S3-UIX-02 &middot; Employee profile wireframe</p>
+      <h1>Employee Profile &mdash; Admin</h1>
+      <p>Employee profile details and job history available to Admin.</p>
+    </header>
+    <div class="profile-layout">
+      <article class="profile-card" aria-labelledby="employee-name">
+        <header class="profile-header">
+          <div class="avatar" aria-label="Maya Chen initials">MC</div>
+          <div class="identity">
+            <h2 id="employee-name">Maya Chen</h2>
+            <p class="employee-line"><span>E-001</span><span class="status">Active</span></p>
+            <p class="position">HR Manager &middot; Human Resources</p>
+          </div>
+          <div class="header-actions" aria-label="Employee status actions">
+            <button class="button" type="button">Edit</button>
+            <button class="button primary" type="button">Mark inactive</button>
+          </div>
+        </header>
+        <div class="profile-content">
+          <div class="profile-panels">
+            <section class="detail-card" aria-labelledby="personal-details">
+              <h3 id="personal-details">Personal details</h3>
+              <dl class="detail-grid">
+                <div><dt>Gender</dt><dd>Female</dd></div>
+                <div><dt>Birth Date</dt><dd>14 Jan 1992</dd></div>
+                <div><dt>First Name</dt><dd>Maya</dd></div>
+                <div><dt>Last Name</dt><dd>Chen</dd></div>
+              </dl>
+            </section>
+            <section class="detail-card" aria-labelledby="employment-dates">
+              <h3 id="employment-dates">Employment dates</h3>
+              <dl class="detail-grid">
+                <div><dt>Hire Date</dt><dd>04 Mar 2021</dd></div>
+                <div><dt>Separation Date</dt><dd>Not separated</dd></div>
+              </dl>
+            </section>
+          </div>
+          <section class="timeline-card" id="job-timeline" aria-labelledby="timeline-heading">
+            <div class="timeline-heading">
+              <h3 id="timeline-heading">Job timeline</h3>
+              <a class="button primary" href="#job-timeline">View Job History</a>
+            </div>
+            <div class="timeline-list">
+              <article class="timeline-item">
+                <div class="timeline-meta"><h4>01 Jul 2023 &mdash; Present</h4><span class="salary">$68,000 / year</span></div>
+                <p>HR Manager &middot; Human Resources</p>
+              </article>
+              <article class="timeline-item">
+                <div class="timeline-meta"><h4>04 Mar 2021 &mdash; 30 Jun 2023</h4><span class="salary">$58,000 / year</span></div>
+                <p>HR Generalist &middot; Human Resources</p>
+              </article>
+            </div>
+            <p class="timeline-note">Salary details are restricted to Admin and Superadmin profile viewers.</p>
+          </section>
+        </div>
+      </article>
+      <aside class="annotations" aria-labelledby="annotations-heading">
+        <p class="role-label">Role rules &middot; Admin</p>
+        <h2 id="annotations-heading">Annotations</h2>
+        <ol>
+          <li>The profile header repeats the avatar, display name, employee number, status, current job, and department.</li>
+          <li>Edit and Mark inactive are grouped at the right and remain permission-gated.</li>
+          <li>Gender and Birth Date are visible to Admin and Superadmin profile viewers.</li>
+          <li>Employment dates show a separation date only when one is present.</li>
+          <li>The job timeline includes salary context for Admin and Superadmin.</li>
+          <li>Audit metadata is reserved for Superadmin. Employee records use Last Name, First Name consistently.</li>
+        </ol>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
