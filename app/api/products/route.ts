@@ -51,6 +51,22 @@ function errorResponse(error: string, status: number): Response {
   return Response.json({ error }, { status, headers: NO_STORE });
 }
 
+function getPhilippineCurrentDate(): string {
+  const dateParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const year = dateParts.find((part) => part.type === "year")?.value;
+  const month = dateParts.find((part) => part.type === "month")?.value;
+  const day = dateParts.find((part) => part.type === "day")?.value;
+  if (!year || !month || !day) {
+    throw new Error("Could not determine the Philippine current date.");
+  }
+  return `${year}-${month}-${day}`;
+}
+
 function getProductActorName(value: string): string | null {
   const name = value.trim();
   return name && name.toLowerCase() !== "authenticator" ? name : null;
@@ -179,7 +195,7 @@ export async function GET(request: Request): Promise<Response> {
         : null)
       .filter((value): value is string => value !== null);
 
-    const currentDate = new Date().toISOString().slice(0, 10);
+    const currentDate = getPhilippineCurrentDate();
     let priceQuery = supabase
       .from("pricehist")
       .select("prodcode, effdate, unitprice")

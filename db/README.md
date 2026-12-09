@@ -26,6 +26,8 @@ operating systems. No Docker is required.
 |   |       |-- 006_customers_products_access.sql
 |   |       |-- 007_customer_product_validation.sql
 |   |       |-- 008_customer_product_delete_checks.sql
+|   |       |-- 009_employee_current_assignment.sql
+|   |       |-- 010_department_actor_mutations.sql
 |   |       `-- README.md
 |   |-- scripts
 |   |   |-- migrate.js
@@ -157,20 +159,19 @@ npm ci
 Expected: npm installs the locked `pg` and `dotenv` dependencies and finishes
 without errors.
 
-### 6. Choose one migration stream and apply it
+### 6. Choose a migration stream
 
 ```text
 npm run db:hope:status
-npm run db:hope:migrate
 ```
 
-For the standalone HOPE Sprint 2 database, set `.env`'s `DB_NAME` to that
-database. On a new HOPE database, the migration output ends with:
-
-```text
-Applied 008_customer_product_delete_checks.sql
-Migrations complete. Applied 8 migration(s).
-```
+The standalone HOPE Sprint 2 migration stream has a status-based Department
+schema and does not contain the five legacy Department triggers required by
+migration 010. That migration now fails its preflight on this stream by
+design. Do not run `npm run db:hope:migrate` against a fresh standalone HOPE
+database expecting migration 010 to apply; use only the separately reviewed
+Supabase migration against a database whose existing Department schema and
+triggers match its preflight.
 
 For the application stream, configure `DB_NAME` for its separate database and
 use `npm run db:application:status` and `npm run db:application:migrate`.
@@ -194,39 +195,7 @@ Seeding complete. Ran 1 seed file(s).
 
 Seeds are repeat-safe and run in filename order, each in its own transaction.
 
-### 8. Load HR development demo data
-
-After applying HOPE migrations and loading the role/module/right seed above,
-run:
-
-```text
-npm run db:hope:seed:hr-demo
-```
-
-This development-only command requires `DB_ENV=development` and a local
-database host (or an explicitly allowed development host). It adds four
-departments, seven jobs, seven employees, and 13 job-history entries covering
-promotions, transfers, salary changes, a separated employee, an inactive
-employee with active history, an employee with only inactive history, and an
-employee with no history. It also creates linked Admin and User demo accounts
-and example HR permissions. The accounts have no password; use the existing
-development setup-link flow if sign-in is needed. The seed does not modify
-`002_hope_sample_data.sql`, the base role/right seed, or the general demo seed.
-Existing department, job, employee, and history rows with the same keys are
-left unchanged; demo account details are refreshed on rerun and the
-permissions are reactivated if needed.
-
-Run the rollback-only fixture check with `psql` against the seeded HOPE
-database:
-
-```text
-psql -h localhost -p 5432 -U infoman_app -d infoman_hope -f tests/s3-dba-05-hr-demo-seed.sql
-```
-
-The check validates the scenario data, employee links, and effective
-permission differences between the demo Admin and User.
-
-### 9. Verify migrations, sample data, and server version
+### 8. Verify migrations, sample data, and server version
 
 ```text
 npm run db:hope:status
@@ -234,19 +203,12 @@ npm run db:hope:verify
 npm run db:hope:verify:delete-checks
 ```
 
-Expected status after setup:
-
-```text
-applied  001_hope_base_tables.sql
-applied  002_hope_sample_data.sql
-applied  003_user_management.sql
-applied  004_password_reset_token.sql
-applied  005_customer_product_active_views.sql
-applied  006_customers_products_access.sql
-applied  007_customer_product_validation.sql
-applied  008_customer_product_delete_checks.sql
-Status complete. 0 pending.
-```
+For a standalone HOPE database that already has migrations 001-009 applied,
+migration 010 is expected to remain pending because the schema and trigger
+preflight intentionally do not match. The Department correction does not
+change the standalone HOPE tables. Do not execute the HOPE migration command
+until migration 010 has been replaced by a migration appropriate for that
+separate schema.
 
 `db:hope:verify` prints `PASS` lines for the guide fixture and role-based view
 checks. Expected key values: C-001..C-005 and P-001..P-005 are present; C-004
@@ -275,7 +237,6 @@ rejection, and the unchanged 884.50 active-sales total.
 | `npm run db:hope:migrate` | Apply standalone HOPE migrations |
 | `npm run db:hope:status` | Show HOPE migration status |
 | `npm run db:hope:seed` | Load repeat-safe HOPE role/module/right seed data |
-| `npm run db:hope:seed:hr-demo` | Add HR demo records, linked development accounts, and sample permissions |
 | `npm run db:hope:verify` | Verify HOPE fixtures, prices, totals, role filters, and constraints |
 | `npm run db:hope:verify:delete-checks` | Verify delete/restore rules and audit behavior; rollback test writes |
 | `npm run db:migrate` / `npm run db:status` | Backward-compatible aliases for the application stream |

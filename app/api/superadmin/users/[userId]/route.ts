@@ -1,10 +1,10 @@
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { dispatchAccountEmailOutbox } from "@/lib/email/account-email-dispatcher";
 import {
-  getSuperadminActor,
   isLastActiveSuperadmin,
   LAST_SUPERADMIN_MESSAGE,
 } from "@/lib/auth/superadmin";
+import { getUserManagementActor } from "@/lib/auth/user-management";
 import {
   isSameOriginRequest,
   readJsonRequestBody,
@@ -118,7 +118,7 @@ export async function POST(
   request: Request,
   context: RouteContext,
 ): Promise<Response> {
-  const result = await getSuperadminActor();
+  const result = await getUserManagementActor();
   if (!result.actor) {
     return json({ error: result.error }, result.status);
   }
@@ -142,6 +142,12 @@ export async function POST(
       { error: "Action must be approve, reject, promote, or demote." },
       400,
     );
+  }
+  if (
+    (action === "promote" || action === "demote") &&
+    result.actor.role !== "superadmin"
+  ) {
+    return json({ error: "Only Superadmins can change account roles." }, 403);
   }
 
   const supabase = getSupabaseAdminClient();

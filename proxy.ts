@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthProfile } from "@/lib/auth/profile";
 import { DASHBOARD_MODULES } from "@/lib/dashboard/modules";
+import { authUserFetch } from "@/lib/supabase/auth-user-fetch";
 
 function redirectTo(
   request: NextRequest,
@@ -38,6 +39,7 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(supabaseUrl, publishableKey, {
+    global: { fetch: authUserFetch },
     cookies: {
       getAll() {
         return request.cookies.getAll();

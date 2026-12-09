@@ -135,6 +135,41 @@ sales totals remain restricted until a suitable read permission is confirmed.
 Count failures are shown as unavailable rather than as zero. Dashboard and
 module pages refresh access on focus and every 30 seconds while visible.
 
+### Sprint 3 Job and Department lists
+
+The Human Resources page includes internal Employees, Jobs, and Departments
+tabs. Job listing and CRUD use the `JOB_ADD`, `JOB_EDIT`, and `JOB_DELETE`
+rights; Department listing and CRUD use the corresponding `DEPARTMENT_*`
+rights.
+
+[`supabase/migration/dev10_job_actor_mutations.sql`](./supabase/migration/dev10_job_actor_mutations.sql)
+preflights the verified legacy `public.job` schema, Job History foreign key,
+and existing Job triggers before adding the actor-aware Job mutation function
+and grants. It does not replace triggers or change Job History. This migration
+is prepared for review and has not been applied to production. Any deployment
+requires the team's normal review and approval.
+
+[`supabase/migration/dev09_department_actor_mutations.sql`](./supabase/migration/dev09_department_actor_mutations.sql)
+has already been applied successfully to the production INFOMAN Supabase
+project. It was manually applied through the Supabase SQL Editor and verified;
+do not reapply it to production. Any future deployment requires the team's
+normal review and approval.
+
+The migration targets the legacy `public.department` schema, with `deptcode`
+as its primary key and `deptname`, `is_deleted`, and `stamp` columns. It
+expects the five existing triggers: `department_aiu_audit`,
+`department_bd_block`, `department_biu_stamp`, `department_bt_block`, and
+`department_bu_check`. The migration adds only the actor-aware mutation
+function and grants; the existing triggers continue to generate audit records
+and stamps.
+
+The standalone HOPE migration stream has a separate, status-based Department
+and Job schema and is incompatible with these legacy tables. Its migration
+010 preflight intentionally fails on the status-based Department schema,
+which uses `status` instead of `is_deleted`. Do not apply
+[`db/migrations/hope/010_department_actor_mutations.sql`](./db/migrations/hope/010_department_actor_mutations.sql)
+to that schema or bypass its preflight.
+
 ### DEV07 Rights Management
 
 Rights Management is disabled by default. Keep
@@ -142,6 +177,12 @@ Rights Management is disabled by default. Keep
 end-to-end authorization, permission changes, and audit logging have passed
 isolated QA. SQL proposals in `docs/` must not be executed without separate
 approval.
+
+The forward migration
+[`supabase/migration/dev08_user_management_permissions.sql`](./supabase/migration/dev08_user_management_permissions.sql)
+restricts the Rights save RPC to regular User targets and allows verified Admin
+actors to use the transactional approval/rejection RPCs. It has not been applied
+to Supabase; Admin approvals require a DB administrator to review and apply it.
 
 The [atomic rights save proposal](./docs/dev07_atomic_rights_save_proposal.sql)
 uses the existing permissions and audit tables. The updated RPC definition was
