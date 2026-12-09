@@ -94,31 +94,8 @@ async function restoreAccount(
   supabase: ReturnType<typeof getSupabaseAdminClient>,
   previous: ProfileSnapshot,
   attempted: ProfileSnapshot,
-  authEmail: string,
-  restoreAuthEmail: boolean,
 ): Promise<boolean> {
   let restored = true;
-
-  if (restoreAuthEmail) {
-    try {
-      const { error } = await supabase.auth.admin.updateUserById(previous.id, {
-        email: authEmail,
-        email_confirm: true,
-      });
-      if (error) {
-        restored = false;
-        console.error("User Management Auth email rollback failed.", {
-          code: error.code,
-          status: error.status,
-        });
-      }
-    } catch (error) {
-      restored = false;
-      console.error("User Management Auth email rollback failed.", {
-        message: error instanceof Error ? error.message : "Unknown error",
-      });
-    }
-  }
 
   let query = supabase
     .from("profiles")
@@ -245,7 +222,13 @@ export async function PATCH(
   if (isFullEdit) {
     const firstName = typeof body.firstName === "string" ? body.firstName.trim() : "";
     const lastName = typeof body.lastName === "string" ? body.lastName.trim() : "";
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const email = typeof body.email === "string" ? body.email : "";
+    if (email !== profile.email) {
+      return Response.json(
+        { error: "Email cannot be changed through User Management." },
+        { status: 403 },
+      );
+    }
     if (
       !firstName ||
       firstName.length > 80 ||
@@ -277,7 +260,6 @@ export async function PATCH(
     changes = {
       first_name: firstName,
       last_name: lastName,
-      email,
       role: body.role,
       ...statusFields(body.status),
     };
@@ -345,31 +327,6 @@ export async function PATCH(
     }
   }
 
-  let authEmail = "";
-  try {
-    const { data, error } = await supabase.auth.admin.getUserById(userId);
-    const currentAuthEmail = data?.user?.email?.trim().toLowerCase();
-    if (error || !currentAuthEmail) {
-      console.error("User Management Auth account lookup failed.", {
-        code: error?.code,
-        status: error?.status,
-      });
-      return Response.json(
-        { error: "Could not verify the selected Auth account." },
-        { status: 502 },
-      );
-    }
-    authEmail = currentAuthEmail;
-  } catch (error) {
-    console.error("User Management Auth account lookup failed.", {
-      message: error instanceof Error ? error.message : "Unknown error",
-    });
-    return Response.json(
-      { error: "Could not verify the selected Auth account." },
-      { status: 502 },
-    );
-  }
-
   let updateQuery = supabase
     .from("profiles")
     .update(changes)
@@ -400,8 +357,6 @@ export async function PATCH(
         supabase,
         profile,
         nextProfile,
-        authEmail,
-        false,
       );
     }
     if (updateError.code === "23514") {
@@ -440,8 +395,6 @@ export async function PATCH(
       supabase,
       profile,
       nextProfile,
-      authEmail,
-      false,
     );
     return Response.json(
       {
@@ -451,47 +404,6 @@ export async function PATCH(
       },
       { status: 502 },
     );
-  }
-
-  if (authEmail !== nextProfile.email) {
-    let authUpdateError: { code?: string; status?: number } | null = null;
-    try {
-      const { error } = await supabase.auth.admin.updateUserById(
-        userId,
-        { email: nextProfile.email, email_confirm: true },
-      );
-      authUpdateError = error;
-    } catch (error) {
-      authUpdateError = { code: "unknown" };
-      console.error("User Management Auth email update threw.", {
-        message: error instanceof Error ? error.message : "Unknown error",
-      });
-    }
-    if (authUpdateError) {
-      console.error("User Management Auth email update failed.", {
-        code: authUpdateError.code,
-        status: authUpdateError.status,
-      });
-      const restored = await restoreAccount(
-        supabase,
-        profile,
-        nextProfile,
-        authEmail,
-        true,
-      );
-      return Response.json(
-        {
-          error: authUpdateError.code === "email_exists"
-            ? restored
-              ? "That email address is already in use."
-              : "That email address is already in use, but account rollback could not be verified. Have another Superadmin retry this account edit."
-            : restored
-              ? "Auth email update failed; the previous account data was restored. Please retry."
-              : "Auth email update failed and rollback could not be verified. Have another Superadmin retry this account edit.",
-        },
-        { status: authUpdateError.code === "email_exists" && restored ? 409 : 502 },
-      );
-    }
   }
 
   return Response.json(

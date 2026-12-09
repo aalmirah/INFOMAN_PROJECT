@@ -1697,6 +1697,60 @@
   height: var(--control-height);
 }
 
+.customer-empty-state-wrap {
+  display: grid;
+  min-height: 12rem;
+  place-items: center;
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.customer-empty-state {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+}
+
+.customer-empty-state-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-bottom: var(--space-3);
+  color: var(--color-primary-600);
+}
+
+.customer-empty-state h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+}
+
+.customer-empty-state p {
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--color-text-primary);
+  font: var(--font-body);
+}
+
+.customer-empty-state-clear {
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-600);
+  color: var(--color-bg-surface);
+  cursor: pointer;
+  font: var(--font-button);
+}
+
+.customer-empty-state-clear:hover {
+  background: var(--color-primary-700);
+}
+
 .customer-add-button {
   flex: 0 0 auto;
   box-sizing: border-box;
@@ -1779,6 +1833,46 @@
   color: var(--color-primary-700);
 }
 
+.customer-status-tabs--segmented {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: #e2e2e2;
+}
+
+.customer-status-tabs--segmented .customer-status-tab {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: var(--font-button);
+}
+
+.customer-status-tabs--segmented .customer-status-tab.is-active {
+  border: 1px solid var(--color-teal);
+  background: var(--color-teal);
+  color: var(--color-bg-surface);
+}
+
+.customer-status-tabs--segmented .customer-status-tab:hover:not(.is-active) {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-primary);
+}
+
+.customer-status-tabs--segmented .customer-status-count {
+  margin-left: var(--space-1);
+  color: #4f4f4f;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.customer-status-tabs--segmented .customer-status-tab.is-active .customer-status-count {
+  color: var(--color-bg-surface);
+}
+
 .customer-status-tab:focus-visible,
 .customer-action-button:focus-visible,
 .customer-dialog-cancel:focus-visible {
@@ -1847,6 +1941,31 @@
   inset: 0;
 }
 
+.customer-modal-layer {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: var(--space-4);
+  overscroll-behavior: contain;
+}
+
+.customer-modal-backdrop {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background: rgb(10 22 25 / 48%);
+  backdrop-filter: blur(5px);
+}
+
+.customer-modal-layer > .customer-dialog {
+  position: relative;
+  z-index: 1;
+}
+
 .customer-dialog {
   width: min(100%, 32.5rem);
   max-height: min(90vh, 48rem);
@@ -1858,9 +1977,304 @@
   box-shadow: var(--shadow-lg);
 }
 
+.customer-confirmation-dialog {
+  width: min(100%, 28rem);
+}
+
 .price-history-dialog {
   width: min(100%, 60rem);
   padding: 0;
+}
+
+.job-history-dialog {
+  width: min(100%, 76rem);
+  padding: 0;
+}
+
+.job-history-dialog > .customer-dialog-header {
+  margin-bottom: 0;
+  padding: var(--space-6);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.job-history-content {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.job-history-toolbar h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 1rem;
+}
+
+.job-history-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.job-history-toolbar p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.job-history-controls {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.job-history-status-tabs {
+  flex: 0 1 auto;
+}
+
+.job-history-add-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.job-history-success {
+  margin: 0;
+  color: var(--color-success-600);
+  font-weight: 600;
+}
+
+.customer-dialog form.job-history-form-grid {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.job-history-form-grid > .customer-form-field {
+  min-width: 0;
+}
+
+.job-history-form-grid .customer-form-field {
+  gap: var(--space-3);
+}
+
+.job-history-editor-dialog .customer-form-field input,
+.job-history-editor-dialog .customer-form-field select {
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-3) var(--space-4);
+}
+
+.job-history-editor-layer {
+  z-index: 1020;
+}
+
+.job-history-editor-dialog {
+  width: min(100%, 32rem);
+  padding: 0;
+  overflow-x: hidden;
+}
+
+.job-history-editor-dialog > .customer-dialog-header {
+  margin-bottom: 0;
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.job-history-editor-dialog > .job-history-form-grid {
+  padding: var(--space-6);
+}
+
+.job-history-form-full {
+  grid-column: 1 / -1;
+}
+
+.job-history-editor-actions {
+  align-items: stretch;
+}
+
+.job-history-editor-actions .button-primary {
+  flex: 1 1 auto;
+}
+
+.job-history-editor-actions .customer-dialog-cancel {
+  flex: 0 0 auto;
+}
+
+.job-history-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.job-history-table {
+  width: 100%;
+  min-width: 46rem;
+  table-layout: auto;
+}
+
+.job-history-table.department-admin-table {
+  min-width: 68rem;
+}
+
+.job-history-empty-cell {
+  padding: var(--space-6) !important;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.job-history-table .department-stamp {
+  max-width: 16rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.job-history-record-marker {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-50);
+  color: var(--color-primary-700);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.job-history-job-cell {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.job-history-job-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.job-history-record-marker.is-future {
+  background: var(--color-secondary-50);
+  color: var(--color-text-secondary);
+}
+
+.job-history-table .job-history-row-actions {
+  display: flex;
+  min-width: 9rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.job-history-table .job-history-row-actions .customer-action-button {
+  min-width: 4rem;
+  min-height: 2.25rem;
+  flex: 1 1 4rem;
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.job-history-confirmation-layer {
+  z-index: 1010;
+}
+
+.job-history-load-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+@media (max-width: 40rem) {
+  .job-history-dialog > .customer-dialog-header,
+  .job-history-content {
+    padding: var(--space-4);
+  }
+
+  .job-history-toolbar,
+  .job-history-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .job-history-status-tabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .job-history-controls .job-history-add-button {
+    width: 100%;
+  }
+
+  .customer-dialog form.job-history-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .job-history-editor-dialog > .customer-dialog-header,
+  .job-history-editor-dialog > .job-history-form-grid {
+    padding: var(--space-4);
+  }
+
+  .customer-dialog form.job-history-form-grid {
+    gap: var(--space-4);
+  }
+
+  .job-history-form-full {
+    grid-column: 1;
+  }
+
+  .job-history-editor-actions {
+    flex-wrap: wrap;
+  }
+
+  .job-history-editor-actions .button-primary,
+  .job-history-editor-actions .customer-dialog-cancel {
+    flex: 1 1 100%;
+  }
+
+  .job-history-load-error {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .job-history-table.job-history-empty-table {
+    min-width: 46rem;
+  }
+
+  .job-history-table.job-history-empty-table.department-admin-table {
+    min-width: 68rem;
+  }
+
+  .job-history-table.job-history-empty-table thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
+  .job-history-table.job-history-empty-table tbody {
+    display: table-row-group;
+  }
+
+  .job-history-table.job-history-empty-table tbody tr {
+    display: table-row;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .job-history-table.job-history-empty-table tbody td {
+    display: table-cell;
+    padding: var(--space-6);
+  }
 }
 
 .price-history-dialog .customer-dialog-header {
@@ -1871,6 +2285,10 @@
 
 .price-history-content {
   padding: var(--space-6);
+}
+
+.price-history-editor {
+  margin-bottom: var(--space-4);
 }
 
 .price-history-toolbar {
@@ -2064,6 +2482,18 @@
   color: var(--color-text-secondary);
 }
 
+.employee-dialog {
+  width: min(100%, 46rem);
+}
+
+.employee-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.employee-form-full {
+  grid-column: 1 / -1;
+}
+
 .customer-dialog-actions {
   display: flex;
   gap: var(--space-2);
@@ -2097,6 +2527,70 @@
 .customer-dialog-actions button:disabled {
   cursor: wait;
   opacity: 0.7;
+}
+
+@media (max-width: 40rem) {
+  .employee-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .employee-form-full {
+    grid-column: auto;
+  }
+}
+
+.customer-confirmation-header {
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: var(--space-4);
+}
+
+.customer-confirmation-icon {
+  display: grid;
+  flex: 0 0 3rem;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-md);
+  background: var(--color-secondary-50);
+  color: var(--color-primary-600);
+}
+
+.customer-confirmation-icon.is-danger {
+  background: rgb(220 38 38 / 10%);
+  color: var(--color-danger-600);
+}
+
+.customer-confirmation-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.customer-confirmation-message {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-body);
+}
+
+.customer-confirm-button {
+  flex: 1 1 auto;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: var(--color-primary-600);
+  color: var(--color-bg-surface);
+  cursor: pointer;
+}
+
+.customer-confirm-button:hover:not(:disabled) {
+  background: var(--color-primary-700);
+}
+
+.customer-confirm-button.is-danger {
+  background: var(--color-danger-600);
+}
+
+.customer-confirm-button.is-danger:hover:not(:disabled) {
+  filter: brightness(0.92);
 }
 
 .table-toolbar {
@@ -2157,6 +2651,16 @@
   border-bottom: 1px solid var(--color-border-subtle);
   text-align: left;
   vertical-align: middle;
+}
+
+.um-directory-table th,
+.um-directory-table td {
+  padding: 14px;
+}
+
+.record-identifier {
+  color: #3D7584;
+  font-weight: 700;
 }
 
 .user-management-table th {
@@ -3517,4 +4021,610 @@
   .dashboard-sidebar-logout {
     flex: 0 0 auto;
   }
+}
+
+.hr-section-tabs {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.hr-section-tab {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font: var(--font-button);
+}
+
+.hr-section-tab.is-active {
+  border-bottom-color: var(--color-primary-600);
+  color: var(--color-primary-700);
+}
+
+.hr-section-tab:hover:not(.is-active) {
+  color: var(--color-primary-700);
+}
+
+@media (max-width: 40rem) {
+  .hr-section-tabs {
+    overflow-x: auto;
+  }
+
+  .hr-section-tab {
+    flex: 0 0 auto;
+  }
+}
+
+.department-card-label {
+  display: none;
+}
+
+.department-user-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.employee-lastname-value {
+  white-space: nowrap;
+}
+
+.employee-date-value {
+  white-space: nowrap;
+}
+
+.employee-list-panel .employee-list-table .employee-date-value {
+  font-size: 0.875rem;
+}
+
+.employee-list-panel .employee-list-table td:nth-child(-n + 4) .department-cell-value {
+  font-size: 0.875rem;
+}
+
+.employee-list-panel .department-stamp {
+  white-space: normal;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.department-admin-table th:nth-child(1),
+.department-admin-table th:nth-child(5) {
+  white-space: nowrap;
+}
+
+@media (min-width: 64.0625rem) {
+  .employee-list-panel .employee-list-table.department-admin-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table th,
+  .employee-list-panel .employee-list-table.department-admin-table td {
+    padding-right: var(--space-3);
+    padding-left: var(--space-3);
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(1) { width: 8%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(2),
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(3) { width: 9%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(4) { width: 6%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(5),
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(6),
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(7) { width: 11%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(8) { width: 8%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(9) { width: 14%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(10) { width: 13%; }
+
+  .employee-list-panel .employee-list-table.department-admin-table .employee-lastname-value,
+  .employee-list-panel .employee-list-table.department-admin-table .employee-date-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table td:nth-child(5) .employee-date-value,
+  .employee-list-panel .employee-list-table.department-admin-table td:nth-child(6) .employee-date-value,
+  .employee-list-panel .employee-list-table.department-admin-table td:nth-child(7) .employee-date-value {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table .department-stamp {
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .employee-list-table .department-row-actions {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: var(--space-1);
+  }
+
+  .employee-list-panel .employee-list-table .department-row-actions .customer-action-button {
+    min-height: 2rem;
+    padding: var(--space-1) var(--space-2);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .department-user-table th:nth-child(1) { width: 12%; }
+  .department-user-table th:nth-child(2) { width: 16%; }
+  .department-user-table th:nth-child(3) { width: 16%; }
+  .department-user-table th:nth-child(4) { width: 8%; }
+  .department-user-table th:nth-child(5) { width: 12%; }
+  .department-user-table th:nth-child(6) { width: 12%; }
+  .department-user-table th:nth-child(7) { width: 12%; }
+  .department-user-table th:nth-child(8) { width: 12%; }
+  .department-user-table th:nth-child(2),
+  .department-user-table td:nth-child(2) { text-align: left; }
+}
+
+.department-table .customer-status-badge {
+  box-sizing: border-box;
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 1.75rem;
+  padding: var(--space-1) var(--space-3);
+  justify-self: start;
+}
+
+.department-search-field {
+  width: 11rem;
+  min-width: 9rem;
+  flex: 0 1 11rem;
+}
+
+@media (max-width: 64rem) {
+  .employee-list-panel,
+  .employee-list-panel .customer-list-heading-row,
+  .employee-list-panel .customer-heading-controls,
+  .employee-list-panel .department-status-tabs,
+  .employee-list-panel .department-search-field,
+  .employee-list-panel .department-table-wrap,
+  .employee-list-panel .department-table,
+  .employee-list-panel .department-table tbody,
+  .employee-list-panel .department-table tbody tr,
+  .employee-list-panel .department-table tbody td {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .employee-list-panel .customer-list-heading-row,
+  .employee-list-panel .customer-heading-controls,
+  .employee-list-panel .department-table-wrap,
+  .employee-list-panel .department-table,
+  .employee-list-panel .department-table tbody {
+    width: 100%;
+  }
+
+  .employee-list-panel .customer-heading-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-left: 0;
+  }
+
+  .employee-list-panel .customer-heading-controls--admin {
+    flex-wrap: wrap;
+  }
+
+  .employee-list-panel .department-status-tabs {
+    display: grid;
+    flex: 0 0 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    white-space: normal;
+  }
+
+  .employee-list-panel .department-status-tabs .customer-status-tab {
+    display: flex;
+    min-width: 0;
+    justify-content: center;
+    gap: 0;
+    padding-right: var(--space-1);
+    padding-left: var(--space-1);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .employee-list-panel .department-search-field {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .employee-list-panel .department-search-field .table-search {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .employee-list-panel .department-table-wrap {
+    overflow-x: visible;
+  }
+
+  .employee-list-panel .department-table tbody {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+
+  .employee-list-panel .department-table tbody tr,
+  .employee-list-panel .department-table tbody td {
+    width: 100%;
+  }
+
+  .employee-list-panel .department-cell-value {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .employee-list-panel .employee-lastname-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .employee-date-value {
+    white-space: nowrap;
+  }
+
+  .employee-list-panel .department-stamp {
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .department-row-actions {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .department-management,
+  .department-list-card,
+  .department-list-heading-row,
+  .department-table-wrap {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .department-list-heading-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .department-section-title {
+    white-space: normal;
+  }
+
+  .department-heading-controls,
+  .department-management .customer-heading-controls--admin {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-left: 0;
+    overflow: visible;
+  }
+
+  .department-management .department-status-tabs {
+    display: grid;
+    flex: 0 0 100%;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .department-status-tabs .customer-status-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .department-search-field {
+    display: flex;
+    align-items: center;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .department-search-field .table-search {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .department-add-button {
+    width: auto;
+    max-width: 100%;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .department-table-wrap,
+  .department-management .customer-heading-controls--admin,
+  .department-management .customer-status-tabs {
+    overflow-x: visible;
+  }
+
+  .department-table {
+    width: 100%;
+    min-width: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .department-admin-table {
+    table-layout: fixed;
+  }
+
+  .department-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .department-table tbody {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-4);
+  }
+
+  .department-table tbody tr {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-surface);
+  }
+
+  .department-table tbody tr:hover {
+    background: var(--color-bg-surface);
+  }
+
+  .department-table tbody tr:last-child td,
+  .department-table tbody td {
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .department-table tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  .department-table tbody td {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(7.5rem, 0.4fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    background: transparent;
+  }
+
+  .department-admin-table td:nth-child(4),
+  .department-stamp {
+    overflow-wrap: anywhere;
+  }
+
+  .department-card-label {
+    display: block;
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .department-cell-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .department-row-actions {
+    min-width: 0;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .department-row-actions .customer-action-button {
+    max-width: 100%;
+    flex: 1 1 6rem;
+    white-space: normal;
+  }
+
+  .department-hr-tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .department-hr-tabs .hr-section-tab {
+    flex: 1 1 7rem;
+    white-space: normal;
+  }
+
+  .department-modal-layer {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    padding: var(--space-4);
+  }
+
+  .department-dialog {
+    box-sizing: border-box;
+    width: min(100%, 32.5rem);
+    min-width: 0;
+    max-height: calc(100dvh - 2rem);
+    overflow-x: hidden;
+  }
+
+  .department-dialog *,
+  .department-dialog form,
+  .department-dialog-actions {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .department-dialog-actions {
+    flex-wrap: wrap;
+  }
+
+  .department-dialog-actions button {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .department-dialog-actions .button-primary {
+    flex: 1 1 12rem;
+  }
+
+  .department-confirmation-message {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .department-list-heading-row {
+    gap: var(--space-3);
+  }
+
+  .department-heading-controls,
+  .department-management .customer-heading-controls--admin {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .department-management .department-status-tabs {
+    display: grid;
+    flex: 0 0 100%;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+  }
+
+  .department-status-tabs .customer-status-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    gap: 0;
+    padding-right: var(--space-1);
+    padding-left: var(--space-1);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .department-add-button {
+    width: auto;
+    flex: 0 0 auto;
+    padding-right: var(--space-2);
+    padding-left: var(--space-2);
+    white-space: nowrap;
+  }
+
+  .department-table tbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .department-table tbody td {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-3);
+  }
+
+  .department-modal-layer {
+    padding: var(--space-3);
+  }
+
+  .department-dialog {
+    padding: var(--space-4);
+  }
+
+  .department-dialog-actions {
+    gap: var(--space-2);
+  }
+}
+
+@media (min-width: 40.0625rem) and (max-width: 47.99rem) {
+  .employee-list-panel .employee-list-table tbody {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+}
+
+.employee-list-panel .employee-actions-layout {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.employee-actions-primary-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.employee-actions-layout .employee-action-edit,
+.employee-actions-layout .employee-action-delete,
+.employee-actions-layout .employee-action-restore,
+.employee-actions-layout .employee-history-button {
+  min-width: 0;
+  margin: 0;
+}
+
+.employee-actions-layout .employee-action-edit {
+  width: 100%;
+}
+
+.employee-actions-layout .employee-action-delete {
+  width: 100%;
+}
+
+.employee-actions-layout .employee-action-restore {
+  width: 100%;
+  grid-column: 1 / -1;
+}
+
+.employee-actions-layout .employee-history-button {
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+.employee-list-panel .employee-list-table .employee-actions-layout .customer-action-button {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
 }
