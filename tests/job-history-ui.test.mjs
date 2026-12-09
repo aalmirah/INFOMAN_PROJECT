@@ -214,6 +214,12 @@ test("regular users see active history only, without administrative columns, and
     ["Eff Date", "Job", "Department", "Salary", "Actions"],
   );
   assert.deepEqual(
+    [...document.querySelectorAll('tbody td[data-label="Salary"] .department-cell-value')]
+      .map((cell) => cell.textContent),
+    ["$70,000.00", "$62,500.00", "$50,000.00"],
+  );
+  assert.equal(document.body.textContent.includes("₱"), false);
+  assert.deepEqual(
     [...document.querySelectorAll("tbody tr")].map((row) =>
       row.querySelector('[data-label="Job"] .job-history-job-name').textContent,
     ),
@@ -281,6 +287,12 @@ test("admins see deleted rows shaded with status and stamp, but deleted and futu
     ["Eff Date", "Job", "Department", "Salary", "Status", "Stamp", "Actions"],
   );
   assert.equal(document.querySelectorAll("tbody tr").length, 3);
+  assert.deepEqual(
+    [...document.querySelectorAll('tbody td[data-label="Salary"] .department-cell-value')]
+      .map((cell) => cell.textContent),
+    ["$90,000.00", "$62,500.00", "$50,000.00"],
+  );
+  assert.equal(document.body.textContent.includes("₱"), false);
   assert.equal(document.querySelectorAll('tbody tr [aria-label^="Restore Job History"]').length, 0);
   const toolbar = document.querySelector(".job-history-toolbar");
   const controls = document.querySelector(".job-history-controls");
@@ -322,6 +334,11 @@ test("admins see deleted rows shaded with status and stamp, but deleted and futu
   assert.ok(deletedRow.classList.contains("customer-row--inactive"));
   assert.equal(deletedRow.querySelector('[data-label="Status"]').textContent.includes("Inactive"), true);
   assert.equal(deletedRow.querySelector('[data-label="Stamp"]').textContent.includes("DELETE HR Admin"), true);
+  assert.equal(
+    deletedRow.querySelector('[data-label="Salary"] .department-cell-value').textContent,
+    "$80,000.00",
+  );
+  assert.equal(document.body.textContent.includes("₱"), false);
   assert.equal(deletedRow.querySelectorAll("button").length, 1);
   assert.ok(deletedRow.querySelector('[aria-label="Restore Job History DEL1 effective 2026-01-01"]'));
   assert.equal(deletedRow.querySelector(".job-history-record-marker"), null);

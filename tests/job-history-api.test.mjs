@@ -305,6 +305,7 @@ test("Admin and Superadmin can view active and deleted history for only the sele
       payload.jobHistory.map((row) => row.effdate),
       ["2099-01-01", "2025-01-01", "2020-01-01"],
     );
+    assert.equal(payload.jobHistory[0].salary, 90000);
     assert.ok(payload.jobHistory.every((row) => !Object.hasOwn(row, "is_current")));
     assert.equal(payload.jobHistory.at(-1).status, "Inactive");
     assert.equal(typeof payload.jobHistory.at(-1).stamp, "string");
@@ -327,6 +328,10 @@ test("Regular Users with View Job History see only active rows and no admin fiel
 
   assert.equal(response.status, 200);
   assert.equal(payload.jobHistory.length, 2);
+  assert.equal(
+    payload.jobHistory.find((row) => row.effdate === "2025-01-01").salary,
+    60000,
+  );
   assert.ok(payload.jobHistory.every((row) => row.status === undefined && row.stamp === undefined));
   assert.deepEqual(calls.selects, ["empno,jobcode,effdate,salary,deptcode"]);
   assert.ok(calls.filters.some(([column, value]) => column === "is_deleted" && value === false));
@@ -338,6 +343,11 @@ test("Regular Users with View Job History see only active rows and no admin fiel
     context(),
   );
   assert.equal(deniedResponse.status, 403);
+  const deniedPayload = await deniedResponse.json();
+  assert.equal(Object.hasOwn(deniedPayload, "jobHistory"), false);
+  assert.equal(JSON.stringify(deniedPayload).includes("salary"), false);
+  assert.equal(JSON.stringify(deniedPayload).includes("60000"), false);
+  assert.equal(deniedResponse.headers.get("cache-control"), "no-store");
   assert.deepEqual(denied.calls.rights, ["hr.job_history_view"]);
   assert.equal(denied.calls.employeeLookups.length, 0);
 });

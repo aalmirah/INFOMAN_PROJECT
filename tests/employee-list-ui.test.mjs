@@ -327,6 +327,17 @@ test("regular users with View Job History permission can open it but do not see 
   assert.match(dialog.textContent, /Employee E-001/);
 });
 
+test("users without View Job History cannot open the Job History dialog", async (t) => {
+  const document = await setup(t, "user", adminRows, false);
+
+  assert.equal(
+    document.querySelector('[aria-label="View Job History for employee E-001"]'),
+    null,
+  );
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+  assert.equal(document.historyRequests.length, 0);
+});
+
 test("Employee Add and Edit forms follow the wireframe and omit system-managed fields", async (t) => {
   const rows = [
     { ...adminRows[0], sepdate: "2025-01-15" },
