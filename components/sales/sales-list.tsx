@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import SalesDetailsDialog from "@/components/sales/sales-details-dialog";
+import SalesPaymentsDialog from "@/components/sales/sales-payments-dialog";
 
 type SalesStatus = "all" | "active" | "inactive";
 type Sale = {
@@ -338,6 +339,7 @@ export default function SalesList() {
   const [dialogMode, setDialogMode] = useState<"add" | "edit">("add");
   const [editingTransNo, setEditingTransNo] = useState<string | null>(null);
   const [detailSale, setDetailSale] = useState<Sale | null>(null);
+  const [paymentSale, setPaymentSale] = useState<Sale | null>(null);
   const [options, setOptions] = useState<SalesOptionsResponse | null>(null);
   const [isLoadingOptions, setIsLoadingOptions] = useState(false);
   const [form, setForm] = useState<SaleForm>(EMPTY_FORM);
@@ -355,7 +357,6 @@ export default function SalesList() {
   const canViewDetails = permissions?.canViewDetails ?? false;
   const canEditSales = permissions?.canEdit ?? false;
   const canDeleteSales = permissions?.canDelete ?? false;
-  const showActions = canViewDetails || canEditSales || canDeleteSales;
   const selectedStatus = status ?? (showAdminColumns ? "all" : "active");
   const hasFilters = search.length > 0 || status !== null;
   const sortedSales = [...sales].sort((first, second) =>
@@ -965,7 +966,7 @@ export default function SalesList() {
                     <th scope="col">Actions</th>
                   </>
                 )}
-                {!showAdminColumns && showActions && <th scope="col">Actions</th>}
+                {!showAdminColumns && <th scope="col">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -997,62 +998,75 @@ export default function SalesList() {
                       </td>
                     </>
                   )}
-                  {(showAdminColumns || showActions) && (
-                    <td>
-                      <div className="customer-row-actions sales-actions-layout">
-                        {!sale.is_deleted && (canEditSales || canDeleteSales) && (
-                          <div className="sales-actions-primary-row">
-                            {canEditSales && (
-                              <button
-                                aria-label={`Edit sale ${sale.transNo}`}
-                                className="customer-action-button sales-action-button"
-                                disabled={isSaving}
-                                onClick={() => void openEditSale(sale)}
-                                type="button"
-                              >
-                                Edit
-                              </button>
-                            )}
-                            {canDeleteSales && (
-                              <button
-                                aria-label={`Delete sale ${sale.transNo}`}
-                                className="customer-action-button sales-action-button"
-                                disabled={isSaving}
-                                onClick={() => openSalesConfirmation("delete", sale)}
-                                type="button"
-                              >
-                                Delete
-                              </button>
-                            )}
-                          </div>
-                        )}
-                        {sale.is_deleted && showAdminColumns ? (
-                          <div className="sales-actions-primary-row">
+                  <td>
+                    <div className="customer-row-actions sales-actions-layout">
+                      {!sale.is_deleted && (canEditSales || canDeleteSales) && (
+                        <div className="sales-actions-primary-row">
+                          {canEditSales && (
                             <button
-                              aria-label={`Restore sale ${sale.transNo}`}
+                              aria-label={`Edit sale ${sale.transNo}`}
                               className="customer-action-button sales-action-button"
                               disabled={isSaving}
-                              onClick={() => openSalesConfirmation("restore", sale)}
+                              onClick={() => void openEditSale(sale)}
                               type="button"
                             >
-                              Restore
+                              Edit
                             </button>
-                          </div>
-                        ) : !sale.is_deleted && canViewDetails ? (
-                          <div className="sales-actions-details-row">
+                          )}
+                          {canDeleteSales && (
                             <button
-                              aria-label={`View details for ${sale.transNo}`}
+                              aria-label={`Delete sale ${sale.transNo}`}
                               className="customer-action-button sales-action-button"
-                              onClick={() => setDetailSale(sale)}
+                              disabled={isSaving}
+                              onClick={() => openSalesConfirmation("delete", sale)}
                               type="button"
                             >
-                              Details
+                              Delete
                             </button>
-                          </div>
-                        ) : null}
+                          )}
+                        </div>
+                      )}
+                      {sale.is_deleted && showAdminColumns && (
+                        <div className="sales-actions-primary-row">
+                          <button
+                            aria-label={`Restore sale ${sale.transNo}`}
+                            className="customer-action-button sales-action-button"
+                            disabled={isSaving}
+                            onClick={() => openSalesConfirmation("restore", sale)}
+                            type="button"
+                          >
+                            Restore
+                          </button>
+                        </div>
+                      )}
+                      <div className={
+                        !sale.is_deleted && canViewDetails
+                          ? "sales-actions-primary-row"
+                          : "sales-actions-details-row"
+                      }>
+                        {!sale.is_deleted && canViewDetails && (
+                          <button
+                            aria-label={`View details for ${sale.transNo}`}
+                            className="customer-action-button sales-action-button"
+                            onClick={() => setDetailSale(sale)}
+                            type="button"
+                          >
+                            Details
+                          </button>
+                        )}
+                        {!sale.is_deleted && (
+                          <button
+                            aria-label={`View payments for ${sale.transNo}`}
+                            className="customer-action-button sales-action-button"
+                            onClick={() => setPaymentSale(sale)}
+                            type="button"
+                          >
+                            Payments
+                          </button>
+                        )}
                       </div>
-                    </td>
-                  )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -1166,6 +1180,15 @@ export default function SalesList() {
           onChanged={() => setRefreshVersion((version) => version + 1)}
           onClose={() => setDetailSale(null)}
           transactionNumber={detailSale.transNo}
+        />
+      )}
+      {paymentSale && (
+        <SalesPaymentsDialog
+          customerName={paymentSale.customerName}
+          onClose={() => setPaymentSale(null)}
+          saleIsInactive={paymentSale.is_deleted === true}
+          salesDate={paymentSale.salesDate}
+          transactionNumber={paymentSale.transNo}
         />
       )}
       {confirmation && (
