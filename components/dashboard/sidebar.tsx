@@ -16,7 +16,9 @@ export default function Sidebar({
     { href: "/session", name: "Dashboard" },
     ...DASHBOARD_MODULES.filter((item) => canAccessModule(actor, rights, item.code)),
     ...(actor.role !== "user" ? [{ href: "/user-management", name: "User Management" }] : []),
-    ...(actor.role === "superadmin" ? [{ href: "/system-settings", name: "System Settings" }] : []),
+    ...(canAccessModule(actor, rights, "SYSTEM_SETTINGS")
+      ? [{ href: "/system-settings", name: "System Settings" }]
+      : []),
   ];
   return (
     <aside className="app-sidebar">

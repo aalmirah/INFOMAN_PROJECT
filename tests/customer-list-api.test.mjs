@@ -13,6 +13,7 @@ const fixtures = [
 ];
 
 const rightAliases = {
+  "customers.view": "CUSTOMER_ACCESS",
   "customers.add": "CUSTOMER_ADD",
   "customers.edit": "CUSTOMER_EDIT",
   "customers.delete": "CUSTOMER_DELETE",
@@ -341,6 +342,41 @@ test("returns only the action permissions granted to the authorized user", async
     canDelete: true,
     showAdminColumns: false,
   });
+});
+
+test("customers.view grants list and search access only, never CRUD", async () => {
+  const app = setup({ grantedRights: ["customers.view"] });
+  const response = await get(app.GET, { search: "Globus" });
+  const data = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(data.customers.map((customer) => customer.custno), ["C0001", "C0003"]);
+  assert.deepEqual(data.permissions, {
+    canAdd: false,
+    canEdit: false,
+    canDelete: false,
+    showAdminColumns: false,
+  });
+
+  const add = await app.POST(mutationRequest("POST", {
+    custno: "C0005",
+    custname: "New Customer",
+    address: "New Street",
+    payterm: "COD",
+  }));
+  const edit = await app.PATCH(mutationRequest("PATCH", {
+    action: "edit",
+    custno: "C0001",
+    custname: "Updated Customer",
+    address: "Updated Street",
+    payterm: "COD",
+  }));
+  const deleteCustomer = await app.PATCH(mutationRequest("PATCH", {
+    action: "delete",
+    custno: "C0001",
+  }));
+  assert.deepEqual([add.status, edit.status, deleteCustomer.status], [403, 403, 403]);
+  assert.equal(app.calls.rpc.length, 0);
 });
 
 test("returns live status tabs and exposes admin-only row metadata", async () => {

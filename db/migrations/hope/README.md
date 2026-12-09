@@ -30,16 +30,7 @@ Department mutation function and its grants. The function sets the verified
 actor in transaction-local `app.username` and relies on those triggers for
 audit and stamp generation. The standalone HOPE stream's status-based
 Department schema does not match that preflight and is intentionally rejected;
-do not apply migration 010 to that schema. Note that `db:hope:migrate` currently
-discovers every SQL file in this directory, so it will attempt migration 010
-and fail on the standalone HOPE schema. Do not run that full migration command
-on this stream until the legacy-only migration is separated or explicitly
-excluded.
-
-Migration 012 verifies employee, department, and job foreign keys, blocks
-employee soft deletion while sales are active, and preserves historical
-references during status changes; see
-[`012_hr_delete_checks.md`](012_hr_delete_checks.md).
+do not apply migration 010 to that schema.
 
 ## Source and assumptions
 
@@ -110,3 +101,11 @@ that complete legacy audit layer. Instead, migrations 005/006 define the
 module views and hard-delete guards, and migration 008 adds the focused
 `audit_user()`, `audit_log`, status stamps, and transition logging required
 for Customer/Product deletion and restoration.
+
+## Sprint 3 job-history validation
+
+Migration 010 prevents multiple active job-history assignments for the same
+employee and effective date. Inactive history remains available for audit and
+does not block an active replacement. See
+[`010_jobhistory_active_effective_date.md`](010_jobhistory_active_effective_date.md)
+for error handling and rollback-only test instructions.

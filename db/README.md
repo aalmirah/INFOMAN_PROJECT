@@ -28,8 +28,6 @@ operating systems. No Docker is required.
 |   |       |-- 008_customer_product_delete_checks.sql
 |   |       |-- 009_employee_current_assignment.sql
 |   |       |-- 010_department_actor_mutations.sql
-|   |       |-- 012_hr_delete_checks.sql
-|   |       |-- 012_hr_delete_checks.md
 |   |       `-- README.md
 |   |-- scripts
 |   |   |-- migrate.js

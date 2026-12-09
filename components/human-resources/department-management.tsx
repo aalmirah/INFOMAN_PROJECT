@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import JobManagement from "@/components/human-resources/job-management";
+import EmployeeManagement from "@/components/human-resources/employee-management";
+import type { JobHistoryUiPermissions } from "@/lib/human-resources/job-history-ui";
 
 type DepartmentStatus = "all" | "active" | "inactive";
 type DepartmentAction = "edit" | "delete" | "restore";
@@ -31,6 +34,13 @@ type DepartmentConfirmation = {
 };
 
 const EMPTY_FORM = { deptcode: "", deptname: "" };
+const NO_JOB_HISTORY_PERMISSIONS: JobHistoryUiPermissions = {
+  canView: false,
+  canAdd: false,
+  canEdit: false,
+  canDelete: false,
+  showAdminColumns: false,
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -107,7 +117,11 @@ function hasAction(department: Department, action: DepartmentAction): boolean {
   return department.actions.includes(action);
 }
 
-export default function DepartmentManagement() {
+export default function DepartmentManagement({
+  jobHistoryPermissions = NO_JOB_HISTORY_PERMISSIONS,
+}: {
+  jobHistoryPermissions?: JobHistoryUiPermissions;
+} = {}) {
   const [activeTab, setActiveTab] = useState<"Employees" | "Jobs" | "Departments">("Departments");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<DepartmentStatus | null>(null);
@@ -373,11 +387,10 @@ export default function DepartmentManagement() {
         ))}
       </nav>
 
-      {activeTab !== "Departments" ? (
-        <section className="table-card" role="tabpanel">
-          <h2>{activeTab}</h2>
-          <p>Employee and Job management are not part of this release.</p>
-        </section>
+      {activeTab === "Jobs" ? (
+        <JobManagement />
+      ) : activeTab === "Employees" ? (
+        <EmployeeManagement jobHistoryPermissions={jobHistoryPermissions} />
       ) : (
         <section
           aria-label="Department list"

@@ -1986,6 +1986,297 @@
   padding: 0;
 }
 
+.job-history-dialog {
+  width: min(100%, 76rem);
+  padding: 0;
+}
+
+.job-history-dialog > .customer-dialog-header {
+  margin-bottom: 0;
+  padding: var(--space-6);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.job-history-content {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.job-history-toolbar h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 1rem;
+}
+
+.job-history-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.job-history-toolbar p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.job-history-controls {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.job-history-status-tabs {
+  flex: 0 1 auto;
+}
+
+.job-history-add-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.job-history-success {
+  margin: 0;
+  color: var(--color-success-600);
+  font-weight: 600;
+}
+
+.customer-dialog form.job-history-form-grid {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.job-history-form-grid > .customer-form-field {
+  min-width: 0;
+}
+
+.job-history-form-grid .customer-form-field {
+  gap: var(--space-3);
+}
+
+.job-history-editor-dialog .customer-form-field input,
+.job-history-editor-dialog .customer-form-field select {
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-3) var(--space-4);
+}
+
+.job-history-editor-layer {
+  z-index: 1020;
+}
+
+.job-history-editor-dialog {
+  width: min(100%, 32rem);
+  padding: 0;
+  overflow-x: hidden;
+}
+
+.job-history-editor-dialog > .customer-dialog-header {
+  margin-bottom: 0;
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.job-history-editor-dialog > .job-history-form-grid {
+  padding: var(--space-6);
+}
+
+.job-history-form-full {
+  grid-column: 1 / -1;
+}
+
+.job-history-editor-actions {
+  align-items: stretch;
+}
+
+.job-history-editor-actions .button-primary {
+  flex: 1 1 auto;
+}
+
+.job-history-editor-actions .customer-dialog-cancel {
+  flex: 0 0 auto;
+}
+
+.job-history-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.job-history-table {
+  width: 100%;
+  min-width: 46rem;
+  table-layout: auto;
+}
+
+.job-history-table.department-admin-table {
+  min-width: 68rem;
+}
+
+.job-history-empty-cell {
+  padding: var(--space-6) !important;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.job-history-table .department-stamp {
+  max-width: 16rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.job-history-record-marker {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-50);
+  color: var(--color-primary-700);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.job-history-job-cell {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.job-history-job-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.job-history-record-marker.is-future {
+  background: var(--color-secondary-50);
+  color: var(--color-text-secondary);
+}
+
+.job-history-table .job-history-row-actions {
+  display: flex;
+  min-width: 9rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.job-history-table .job-history-row-actions .customer-action-button {
+  min-width: 4rem;
+  min-height: 2.25rem;
+  flex: 1 1 4rem;
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.job-history-confirmation-layer {
+  z-index: 1010;
+}
+
+.job-history-load-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+@media (max-width: 40rem) {
+  .job-history-dialog > .customer-dialog-header,
+  .job-history-content {
+    padding: var(--space-4);
+  }
+
+  .job-history-toolbar,
+  .job-history-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .job-history-status-tabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .job-history-controls .job-history-add-button {
+    width: 100%;
+  }
+
+  .customer-dialog form.job-history-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .job-history-editor-dialog > .customer-dialog-header,
+  .job-history-editor-dialog > .job-history-form-grid {
+    padding: var(--space-4);
+  }
+
+  .customer-dialog form.job-history-form-grid {
+    gap: var(--space-4);
+  }
+
+  .job-history-form-full {
+    grid-column: 1;
+  }
+
+  .job-history-editor-actions {
+    flex-wrap: wrap;
+  }
+
+  .job-history-editor-actions .button-primary,
+  .job-history-editor-actions .customer-dialog-cancel {
+    flex: 1 1 100%;
+  }
+
+  .job-history-load-error {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .job-history-table.job-history-empty-table {
+    min-width: 46rem;
+  }
+
+  .job-history-table.job-history-empty-table.department-admin-table {
+    min-width: 68rem;
+  }
+
+  .job-history-table.job-history-empty-table thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
+  .job-history-table.job-history-empty-table tbody {
+    display: table-row-group;
+  }
+
+  .job-history-table.job-history-empty-table tbody tr {
+    display: table-row;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .job-history-table.job-history-empty-table tbody td {
+    display: table-cell;
+    padding: var(--space-6);
+  }
+}
+
 .price-history-dialog .customer-dialog-header {
   margin-bottom: 0;
   padding: var(--space-6);
@@ -2191,6 +2482,18 @@
   color: var(--color-text-secondary);
 }
 
+.employee-dialog {
+  width: min(100%, 46rem);
+}
+
+.employee-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.employee-form-full {
+  grid-column: 1 / -1;
+}
+
 .customer-dialog-actions {
   display: flex;
   gap: var(--space-2);
@@ -2224,6 +2527,16 @@
 .customer-dialog-actions button:disabled {
   cursor: wait;
   opacity: 0.7;
+}
+
+@media (max-width: 40rem) {
+  .employee-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .employee-form-full {
+    grid-column: auto;
+  }
 }
 
 .customer-confirmation-header {
@@ -3758,10 +4071,94 @@
   table-layout: fixed;
 }
 
+.employee-lastname-value {
+  white-space: nowrap;
+}
+
+.employee-date-value {
+  white-space: nowrap;
+}
+
+.employee-list-panel .employee-list-table .employee-date-value {
+  font-size: 0.875rem;
+}
+
+.employee-list-panel .employee-list-table td:nth-child(-n + 4) .department-cell-value {
+  font-size: 0.875rem;
+}
+
+.employee-list-panel .department-stamp {
+  white-space: normal;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.department-admin-table th:nth-child(1),
+.department-admin-table th:nth-child(5) {
+  white-space: nowrap;
+}
+
 @media (min-width: 64.0625rem) {
-  .department-user-table th:nth-child(1) { width: 30%; }
-  .department-user-table th:nth-child(2) { width: 45%; }
-  .department-user-table th:nth-child(3) { width: 25%; }
+  .employee-list-panel .employee-list-table.department-admin-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table th,
+  .employee-list-panel .employee-list-table.department-admin-table td {
+    padding-right: var(--space-3);
+    padding-left: var(--space-3);
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(1) { width: 8%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(2),
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(3) { width: 9%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(4) { width: 6%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(5),
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(6),
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(7) { width: 11%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(8) { width: 8%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(9) { width: 14%; }
+  .employee-list-panel .employee-list-table.department-admin-table th:nth-child(10) { width: 13%; }
+
+  .employee-list-panel .employee-list-table.department-admin-table .employee-lastname-value,
+  .employee-list-panel .employee-list-table.department-admin-table .employee-date-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table td:nth-child(5) .employee-date-value,
+  .employee-list-panel .employee-list-table.department-admin-table td:nth-child(6) .employee-date-value,
+  .employee-list-panel .employee-list-table.department-admin-table td:nth-child(7) .employee-date-value {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .employee-list-panel .employee-list-table.department-admin-table .department-stamp {
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .employee-list-table .department-row-actions {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: var(--space-1);
+  }
+
+  .employee-list-panel .employee-list-table .department-row-actions .customer-action-button {
+    min-height: 2rem;
+    padding: var(--space-1) var(--space-2);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .department-user-table th:nth-child(1) { width: 12%; }
+  .department-user-table th:nth-child(2) { width: 16%; }
+  .department-user-table th:nth-child(3) { width: 16%; }
+  .department-user-table th:nth-child(4) { width: 8%; }
+  .department-user-table th:nth-child(5) { width: 12%; }
+  .department-user-table th:nth-child(6) { width: 12%; }
+  .department-user-table th:nth-child(7) { width: 12%; }
+  .department-user-table th:nth-child(8) { width: 12%; }
   .department-user-table th:nth-child(2),
   .department-user-table td:nth-child(2) { text-align: left; }
 }
@@ -3783,6 +4180,111 @@
 }
 
 @media (max-width: 64rem) {
+  .employee-list-panel,
+  .employee-list-panel .customer-list-heading-row,
+  .employee-list-panel .customer-heading-controls,
+  .employee-list-panel .department-status-tabs,
+  .employee-list-panel .department-search-field,
+  .employee-list-panel .department-table-wrap,
+  .employee-list-panel .department-table,
+  .employee-list-panel .department-table tbody,
+  .employee-list-panel .department-table tbody tr,
+  .employee-list-panel .department-table tbody td {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .employee-list-panel .customer-list-heading-row,
+  .employee-list-panel .customer-heading-controls,
+  .employee-list-panel .department-table-wrap,
+  .employee-list-panel .department-table,
+  .employee-list-panel .department-table tbody {
+    width: 100%;
+  }
+
+  .employee-list-panel .customer-heading-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-left: 0;
+  }
+
+  .employee-list-panel .customer-heading-controls--admin {
+    flex-wrap: wrap;
+  }
+
+  .employee-list-panel .department-status-tabs {
+    display: grid;
+    flex: 0 0 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    white-space: normal;
+  }
+
+  .employee-list-panel .department-status-tabs .customer-status-tab {
+    display: flex;
+    min-width: 0;
+    justify-content: center;
+    gap: 0;
+    padding-right: var(--space-1);
+    padding-left: var(--space-1);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .employee-list-panel .department-search-field {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .employee-list-panel .department-search-field .table-search {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .employee-list-panel .department-table-wrap {
+    overflow-x: visible;
+  }
+
+  .employee-list-panel .department-table tbody {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+
+  .employee-list-panel .department-table tbody tr,
+  .employee-list-panel .department-table tbody td {
+    width: 100%;
+  }
+
+  .employee-list-panel .department-cell-value {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .employee-list-panel .employee-lastname-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .employee-date-value {
+    white-space: nowrap;
+  }
+
+  .employee-list-panel .department-stamp {
+    overflow-wrap: anywhere;
+  }
+
+  .employee-list-panel .department-row-actions {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
   .department-management,
   .department-list-card,
   .department-list-heading-row,
@@ -4067,4 +4569,62 @@
   .department-dialog-actions {
     gap: var(--space-2);
   }
+}
+
+@media (min-width: 40.0625rem) and (max-width: 47.99rem) {
+  .employee-list-panel .employee-list-table tbody {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+}
+
+.employee-list-panel .employee-actions-layout {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.employee-actions-primary-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.employee-actions-layout .employee-action-edit,
+.employee-actions-layout .employee-action-delete,
+.employee-actions-layout .employee-action-restore,
+.employee-actions-layout .employee-history-button {
+  min-width: 0;
+  margin: 0;
+}
+
+.employee-actions-layout .employee-action-edit {
+  width: 100%;
+}
+
+.employee-actions-layout .employee-action-delete {
+  width: 100%;
+}
+
+.employee-actions-layout .employee-action-restore {
+  width: 100%;
+  grid-column: 1 / -1;
+}
+
+.employee-actions-layout .employee-history-button {
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+.employee-list-panel .employee-list-table .employee-actions-layout .customer-action-button {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
 }

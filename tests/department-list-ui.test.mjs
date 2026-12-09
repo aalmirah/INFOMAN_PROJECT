@@ -21,8 +21,28 @@ const compiled = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2017,
   },
 }).outputText;
+const jobSource = fs.readFileSync(
+  fileURLToPath(new URL("../components/human-resources/job-management.tsx", import.meta.url)),
+  "utf8",
+);
+const compiledJob = ts.transpileModule(jobSource, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    jsx: ts.JsxEmit.ReactJSX,
+    target: ts.ScriptTarget.ES2017,
+  },
+}).outputText;
+const jobExports = {};
+vm.runInThisContext(`(function(exports, require) { ${compiledJob}\n})`)(jobExports, require);
 const exports = {};
-vm.runInThisContext(`(function(exports, require) { ${compiled}\n})`)(exports, require);
+vm.runInThisContext(`(function(exports, require) { ${compiled}\n})`)(
+  exports,
+  (name) => name === "@/components/human-resources/job-management"
+    ? { default: jobExports.default }
+    : name === "@/components/human-resources/employee-management"
+      ? { default: () => null }
+    : require(name),
+);
 const DepartmentManagement = exports.default;
 
 const initialRows = [
@@ -139,15 +159,30 @@ test("Department UI renders role-specific columns and internal HR tabs", async (
 test("User Department table omits Status and Stamp and HR tabs stay internal", async (t) => {
   const userDocument = await setup(
     t,
-    async (input) => responseFor(
-      "user",
-      initialRows.filter((row) => {
-        const status = new URL(input, "http://localhost").searchParams.get("status") ?? "active";
-        return status === "all" ||
-          (status === "active" ? row.is_deleted === false : row.is_deleted === true);
-      }),
-      new URL(input, "http://localhost").searchParams.get("status") ?? "active",
-    ),
+    async (input) => {
+      if (new URL(input, "http://localhost").pathname === "/api/jobs") {
+        return Response.json({
+          jobs: [{ jobcode: "J001", jobdesc: "Engineer", actions: [] }],
+          status: "active",
+          statusCounts: null,
+          permissions: {
+            canAdd: false,
+            canEdit: false,
+            canDelete: false,
+            showAdminColumns: false,
+          },
+        });
+      }
+      return responseFor(
+        "user",
+        initialRows.filter((row) => {
+          const status = new URL(input, "http://localhost").searchParams.get("status") ?? "active";
+          return status === "all" ||
+            (status === "active" ? row.is_deleted === false : row.is_deleted === true);
+        }),
+        new URL(input, "http://localhost").searchParams.get("status") ?? "active",
+      );
+    },
   );
   assert.deepEqual(
     [...userDocument.querySelectorAll("thead th")].map((th) => th.textContent),
@@ -165,7 +200,11 @@ test("User Department table omits Status and Stamp and HR tabs stay internal", a
     ["Employees", "Jobs", "Departments"],
   );
   await act(async () => button(userDocument, "Jobs").click());
-  assert.match(userDocument.querySelector('[role="tabpanel"] p').textContent, /not part of this release/i);
+  assert.equal(userDocument.querySelector('[role="tabpanel"] h2').textContent, "Jobs");
+  assert.equal(
+    userDocument.querySelector('[role="tabpanel"] tbody tr td .record-identifier').textContent,
+    "J001",
+  );
 });
 
 test("Add Department accepts 20-character names and prevents duplicate submissions", async (t) => {
