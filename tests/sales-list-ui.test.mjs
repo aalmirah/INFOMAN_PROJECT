@@ -25,11 +25,22 @@ const exports = {};
 function SalesDetailsDialogStub({ transactionNumber }) {
   return React.createElement("div", { "data-detail-transaction": transactionNumber });
 }
+function SalesPaymentsDialogStub({ transactionNumber }) {
+  return React.createElement("div", {
+    "data-payments-transaction": transactionNumber,
+  });
+}
 vm.runInThisContext(`(function(exports, require) { ${compiled}\n})`)(
   exports,
-  (name) => name === "@/components/sales/sales-details-dialog"
-    ? { __esModule: true, default: SalesDetailsDialogStub }
-    : require(name),
+  (name) => {
+    if (name === "@/components/sales/sales-details-dialog") {
+      return { __esModule: true, default: SalesDetailsDialogStub };
+    }
+    if (name === "@/components/sales/sales-payments-dialog") {
+      return { __esModule: true, default: SalesPaymentsDialogStub };
+    }
+    return require(name);
+  },
 );
 const SalesList = exports.default;
 
@@ -166,8 +177,8 @@ test("Sales list renders required columns and sorts by Trans No ascending", asyn
     ["TR000002", "TR000003", "TR000010"],
   );
   assert.equal(document.querySelector("tbody tr").cells.length, 8);
-  assert.equal(document.querySelector("tbody tr").cells[7].textContent, "");
-  assert.equal(document.querySelectorAll("tbody tr button").length, 0);
+  assert.equal(document.querySelector("tbody tr").cells[7].textContent, "Payments");
+  assert.equal(document.querySelector("tbody tr").querySelectorAll("button").length, 1);
   assert.equal(document.querySelector("tbody tr").cells[6].textContent, adminSale.stamp);
   assert.deepEqual(
     [...document.querySelector("tbody tr .sales-stamp").children]
@@ -198,7 +209,22 @@ test("Sales list opens the selected transaction when Details view is granted", a
   );
 });
 
-test("Sales list aligns Edit and Delete above full-width Details", async (t) => {
+test("Sales list opens Payments for users without the Sales Details right", async (t) => {
+  const document = await setup(t, async () =>
+    listResponse([sale], userPermissions),
+  );
+  const paymentsButton = document.querySelector(
+    'button[aria-label="View payments for TR000003"]',
+  );
+  assert.ok(paymentsButton);
+  await act(async () => paymentsButton.click());
+  assert.equal(
+    document.querySelector("[data-payments-transaction]").getAttribute("data-payments-transaction"),
+    "TR000003",
+  );
+});
+
+test("Sales list places Payments beside Details below existing actions", async (t) => {
   const permissions = {
     ...adminPermissions,
     canEdit: true,
@@ -208,17 +234,22 @@ test("Sales list aligns Edit and Delete above full-width Details", async (t) => 
   const document = await setup(t, async () =>
     listResponse([adminSale], permissions),
   );
-  const primaryRow = document.querySelector(".sales-actions-primary-row");
-  const detailsRow = document.querySelector(".sales-actions-details-row");
+  const primaryRows = document.querySelectorAll(".sales-actions-primary-row");
   assert.deepEqual(
-    [...primaryRow.querySelectorAll("button")].map((item) => item.textContent.trim()),
+    [...primaryRows[0].querySelectorAll("button")].map((item) => item.textContent.trim()),
     ["Edit", "Delete"],
   );
-  assert.equal(detailsRow.querySelector("button").textContent.trim(), "Details");
-  assert.equal(detailsRow.querySelector("button").getAttribute("aria-label"), "View details for TR000003");
+  assert.deepEqual(
+    [...primaryRows[1].querySelectorAll("button")].map((item) => item.textContent.trim()),
+    ["Details", "Payments"],
+  );
+  assert.equal(
+    primaryRows[1].querySelector('button[aria-label="View details for TR000003"]') !== null,
+    true,
+  );
   assert.equal(
     document.querySelectorAll(".sales-action-button").length,
-    3,
+    4,
   );
 });
 
@@ -322,7 +353,7 @@ test("Sales Header delete confirms, updates the list, and displays child-record 
   assert.equal(document.body.textContent.includes("Sale TR000003 deleted successfully."), true);
 });
 
-test("Inactive Sales Headers show only Restore and restore after confirmation", async (t) => {
+test("Inactive Sales Headers keep Restore and hide Payments until restored", async (t) => {
   const requests = [];
   let isDeleted = true;
   const permissions = {
@@ -352,6 +383,10 @@ test("Inactive Sales Headers show only Restore and restore after confirmation", 
     [...row.querySelectorAll("button")].map((item) => item.textContent.trim()),
     ["Restore"],
   );
+  assert.equal(
+    row.querySelector('button[aria-label="View payments for TR000003"]'),
+    null,
+  );
   const restoreButton = document.querySelector(
     'button[aria-label="Restore sale TR000003"]',
   );
@@ -373,7 +408,7 @@ test("Inactive Sales Headers show only Restore and restore after confirmation", 
   assert.deepEqual(
     [...document.querySelector("tbody tr").querySelectorAll("button")]
       .map((item) => item.textContent.trim()),
-    ["Edit", "Delete", "Details"],
+    ["Edit", "Delete", "Details", "Payments"],
   );
 });
 
@@ -717,13 +752,17 @@ test("Sales API errors are displayed", async (t) => {
   assert.equal(failed.querySelector('[role="alert"]').textContent, "Sales unavailable.");
 });
 
-test("User list omits inactive status fields and actions", async (t) => {
+test("User list omits inactive fields and exposes Payments", async (t) => {
   const user = await setup(t, async () =>
     listResponse([sale], userPermissions),
   );
   assert.deepEqual(
     [...user.querySelectorAll("thead th")].map((header) => header.textContent),
-    ["Trans No", "Sales Date", "Customer", "Employee", "Total"],
+    ["Trans No", "Sales Date", "Customer", "Employee", "Total", "Actions"],
+  );
+  assert.equal(
+    user.querySelector('button[aria-label="View payments for TR000003"]').textContent,
+    "Payments",
   );
   assert.equal(user.querySelector('[role="tablist"]'), null);
   assert.equal(user.querySelector(".customer-add-button"), null);
