@@ -33,6 +33,10 @@ Migration 012 adds point-in-time sales line amounts and transaction totals.
 See [`012_sales_totals.md`](012_sales_totals.md) for view behavior, sample
 results, and rollback-only verification.
 
+Migration 013 adds transaction payment balances and active-customer balance
+rollups. See [`013_payment_balances.md`](013_payment_balances.md) for the
+inactive-record and unpaid/partial/full-payment rules.
+
 Department actor mutations for the legacy `is_deleted` schema are maintained
 in [`../../../supabase/migration/dev09_department_actor_mutations.sql`](../../../supabase/migration/dev09_department_actor_mutations.sql);
 they are separate from this status-based HOPE migration stream.

@@ -603,6 +603,196 @@ async function verifySalesTotals(client, failures) {
   }
 }
 
+async function verifyPaymentBalances(client, failures) {
+  const { rows: transactionRows } = await client.query(`
+    SELECT transno, custno, sales_status, total_sales, total_paid, balance_due
+    FROM public.v_sales_transaction_balances
+    WHERE transno IN ('T-001', 'T-002', 'T-003', 'T-004')
+  `);
+  const transactions = new Map(transactionRows.map((row) => [row.transno, row]));
+  const expectedTransactions = [
+    ['T-001', 'C-001', 'Active', 234.5, 100, 134.5],
+    ['T-002', 'C-002', 'Active', 140, 140, 0],
+    ['T-003', 'C-003', 'Active', 510, 510, 0],
+    ['T-004', 'C-004', 'Inactive', 228, 50, 178],
+  ];
+  for (const [transno, custno, status, sales, paid, due] of expectedTransactions) {
+    const actual = transactions.get(transno);
+    report(`${transno} balance customer`, actual?.custno, custno, failures);
+    report(`${transno} balance sale status`, actual?.sales_status, status, failures);
+    report(`${transno} sale total`,
+      actual === undefined || actual.total_sales === null ? null : Number(actual.total_sales),
+      sales,
+      failures);
+    report(`${transno} active payments`,
+      actual === undefined ? null : Number(actual.total_paid),
+      paid,
+      failures);
+    report(`${transno} remaining balance`,
+      actual === undefined || actual.balance_due === null ? null : Number(actual.balance_due),
+      due,
+      failures);
+  }
+
+  const { rows: customerRows } = await client.query(`
+    SELECT custno, total_sales, total_paid, balance_due, active_transaction_count
+    FROM public.v_customer_balances
+  `);
+  const customers = new Map(customerRows.map((row) => [row.custno, row]));
+  const expectedCustomers = [
+    ['C-001', 234.5, 100, 134.5, 1],
+    ['C-002', 140, 140, 0, 1],
+    ['C-003', 510, 510, 0, 1],
+    ['C-005', 0, 0, 0, 0],
+  ];
+  report('active customers in balance view', customerRows.length, 4, failures);
+  report('inactive customer excluded from balance view', customers.has('C-004'), false, failures);
+  for (const [custno, sales, paid, due, transactionCount] of expectedCustomers) {
+    const actual = customers.get(custno);
+    report(`${custno} sales total`,
+      actual === undefined || actual.total_sales === null ? null : Number(actual.total_sales),
+      sales,
+      failures);
+    report(`${custno} active payments`,
+      actual === undefined ? null : Number(actual.total_paid),
+      paid,
+      failures);
+    report(`${custno} balance`,
+      actual === undefined || actual.balance_due === null ? null : Number(actual.balance_due),
+      due,
+      failures);
+    report(`${custno} active transaction count`,
+      actual?.active_transaction_count,
+      transactionCount,
+      failures);
+  }
+
+  const { rows: customerTotals } = await client.query(`
+    SELECT coalesce(sum(total_sales), 0::numeric) AS total_sales,
+           coalesce(sum(total_paid), 0::numeric) AS total_paid,
+           coalesce(sum(balance_due), 0::numeric) AS balance_due
+    FROM public.v_customer_balances
+  `);
+  report('active customer sales rollup', Number(customerTotals[0].total_sales), 884.5, failures);
+  report('active customer payment rollup', Number(customerTotals[0].total_paid), 750, failures);
+  report('active customer balance rollup', Number(customerTotals[0].balance_due), 134.5, failures);
+
+  await client.query('BEGIN');
+  try {
+    const inactiveTransno = `TS${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`;
+    const insertedInactiveSale = await client.query(`
+      INSERT INTO public.sales (transno, salesdate, custno, empno, status)
+      VALUES ($1, DATE '2025-01-05', 'C-001', 'E-001', 'Inactive')
+    `, [inactiveTransno]);
+    report('temporary inactive sale fixture', insertedInactiveSale.rowCount, 1, failures);
+
+    const { rows: customerAfterInactiveSale } = await client.query(`
+      SELECT total_sales, active_transaction_count
+      FROM public.v_customer_balances
+      WHERE custno = 'C-001'
+    `);
+    report('inactive sale excluded from customer transaction count',
+      customerAfterInactiveSale[0]?.active_transaction_count, 1, failures);
+    report('inactive sale excluded from customer total',
+      Number(customerAfterInactiveSale[0]?.total_sales), 234.5, failures);
+
+    const testPaymentOrno = `PV${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`;
+    const insertedPayment = await client.query(`
+      INSERT INTO public.payment (orno, paydate, amount, transno, status)
+      VALUES ($1, DATE '2025-01-05', 25.00, 'T-001', 'Active')
+    `, [testPaymentOrno]);
+    report('temporary additional payment fixture', insertedPayment.rowCount, 1, failures);
+
+    const { rows: partialPaymentRows } = await client.query(`
+      SELECT total_paid, balance_due
+      FROM public.v_sales_transaction_balances
+      WHERE transno = 'T-001'
+    `);
+    report('multiple active payments aggregated',
+      Number(partialPaymentRows[0]?.total_paid), 125, failures);
+    report('partial payment balance updated',
+      Number(partialPaymentRows[0]?.balance_due), 109.5, failures);
+
+    const deactivatedPayments = await client.query(`
+      UPDATE public.payment
+      SET status = 'Inactive'
+      WHERE transno = 'T-001'
+        AND status = 'Active'
+    `);
+    report('temporary active payments deactivated', deactivatedPayments.rowCount, 2, failures);
+
+    const { rows: unpaidRows } = await client.query(`
+      SELECT total_paid, balance_due
+      FROM public.v_sales_transaction_balances
+      WHERE transno = 'T-001'
+    `);
+    report('unpaid sale has zero active payments', Number(unpaidRows[0]?.total_paid), 0, failures);
+    report('unpaid sale balance equals sale total', Number(unpaidRows[0]?.balance_due), 234.5, failures);
+
+    const { rows: unpaidCustomerRows } = await client.query(`
+      SELECT total_paid, balance_due
+      FROM public.v_customer_balances
+      WHERE custno = 'C-001'
+    `);
+    report('inactive payments excluded from customer rollup',
+      Number(unpaidCustomerRows[0]?.total_paid), 0, failures);
+    report('unpaid customer balance', Number(unpaidCustomerRows[0]?.balance_due), 234.5, failures);
+
+    await client.query('SAVEPOINT incomplete_balance_check');
+    try {
+      const { rows: inactivePriceRows } = await client.query(`
+        UPDATE public.pricehist
+        SET status = 'Inactive'
+        WHERE prodcode = 'P-005'
+          AND status = 'Active'
+        RETURNING effdate
+      `);
+      report('temporary unpriced-sale fixture', inactivePriceRows.length, 2, failures);
+
+      const { rows: incompleteTransaction } = await client.query(`
+        SELECT total_sales, total_paid, balance_due
+        FROM public.v_sales_transaction_balances
+        WHERE transno = 'T-001'
+      `);
+      report('unpriced sale total remains unknown',
+        incompleteTransaction[0]?.total_sales === null
+          ? null
+          : Number(incompleteTransaction[0]?.total_sales),
+        null,
+        failures);
+      report('unpriced sale balance remains unknown',
+        incompleteTransaction[0]?.balance_due === null
+          ? null
+          : Number(incompleteTransaction[0]?.balance_due),
+        null,
+        failures);
+
+      const { rows: incompleteCustomer } = await client.query(`
+        SELECT total_sales, balance_due
+        FROM public.v_customer_balances
+        WHERE custno = 'C-001'
+      `);
+      report('unpriced customer total remains unknown',
+        incompleteCustomer[0]?.total_sales === null
+          ? null
+          : Number(incompleteCustomer[0]?.total_sales),
+        null,
+        failures);
+      report('unpriced customer balance remains unknown',
+        incompleteCustomer[0]?.balance_due === null
+          ? null
+          : Number(incompleteCustomer[0]?.balance_due),
+        null,
+        failures);
+    } finally {
+      await client.query('ROLLBACK TO SAVEPOINT incomplete_balance_check');
+      await client.query('RELEASE SAVEPOINT incomplete_balance_check');
+    }
+  } finally {
+    await client.query('ROLLBACK');
+  }
+}
+
 async function main() {
   const client = new Client(databaseConfig());
   try {
@@ -675,6 +865,7 @@ async function main() {
     report('active rights count', activeRightRows[0].count, 36, failures);
 
     await verifySalesTotals(client, failures);
+    await verifyPaymentBalances(client, failures);
 
     const { rows: currentPriceRows } = await client.query(`
       SELECT unitprice

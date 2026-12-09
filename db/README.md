@@ -30,6 +30,7 @@ operating systems. No Docker is required.
 |   |       |-- 010_jobhistory_active_effective_date.sql
 |   |       |-- 011_module_access_rights.sql
 |   |       |-- 012_sales_totals.sql
+|       |       |-- 013_payment_balances.sql
 |   |       `-- README.md
 |   |-- scripts
 |   |   |-- migrate.js
@@ -57,6 +58,8 @@ Soft-delete and restore rules are in
 [migrations/hope/008_customer_product_delete_checks.md](migrations/hope/008_customer_product_delete_checks.md).
 Point-in-time sales line amounts and transaction totals are in
 [migrations/hope/012_sales_totals.md](migrations/hope/012_sales_totals.md).
+Payment and customer balance views are in
+[migrations/hope/013_payment_balances.md](migrations/hope/013_payment_balances.md).
 
 ## Team database approach
 
@@ -209,8 +212,10 @@ npm run db:hope:verify:delete-checks
 checks. Expected key values: C-001..C-005 and P-001..P-005 are present; C-004
 and P-004 are Inactive; P-003 current price is 28.00; P-004 has no current
 price; sales totals are T-001 234.50, T-002 140.00, T-003 510.00, and T-004
-228.00; active sales total is 884.50. It also checks User views hide `status`
-and `stamp` and that
+228.00; active sales total is 884.50. Payment checks expect T-001 balance
+134.50, T-002/T-003 fully paid, T-004 178.00 inactive balance, and active
+customer balance total 134.50. It also checks User views hide `status` and
+`stamp` and that
 DELETE/TRUNCATE are rejected without changing fixture data. Constraint tests
 report PASS for valid legacy/guide values and print SQLSTATE plus database
 error message for rejected values, including `Net 99`, `bananas`, empty names,
