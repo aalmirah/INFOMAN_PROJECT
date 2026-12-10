@@ -9,9 +9,19 @@ const PAGE_SIZE = 1000;
 
 const REPORTS = [
   {
+    id: "top-customers",
+    label: "Top Customers",
+    right: "reports.top_customers",
+  },
+  {
     id: "product-master",
     label: "Product Master List",
     right: "reports.product_master",
+  },
+  {
+    id: "top-products",
+    label: "Top Products",
+    right: "reports.top_products",
   },
   {
     id: "active-employees",
@@ -28,10 +38,21 @@ const REPORTS = [
     label: "Employee Job History",
     right: "reports.employee_job_history",
   },
+  {
+    id: "top-sales",
+    label: "Top Sales",
+    right: "reports.top_sales",
+  },
 ] as const;
 
 type Report = (typeof REPORTS)[number];
 type DatabaseRow = Record<string, unknown>;
+type SalesReportId = "top-customers" | "top-products" | "top-sales";
+type SalesReportFilters = {
+  fromDate: string | null;
+  toDate: string | null;
+  topN: number;
+};
 type PaginatedQuery = {
   range(
     from: number,
@@ -111,6 +132,328 @@ function requiredAmount(value: unknown, message: string): number {
   const amount = nullableAmount(value, message);
   if (amount === null) throw new ReportQueryError(message);
   return amount;
+}
+
+function isValidISODate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.valueOf()) &&
+    parsed.toISOString().slice(0, 10) === value;
+}
+
+function compareCodes(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function parseSalesReportFilters(url: URL): SalesReportFilters | null {
+  const fromDateValue = url.searchParams.get("fromDate");
+  const toDateValue = url.searchParams.get("toDate");
+  const fromDate = fromDateValue || null;
+  const toDate = toDateValue || null;
+  const topNValue = url.searchParams.get("topN");
+  if (
+    (fromDate !== null && !isValidISODate(fromDate)) ||
+    (toDate !== null && !isValidISODate(toDate)) ||
+    (fromDate !== null && toDate !== null && fromDate > toDate) ||
+    !topNValue ||
+    !/^[1-9]\d{0,3}$/.test(topNValue)
+  ) {
+    return null;
+  }
+  const topN = Number(topNValue);
+  if (!Number.isSafeInteger(topN) || topN > 1000) return null;
+  return { fromDate, toDate, topN };
+}
+
+type SalesHeader = {
+  transno: string;
+  salesdate: string;
+  custno: string;
+  empno: string;
+};
+type SalesLine = {
+  transno: string;
+  prodcode: string;
+  quantity: number;
+};
+type HistoricalPrice = {
+  prodcode: string;
+  effdate: string;
+  unitprice: number;
+};
+type PricedSalesLine = SalesLine & {
+  salesdate: string;
+  custno: string;
+  unitprice: number;
+  lineTotal: number;
+};
+
+async function readRowsForCodes(
+  createQuery: (codes: string[]) => PaginatedQuery,
+  codes: string[],
+  logLabel: string,
+  errorMessage: string,
+): Promise<DatabaseRow[]> {
+  const uniqueCodes = [...new Set(codes)];
+  const rows: DatabaseRow[] = [];
+  for (let offset = 0; offset < uniqueCodes.length; offset += 100) {
+    const batch = uniqueCodes.slice(offset, offset + 100);
+    rows.push(...await readAllRows(
+      () => createQuery(batch),
+      logLabel,
+      errorMessage,
+    ));
+  }
+  return rows;
+}
+
+async function getSalesReportData(
+  supabase: ReturnType<typeof getSupabaseAdminClient>,
+  reportId: SalesReportId,
+  filters: SalesReportFilters,
+) {
+  const errorMessage = `Could not load ${
+    REPORTS.find((report) => report.id === reportId)?.label ?? "sales"
+  } report.`;
+  const salesRows = await readAllRows(
+    () => {
+      let query = supabase
+        .from("sales")
+        .select("transno,salesdate,custno,empno")
+        .eq("is_deleted", false);
+      if (filters.fromDate) query = query.gte("salesdate", filters.fromDate);
+      if (filters.toDate) query = query.lte("salesdate", filters.toDate);
+      return query
+        .order("salesdate", { ascending: true })
+        .order("transno", { ascending: true });
+    },
+    "Sales report header query failed.",
+    errorMessage,
+  );
+  const sales: SalesHeader[] = salesRows.map((row) => ({
+    transno: requireText(row.transno, errorMessage),
+    salesdate: requireText(row.salesdate, errorMessage),
+    custno: requireText(row.custno, errorMessage),
+    empno: requireText(row.empno, errorMessage),
+  }));
+  if (sales.length === 0) {
+    if (reportId === "top-customers") return { customers: [] };
+    if (reportId === "top-products") return { products: [] };
+    return { sales: [] };
+  }
+
+  const priceHistoryCutoff = filters.toDate ?? sales[sales.length - 1].salesdate;
+  const salesByNumber = new Map(sales.map((sale) => [sale.transno, sale]));
+  const detailRows = await readRowsForCodes(
+    (transnos) => supabase
+      .from("salesdetail")
+      .select("transno,prodcode,quantity")
+      .in("transno", transnos)
+      .eq("is_deleted", false)
+      .order("transno", { ascending: true })
+      .order("prodcode", { ascending: true }),
+    sales.map((sale) => sale.transno),
+    "Sales report detail query failed.",
+    errorMessage,
+  );
+  const details: SalesLine[] = detailRows.map((row) => ({
+    transno: requireText(row.transno, errorMessage),
+    prodcode: requireText(row.prodcode, errorMessage),
+    quantity: requiredAmount(row.quantity, errorMessage),
+  }));
+  const productCodes = details.map((detail) => detail.prodcode);
+  const priceRows = await readRowsForCodes(
+    (codes) => {
+      const query = supabase
+        .from("pricehist")
+        .select("prodcode,effdate,unitprice")
+        .in("prodcode", codes)
+        .eq("is_deleted", false)
+        .lte("effdate", priceHistoryCutoff);
+      return query
+        .order("prodcode", { ascending: true })
+        .order("effdate", { ascending: false });
+    },
+    productCodes,
+    "Sales report historical price query failed.",
+    errorMessage,
+  );
+  const pricesByProduct = new Map<string, HistoricalPrice[]>();
+  for (const row of priceRows) {
+    const prodcode = requireText(row.prodcode, errorMessage);
+    const prices = pricesByProduct.get(prodcode) ?? [];
+    prices.push({
+      prodcode,
+      effdate: requireText(row.effdate, errorMessage),
+      unitprice: requiredAmount(row.unitprice, errorMessage),
+    });
+    pricesByProduct.set(prodcode, prices);
+  }
+
+  const pricedLines: PricedSalesLine[] = details.map((detail) => {
+    const sale = salesByNumber.get(detail.transno);
+    if (!sale) throw new ReportQueryError(errorMessage);
+    const price = pricesByProduct.get(detail.prodcode)?.find(
+      (candidate) => candidate.effdate <= sale.salesdate,
+    );
+    if (!price) {
+      console.error("Sales report line has no active historical price.", {
+        transno: detail.transno,
+        prodcode: detail.prodcode,
+      });
+      throw new ReportQueryError(errorMessage);
+    }
+    return {
+      ...detail,
+      salesdate: sale.salesdate,
+      custno: sale.custno,
+      unitprice: price.unitprice,
+      lineTotal: Math.round(detail.quantity * price.unitprice * 10000) / 10000,
+    };
+  });
+
+  if (reportId === "top-customers") {
+    const totals = new Map<string, number>();
+    for (const line of pricedLines) {
+      totals.set(line.custno, (totals.get(line.custno) ?? 0) + line.lineTotal);
+    }
+    const ranked = [...totals.entries()]
+      .map(([custno, totalSales]) => ({ custno, totalSales }))
+      .sort((left, right) =>
+        right.totalSales - left.totalSales ||
+        compareCodes(left.custno, right.custno),
+      )
+      .slice(0, filters.topN);
+    const customerRows = await readRowsForCodes(
+      (codes) => supabase
+        .from("customer")
+        .select("custno,custname")
+        .in("custno", codes)
+        .order("custno", { ascending: true }),
+      ranked.map((customer) => customer.custno),
+      "Top Customers customer lookup query failed.",
+      errorMessage,
+    );
+    const names = new Map(customerRows.map((row) => [
+      requireText(row.custno, errorMessage),
+      nullableText(row.custname, errorMessage),
+    ]));
+    return {
+      customers: ranked.map((customer, index) => ({
+        rank: index + 1,
+        custno: customer.custno,
+        custname: names.get(customer.custno) ?? null,
+        totalSales: customer.totalSales,
+      })),
+    };
+  }
+
+  if (reportId === "top-products") {
+    const totals = new Map<string, { quantity: number; salesAmount: number }>();
+    for (const line of pricedLines) {
+      const current = totals.get(line.prodcode) ?? {
+        quantity: 0,
+        salesAmount: 0,
+      };
+      current.quantity += line.quantity;
+      current.salesAmount += line.lineTotal;
+      totals.set(line.prodcode, current);
+    }
+    const ranked = [...totals.entries()]
+      .map(([prodcode, totalsForProduct]) => ({
+        prodcode,
+        ...totalsForProduct,
+      }))
+      .sort((left, right) =>
+        right.salesAmount - left.salesAmount ||
+        compareCodes(left.prodcode, right.prodcode),
+      )
+      .slice(0, filters.topN);
+    const productRows = await readRowsForCodes(
+      (codes) => supabase
+        .from("product")
+        .select("prodcode,description")
+        .in("prodcode", codes)
+        .order("prodcode", { ascending: true }),
+      ranked.map((product) => product.prodcode),
+      "Top Products product lookup query failed.",
+      errorMessage,
+    );
+    const descriptions = new Map(productRows.map((row) => [
+      requireText(row.prodcode, errorMessage),
+      nullableText(row.description, errorMessage),
+    ]));
+    return {
+      products: ranked.map((product, index) => ({
+        rank: index + 1,
+        prodcode: product.prodcode,
+        description: descriptions.get(product.prodcode) ?? null,
+        qtySold: product.quantity,
+        salesAmount: product.salesAmount,
+      })),
+    };
+  }
+
+  const totalsBySale = new Map<string, number>();
+  for (const line of pricedLines) {
+    totalsBySale.set(
+      line.transno,
+      (totalsBySale.get(line.transno) ?? 0) + line.lineTotal,
+    );
+  }
+  const rankedSales = [...sales]
+    .map((sale) => ({
+      ...sale,
+      total: totalsBySale.get(sale.transno) ?? 0,
+    }))
+    .sort((left, right) =>
+      right.total - left.total ||
+      compareCodes(left.transno, right.transno),
+    )
+    .slice(0, filters.topN);
+  const [customers, employees] = await Promise.all([
+    readRowsForCodes(
+      (codes) => supabase
+        .from("customer")
+        .select("custno,custname")
+        .in("custno", codes)
+        .order("custno", { ascending: true }),
+      rankedSales.map((sale) => sale.custno),
+      "Top Sales customer lookup query failed.",
+      errorMessage,
+    ),
+    readRowsForCodes(
+      (codes) => supabase
+        .from("employee")
+        .select("empno,firstname,lastname")
+        .in("empno", codes)
+        .order("empno", { ascending: true }),
+      rankedSales.map((sale) => sale.empno),
+      "Top Sales employee lookup query failed.",
+      errorMessage,
+    ),
+  ]);
+  const customerNames = new Map(customers.map((row) => [
+    requireText(row.custno, errorMessage),
+    nullableText(row.custname, errorMessage),
+  ]));
+  const employeeNames = new Map(employees.map((row) => [
+    requireText(row.empno, errorMessage),
+    [
+      nullableText(row.firstname, errorMessage),
+      nullableText(row.lastname, errorMessage),
+    ].filter(Boolean).join(" ") || null,
+  ]));
+  return {
+    sales: rankedSales.map((sale, index) => ({
+      rank: index + 1,
+      transno: sale.transno,
+      salesdate: sale.salesdate,
+      customer: customerNames.get(sale.custno) ?? null,
+      employee: employeeNames.get(sale.empno) ?? null,
+      total: sale.total,
+    })),
+  };
 }
 
 function requireText(value: unknown, message: string): string {
@@ -534,6 +877,21 @@ export async function GET(request: Request): Promise<Response> {
     return errorResponse("You do not have permission for this report.", 403);
   }
 
+  let salesReportFilters: SalesReportFilters | null = null;
+  if (
+    report.id === "top-customers" ||
+    report.id === "top-products" ||
+    report.id === "top-sales"
+  ) {
+    salesReportFilters = parseSalesReportFilters(url);
+    if (!salesReportFilters) {
+      return errorResponse(
+        "Enter valid date filters and Top N (1–1000).",
+        400,
+      );
+    }
+  }
+
   let employeeNumber: string | null = null;
   if (report.id === "employee-job-history") {
     const requestedEmployee = url.searchParams.get("employeeNo");
@@ -558,6 +916,21 @@ export async function GET(request: Request): Promise<Response> {
     switch (report.id) {
       case "product-master":
         data = await getProductMasterReport(supabase);
+        break;
+      case "top-customers":
+      case "top-products":
+      case "top-sales":
+        if (!salesReportFilters) {
+          return errorResponse(
+            "Enter a valid From Date, To Date, and Top N (1–1000).",
+            400,
+          );
+        }
+        data = await getSalesReportData(
+          supabase,
+          report.id,
+          salesReportFilters,
+        );
         break;
       case "active-employees":
         data = await getActiveEmployeesReport(supabase, showSalary);

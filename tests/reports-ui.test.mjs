@@ -67,6 +67,253 @@ function changeSelect(select, value) {
   select[propsKey].onChange({ target: { value } });
 }
 
+function changeInput(input, value) {
+  const propsKey = Object.keys(input).find((key) => key.startsWith("__reactProps$"));
+  assert.ok(propsKey, "React input props are attached");
+  input[propsKey].onChange({ target: { value } });
+}
+
+test("Reports opens to Top Customers and automatically refreshes validated Part 2 filters", async (t) => {
+  const requests = [];
+  const { document, getPrintCalls } = await setup(t, async (input) => {
+    const url = new URL(input, "http://localhost");
+    requests.push(url);
+    if (!url.searchParams.has("report")) {
+      return Response.json({
+        reports: [
+          { id: "top-customers", label: "Top Customers" },
+          { id: "product-master", label: "Product Master List" },
+          { id: "top-products", label: "Top Products" },
+          { id: "active-employees", label: "Active Employees" },
+          { id: "all-employees", label: "All Employees" },
+          { id: "employee-job-history", label: "Employee Job History" },
+          { id: "top-sales", label: "Top Sales" },
+        ],
+      });
+    }
+    const report = url.searchParams.get("report");
+    const requestedTopN = Number(url.searchParams.get("topN"));
+    if (report === "top-customers") {
+      return Response.json({
+        customers: [{
+          rank: 1,
+          custno: "C-001",
+          custname: "Northwind",
+          totalSales: requestedTopN,
+        }],
+      });
+    }
+    if (report === "top-products") {
+      return Response.json({
+        products: [{
+          rank: 1,
+          prodcode: "P-001",
+          description: "Widget One",
+          qtySold: 3,
+          salesAmount: requestedTopN,
+        }],
+      });
+    }
+    return Response.json({
+      sales: [{
+        rank: 1,
+        transno: "T-001",
+        salesdate: "2026-03-10",
+        customer: "Northwind",
+        employee: "Alex Rivera",
+        total: requestedTopN,
+      }],
+    });
+  });
+
+  const tabs = [...document.querySelectorAll(".reports-navigation-button")];
+  assert.deepEqual(tabs.map((button) => button.textContent), [
+    "Top Customers",
+    "Product Master List",
+    "Top Products",
+    "Active Employees",
+    "All Employees",
+    "Employee Job History",
+    "Top Sales",
+  ]);
+  assert.equal(tabs[0].getAttribute("aria-selected"), "true");
+  assert.deepEqual(
+    [...document.querySelectorAll(".reports-table-card thead th")].map((cell) => cell.textContent),
+    ["Rank", "Cust No", "Customer Name", "Total Sales"],
+  );
+  assert.match(document.querySelector(".reports-table-card tbody").textContent, /Northwind/);
+  assert.equal(document.querySelectorAll(".reports-table-card tbody tr").length, 1);
+  assert.equal(document.querySelector("#reports-from-date").value, "");
+  assert.equal(document.querySelector("#reports-to-date").value, "");
+  assert.equal(document.querySelector("#reports-top-n").value, "6");
+  assert.equal(document.querySelector('[role="alert"]'), null);
+  assert.equal(requests.filter((url) => url.searchParams.has("report")).length, 1);
+  const defaultReportRequest = requests.find((url) => url.searchParams.has("report"));
+  assert.equal(defaultReportRequest.searchParams.get("report"), "top-customers");
+  assert.equal(defaultReportRequest.searchParams.has("fromDate"), false);
+  assert.equal(defaultReportRequest.searchParams.has("toDate"), false);
+  assert.equal(defaultReportRequest.searchParams.get("topN"), "6");
+  assert.ok(
+    ![...document.querySelectorAll("button")].some((button) =>
+      button.textContent.trim() === "Run Report"
+    ),
+  );
+
+  const expectedHeaders = new Map([
+    ["top-customers", ["Rank", "Cust No", "Customer Name", "Total Sales"]],
+    ["top-products", ["Rank", "Prod Code", "Description", "Qty Sold", "Sales Amount"]],
+    ["top-sales", ["Rank", "Trans No", "Date", "Customer", "Employee", "Total"]],
+  ]);
+  for (const [index, [reportId, headers]] of [...expectedHeaders].entries()) {
+    const tab = [...document.querySelectorAll(".reports-navigation-button")]
+      .find((button) => button.textContent === (
+        reportId === "top-customers" ? "Top Customers"
+          : reportId === "top-products" ? "Top Products"
+            : "Top Sales"
+      ));
+    if (index > 0) {
+      await act(async () => {
+        tab.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+
+    assert.ok(
+      ![...document.querySelectorAll("button")].some((button) =>
+        button.textContent.trim() === "Run Report"
+      ),
+    );
+    const fromDate = document.querySelector("#reports-from-date");
+    const toDate = document.querySelector("#reports-to-date");
+    const topN = document.querySelector("#reports-top-n");
+    assert.ok(fromDate && toDate && topN);
+    assert.equal(fromDate.type, "date");
+    assert.equal(toDate.type, "date");
+    assert.equal(topN.type, "number");
+    if (index === 0) {
+      const reportRequestCount = () =>
+        requests.filter((url) => url.searchParams.has("report")).length;
+      await act(async () => {
+        changeInput(fromDate, "2026-03-01");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      assert.equal(reportRequestCount(), 2);
+      assert.equal(requests.findLast((url) => url.searchParams.has("report"))
+        .searchParams.get("fromDate"), "2026-03-01");
+      assert.equal(requests.findLast((url) => url.searchParams.has("report"))
+        .searchParams.has("toDate"), false);
+      await act(async () => {
+        changeInput(toDate, "2026-03-10");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      assert.equal(reportRequestCount(), 3);
+      assert.equal(requests.findLast((url) => url.searchParams.has("report"))
+        .searchParams.get("fromDate"), "2026-03-01");
+      assert.equal(requests.findLast((url) => url.searchParams.has("report"))
+        .searchParams.get("toDate"), "2026-03-10");
+
+      const requestCountBeforeInvalidDate = reportRequestCount();
+      await act(async () => changeInput(fromDate, "2026-03-12"));
+      assert.equal(reportRequestCount(), requestCountBeforeInvalidDate);
+      assert.match(document.querySelector('[role="alert"]').textContent, /From Date/);
+      await act(async () => {
+        changeInput(fromDate, "2026-03-01");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      assert.equal(document.querySelector('[role="alert"]'), null);
+
+      await act(async () => {
+        changeInput(fromDate, "");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      assert.equal(requests.findLast((url) => url.searchParams.has("report"))
+        .searchParams.has("fromDate"), false);
+      assert.equal(requests.findLast((url) => url.searchParams.has("report"))
+        .searchParams.get("toDate"), "2026-03-10");
+      await act(async () => {
+        changeInput(fromDate, "2026-03-01");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      await act(async () => {
+        changeInput(topN, "5");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      assert.equal(
+        document.querySelector(".reports-table-card tbody tr td:last-child").textContent,
+        "$5.00",
+      );
+      const validRequestCount = reportRequestCount();
+      await act(async () => {
+        changeInput(topN, "1001");
+      });
+      assert.equal(reportRequestCount(), validRequestCount, "invalid Top N must not reach the API");
+      assert.match(document.querySelector('[role="alert"]').textContent, /Top N/);
+      await act(async () => {
+        changeInput(topN, "5");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    } else {
+      const changedTopN = String(5 + index);
+      await act(async () => {
+        changeInput(topN, changedTopN);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      assert.equal(
+        document.querySelector(".reports-table-card tbody tr td:last-child").textContent,
+        `$${changedTopN}.00`,
+      );
+    }
+
+    assert.deepEqual(
+      [...document.querySelectorAll(".reports-table-card thead th")].map((cell) => cell.textContent),
+      headers,
+    );
+    assert.match(
+      document.querySelector(".reports-applied-filters").textContent,
+      new RegExp(`Top N: ${5 + index}`),
+    );
+    assert.equal(document.querySelectorAll(".reports-report-sheet").length, 1);
+    const reportRequest = requests.findLast((url) =>
+      url.searchParams.get("report") === reportId,
+    );
+    assert.equal(reportRequest.searchParams.get("fromDate"), "2026-03-01");
+    assert.equal(reportRequest.searchParams.get("toDate"), "2026-03-10");
+    assert.equal(reportRequest.searchParams.get("topN"), String(5 + index));
+
+    const actions = [...document.querySelectorAll(".reports-actions button")];
+    assert.deepEqual(actions.map((button) => button.textContent), ["Print", "Save as PDF"]);
+    await act(async () => actions[0].click());
+    await act(async () => actions[1].click());
+  }
+
+  const reportRequestCount = () =>
+    requests.filter((url) => url.searchParams.has("report")).length;
+  const previousRequestCount = reportRequestCount();
+  await act(async () => {
+    changeInput(document.querySelector("#reports-to-date"), "");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.equal(reportRequestCount(), previousRequestCount + 1);
+  assert.equal(requests.findLast((url) => url.searchParams.has("report"))
+    .searchParams.get("fromDate"), "2026-03-01");
+  assert.equal(requests.findLast((url) => url.searchParams.has("report"))
+    .searchParams.has("toDate"), false);
+  await act(async () => {
+    changeInput(document.querySelector("#reports-from-date"), "");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  const allDatesRequest = requests.findLast((url) => url.searchParams.has("report"));
+  assert.equal(allDatesRequest.searchParams.has("fromDate"), false);
+  assert.equal(allDatesRequest.searchParams.has("toDate"), false);
+  assert.equal(document.querySelectorAll(".reports-table-card tbody tr").length, 1);
+  assert.match(
+    document.querySelector(".reports-applied-filters").textContent,
+    /From Date: Any\s*\|\s*To Date: Any/,
+  );
+  assert.equal(getPrintCalls(), 6);
+});
+
 test("Only authorized report choices render and Product Master prints the selected report", async (t) => {
   const { document, getPrintCalls } = await setup(t, async (input) => {
     const url = new URL(input, "http://localhost");
@@ -452,4 +699,5 @@ test("Print styles hide application navigation and keep report content printable
   assert.match(styles, /\.reports-table-scroll \.data-table tbody tr:hover\s*\{\s*background:\s*var\(--color-primary-50\);/);
   assert.match(styles, /\.reports-actions \.reports-print-button\s*\{[^}]*background:\s*var\(--color-bg-surface\);/);
   assert.match(styles, /\.reports-actions \.reports-print-button:hover:not\(:disabled\)\s*\{[^}]*background:\s*var\(--color-primary-50\);/);
+  assert.match(styles, /\.reports-employee-filter,\s*\.reports-sales-filters\s*\{\s*display:\s*none\s*!important;/);
 });
