@@ -88,7 +88,7 @@
     .viewport-panel[data-view="DESKTOP"] .filters button.active { color: #2F7D9D; }
     .viewport-panel[data-view="DESKTOP"] .table-wrap th { background: #EDF4FA; color: #58708F; }
     .viewport-panel[data-view="DESKTOP"] .table-wrap td { height: 62px; }
-    .role-view.superadmin > .role-heading{display:none}
+    .showcase{width:100%;max-width:none;margin:0}.role-view{display:none!important}.role-view.superadmin{display:grid!important}.role-view.superadmin .viewport-panel{display:none!important}.role-view.superadmin .viewport-panel[data-view="DESKTOP"]{display:block!important}.role-view.superadmin > .role-heading{display:none}.showcase>#audit,.showcase>#handoff,#audit,#handoff{display:none!important}
     .role-view.superadmin .viewport-panel[data-view="DESKTOP"] > .viewport-label{display:none}
     .role-view.superadmin .viewport-panel[data-view="DESKTOP"]{width:100%;margin:0}
     .role-view.superadmin .viewport-panel[data-view="DESKTOP"]::before{content:"SCREEN 1 — Sales Management (Main List View)";display:flex;height:40px;align-items:center;padding:0 10px;border:1px solid #C9CDD4;border-bottom:0;background:white;color:#172033;font-size:11px;font-weight:900}
@@ -227,43 +227,14 @@
       if(type==='payment') html='<header class="modal-header"><div><h2>Payment</h2><p>TR000001 · Globus Medical, Inc</p></div><button class="close" data-close>×</button></header><div class="modal-body"><div class="summary-grid"><div class="summary-box"><span>Sales Total</span><strong>$3,284.70</strong></div><div class="summary-box"><span>Total Payments</span><strong>$3,284.70</strong></div><div class="summary-box"><span>Remaining Balance</span><strong>$0.00</strong></div></div><div class="modal-actions"><button class="button" data-open="add-payment">+ Add Payment</button><button class="button" data-close>Close</button></div></div>';
       if(type==='add-payment') html='<header class="modal-header"><div><h2>Add Payment</h2><p>Transaction No. TR000001</p></div><button class="close" data-close>×</button></header><div class="form-grid"><label>Official Receipt Number (OR No.)<input></label><label>Payment Date<input type="date"></label><label>Amount<input placeholder="$0.00"></label></div><div class="modal-actions"><button class="button" data-close>Cancel</button><button class="button primary" data-close>Save Payment</button></div>';
       if(type==='delete') html='<header class="modal-header"><div><h2>Confirm Delete</h2></div><button class="close" data-close>×</button></header><div class="confirm-copy"><div class="trash-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4h8v2M5 6l1 15h12l1-15M10 10v7M14 10v7" stroke="#000" stroke-width="1.8"/></svg></div><p>Are you sure you want to delete Sales transaction TR000002? It will be marked inactive.</p></div><div class="modal-actions"><button class="button" data-close>Cancel</button><button class="button danger" data-close>Delete</button></div>';
-      modal.className='modal '+(type==='delete'?'confirm':(type==='add-line'||type==='edit-line'||type==='add-payment'?'small':''));
-      modal.innerHTML=html;
-      backdrop.classList.add('open');
+      modalContent.className='modal '+(type==='delete'?'confirm':(type==='add-line'||type==='edit-line'||type==='add-payment'?'small':''));
+      modalContent.innerHTML=html;
+      modalBackdrop.classList.add('open');
       bindModalEvents();
     }
     function bindModalEvents(){ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal); document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open)); }
-    function closeModal(){ backdrop.classList.remove('open'); }
-    backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeModal();});
+    modalBackdrop.addEventListener('click',e=>{if(e.target===modalBackdrop)closeModal();});
     document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const text=b.textContent.trim();if(text==='Details')openModal('details');if(text==='Edit')openModal('edit-sale');if(text==='Delete')openModal('delete');if(text==='Payments')openModal('payment');if(text==='+ New Sale')openModal('new-sale');if(text==='+ Add Line')openModal('add-line');if(text==='+ Add Payment')openModal('add-payment');});
-  </script>
-  <div class="modal-backdrop" id="modalBackdrop">
-    <div class="modal small" id="modalContent"></div>
-  </div>
-  <script>
-    const backdrop=document.getElementById('modalBackdrop');
-    const modal=document.getElementById('modalContent');
-
-    function closeModal(){ backdrop.classList.remove('open'); }
-    function openModal(type){
-      let html='';
-      if(type==='details') html='<header class="modal-header"><div><h2>Sale Details — T-001</h2><p>2026-10-01 · C-001 — Acme Corporation</p></div><button class="close" data-close>×</button></header><div class="modal-body"><div style="display:flex;justify-content:space-between"><div class="filters"><button class="active">Active</button><button>Inactive</button><button>All</button></div><button class="button primary" data-open="add-line">+ Add Line</button></div><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>PRODUCT</th><th>QTY</th><th>UNIT PRICE</th><th>LINE TOTAL</th><th>ACTIONS</th></tr></thead><tbody><tr><td>P-001 — Industrial Widget A</td><td>10</td><td>$13.75</td><td>$137.50</td><td><button class="button small" data-open="edit-line">Edit</button> <button class="button small danger" data-open="delete">Delete</button></td></tr><tr><td>P-002 — Steel Bracket Heavy</td><td>2</td><td>$48.50</td><td>$97.00</td><td><button class="button small" data-open="edit-line">Edit</button> <button class="button small danger" data-open="delete">Delete</button></td></tr></tbody></table></div><p style="text-align:right;font-weight:800">Sale Total: $234.50</p></div>';
-      if(type==='new-sale'||type==='edit-sale'){ const edit=type==='edit-sale'; html='<header class="modal-header"><div><h2>'+ (edit?'Edit Sale':'New Sale')+'</h2><p>Transaction header</p></div><button class="close" data-close>×</button></header><div class="form-grid"><label>Transaction No.<input value="T-001" '+ (edit?'readonly':'placeholder="T-001"')+'></label><label>Sales Date<input type="date" value="'+ (edit?'2026-10-01':'2026-12-09')+'"></label><label>Customer<select><option>C-001 — Acme Corporation</option></select></label><label>Employee (Salesperson)<select><option>'+ (edit?'E-002 — Juan Reyes':'E-001 — Maria Santos')+'</option></select></label></div><div class="modal-actions"><button class="button primary" data-close>'+ (edit?'Update Sale':'Save Sale')+'</button><button class="button" data-close>Cancel</button></div>'; }
-      if(type==='add-line') html='<header class="modal-header"><div><h2>Add Line Item</h2><p>Product and quantity</p></div><button class="close" data-close>×</button></header><div class="form-grid"><label>Transaction No.<input value="T-001" readonly></label><label>Product<select><option>P-003 — Lubricant Oil 5L (can)</option></select></label><label>Quantity<input type="number" value="1"></label></div><p class="helper">Current unit price as of sale date: $28.00</p><div class="modal-actions"><button class="button primary" data-close>Save Line</button><button class="button" data-close>Cancel</button></div>';
-      if(type==='edit-line') html='<header class="modal-header"><div><h2>Edit Line Item</h2><p>Product and quantity</p></div><button class="close" data-close>×</button></header><div class="form-grid"><label>Transaction No.<input value="T-001" readonly></label><label>Product<select><option value="" selected>Select a product</option><option>P-001 — Industrial Widget A</option><option>P-002 — Steel Bracket Heavy</option><option>P-003 — Lubricant Oil 5L (can)</option></select></label><label>Quantity<input type="number" value="10"></label></div><div class="modal-actions"><button class="button primary" data-close>Update Line</button><button class="button" data-close>Cancel</button></div>';
-      if(type==='payment') html='<header class="modal-header"><div><h2>Payment</h2><p>TR000001 · Globus Medical, Inc</p></div><button class="close" data-close>×</button></header><div class="modal-body"><div class="summary-grid"><div class="summary-box"><span>Sales Total</span><strong>$3,284.70</strong></div><div class="summary-box"><span>Total Payments</span><strong>$3,284.70</strong></div><div class="summary-box"><span>Remaining Balance</span><strong>$0.00</strong></div></div><div class="modal-actions"><button class="button" data-open="add-payment">+ Add Payment</button><button class="button" data-close>Close</button></div></div>';
-      if(type==='add-payment') html='<header class="modal-header"><div><h2>Add Payment</h2><p>Transaction No. TR000001</p></div><button class="close" data-close>×</button></header><div class="form-grid"><label>Official Receipt Number (OR No.)<input></label><label>Payment Date<input type="date"></label><label>Amount<input placeholder="$0.00"></label></div><div class="modal-actions"><button class="button" data-close>Cancel</button><button class="button primary" data-close>Save Payment</button></div>';
-      if(type==='delete') html='<header class="modal-header"><div><h2>Confirm Delete</h2></div><button class="close" data-close>×</button></header><div class="confirm-copy"><div class="trash-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4h8v2M5 6l1 15h12l1-15M10 10v7M14 10v7" stroke="#000" stroke-width="1.8"/></svg></div><p>Are you sure you want to delete Sales transaction TR000002? It will be marked inactive.</p></div><div class="modal-actions"><button class="button" data-close>Cancel</button><button class="button danger" data-close>Delete</button></div>';
-      modal.className='modal '+(type==='delete'?'confirm':(type==='add-line'||type==='edit-line'||type==='add-payment'?'small':''));
-      modal.innerHTML=html;
-      backdrop.classList.add('open');
-      bindModalEvents();
-    }
-    function closeModal(){ backdrop.classList.remove('open'); }
-    function bindModalEvents(){ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal); document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModal(b.dataset.open)); }
-    backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeModal();});
-    document.querySelectorAll('[data-action],[data-action="details"]').forEach(()=>{});
-    document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b&&!b.hasAttribute('data-close'))openModal(b.dataset.open);const old=e.target.closest('button');if(!old)return;const text=old.textContent.trim();if(text==='Details')openModal('details');if(text==='Edit')openModal('edit-sale');if(text==='Delete')openModal('delete');if(text==='Payments')openModal('payment');if(text==='+ New Sale')openModal('new-sale');if(text==='+ Add Line')openModal('add-line');if(text==='+ Add Payment')openModal('add-payment');});
   </script>
 </body>
 </html>
