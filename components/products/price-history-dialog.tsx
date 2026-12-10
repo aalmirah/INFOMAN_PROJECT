@@ -5,10 +5,11 @@ import { useEffect, useState, type FormEvent } from "react";
 type PriceRecord = {
   effdate: string;
   unitprice: number;
-  is_deleted: boolean;
-  stamp: string | null;
+  is_deleted?: boolean;
+  stamp?: string | null;
 };
 type PricePermissions = {
+  showAdminColumns: boolean;
   canAdd: boolean;
   canEdit: boolean;
   canDelete: boolean;
@@ -37,21 +38,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isPriceResponse(value: unknown): value is PriceResponse {
-  return isRecord(value) &&
-    isRecord(value.permissions) &&
-    typeof value.permissions.canAdd === "boolean" &&
-    typeof value.permissions.canEdit === "boolean" &&
-    typeof value.permissions.canDelete === "boolean" &&
-    typeof value.permissions.canRestore === "boolean" &&
-    Array.isArray(value.prices) &&
-    value.prices.every((price) =>
+  if (
+    !isRecord(value) ||
+    !isRecord(value.permissions) ||
+    typeof value.permissions.showAdminColumns !== "boolean" ||
+    typeof value.permissions.canAdd !== "boolean" ||
+    typeof value.permissions.canEdit !== "boolean" ||
+    typeof value.permissions.canDelete !== "boolean" ||
+    typeof value.permissions.canRestore !== "boolean" ||
+    !Array.isArray(value.prices)
+  ) {
+    return false;
+  }
+  const showAdminColumns = value.permissions.showAdminColumns;
+  return value.prices.every((price) =>
       isRecord(price) &&
       typeof price.effdate === "string" &&
       typeof price.unitprice === "number" &&
       Number.isFinite(price.unitprice) &&
-      typeof price.is_deleted === "boolean" &&
-      (typeof price.stamp === "string" || price.stamp === null),
-    );
+      (showAdminColumns
+        ? typeof price.is_deleted === "boolean" &&
+          (typeof price.stamp === "string" || price.stamp === null)
+        : !("is_deleted" in price) && !("stamp" in price)));
 }
 
 function getErrorMessage(value: unknown): string | null {
@@ -138,6 +146,7 @@ export default function PriceHistoryDialog({
     return () => controller.abort();
   }, [productCode, refreshVersion]);
 
+  const showAdminColumns = permissions?.showAdminColumns ?? false;
   const activePrices = prices.filter((price) => !price.is_deleted);
   const inactivePrices = prices.filter((price) => price.is_deleted);
   const visiblePrices = status === "active"
@@ -341,24 +350,26 @@ export default function PriceHistoryDialog({
           {actionError && <p className="um-error" role="alert">{actionError}</p>}
 
           <div className="price-history-toolbar">
-            <div className="price-history-filters" role="tablist" aria-label="Filter Price History">
-              {([
-                ["active", `Active (${activePrices.length})`],
-                ["inactive", `Inactive (${inactivePrices.length})`],
-                ["all", `All (${prices.length})`],
-              ] as const).map(([value, label]) => (
-                <button
-                  aria-selected={status === value}
-                  className={`price-history-filter${status === value ? " is-active" : ""}`}
-                  key={value}
-                  onClick={() => setStatus(value)}
-                  role="tab"
-                  type="button"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            {showAdminColumns && (
+              <div className="price-history-filters" role="tablist" aria-label="Filter Price History">
+                {([
+                  ["active", `Active (${activePrices.length})`],
+                  ["inactive", `Inactive (${inactivePrices.length})`],
+                  ["all", `All (${prices.length})`],
+                ] as const).map(([value, label]) => (
+                  <button
+                    aria-selected={status === value}
+                    className={`price-history-filter${status === value ? " is-active" : ""}`}
+                    key={value}
+                    onClick={() => setStatus(value)}
+                    role="tab"
+                    type="button"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             {!editor && canAdd && (
               <button
                 className="button button-primary customer-add-button price-history-add-button"
@@ -431,8 +442,8 @@ export default function PriceHistoryDialog({
                   <tr>
                     <th scope="col">Effective Date</th>
                     <th scope="col">Unit Price</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Stamp</th>
+                    {showAdminColumns && <th scope="col">Status</th>}
+                    {showAdminColumns && <th scope="col">Stamp</th>}
                     <th scope="col">Actions</th>
                   </tr>
                 </thead>
@@ -441,12 +452,14 @@ export default function PriceHistoryDialog({
                     <tr key={price.effdate}>
                       <td>{price.effdate}</td>
                       <td>{formatPrice(price.unitprice)}</td>
-                      <td>
-                        <span className={`price-history-status${price.is_deleted ? " is-inactive" : ""}`}>
-                          {price.is_deleted ? "Inactive" : "Active"}
-                        </span>
-                      </td>
-                      <td>{price.stamp ?? "Not provided"}</td>
+                      {showAdminColumns && (
+                        <td>
+                          <span className={`price-history-status${price.is_deleted ? " is-inactive" : ""}`}>
+                            {price.is_deleted ? "Inactive" : "Active"}
+                          </span>
+                        </td>
+                      )}
+                      {showAdminColumns && <td>{price.stamp ?? "Not provided"}</td>}
                       <td>
                         <div className="customer-row-actions">
                           {!price.is_deleted && canEdit && (
