@@ -88,6 +88,31 @@
     .viewport-panel[data-view="DESKTOP"] .filters button.active { color: #2F7D9D; }
     .viewport-panel[data-view="DESKTOP"] .table-wrap th { background: #EDF4FA; color: #58708F; }
     .viewport-panel[data-view="DESKTOP"] .table-wrap td { height: 62px; }
+    .role-view.superadmin > .role-heading{display:none}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] > .viewport-label{display:none}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"]{width:100%;margin:0}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"]::before{content:"SCREEN 1 — Sales Management (Main List View)";display:flex;height:40px;align-items:center;padding:0 10px;border:1px solid #C9CDD4;border-bottom:0;background:white;color:#172033;font-size:11px;font-weight:900}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .app-shell{grid-template-columns:198px minmax(0,1fr);grid-template-rows:52px minmax(0,1fr);min-height:620px;border-radius:0;box-shadow:none}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .brand{height:52px;padding:0 20px;font-size:13px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .brand-icon{width:32px;height:32px;border-radius:50%;font-size:13px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .topbar{height:52px;padding:0 17px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .topbar strong{font-size:17px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .section-tabs{display:none}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .workspace{padding:22px 16px 18px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .screen-grid{gap:0}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .card{border:1px solid #D7DDE5;border-radius:6px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .card-head{min-height:58px;padding:10px 14px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .card-head h2{font-size:16px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .card-body{padding:14px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .table-wrap{border:1px solid #C9D2DC;border-radius:3px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .table-wrap th{height:38px;padding:8px;background:#EDF4FA;color:#263E82;font-size:8px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .table-wrap td{height:62px;padding:8px;font-size:10px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .action-grid{width:124px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .action-grid .button{min-height:24px;border-color:#D5DCE5;color:#172033;background:white;font-size:9px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .search{width:180px;height:32px;min-height:32px;border-color:#D5DCE5}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .filters{height:36px;background:#EEF1F4}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .filters button{min-height:30px;font-size:10px}
+    .role-view.superadmin .viewport-panel[data-view="DESKTOP"] .button.primary{height:32px;min-height:32px;padding:0 10px;border-radius:5px;font-size:10px}
     @media(max-width:1100px){.sales-grid{grid-template-columns:1fr}.report-grid{grid-template-columns:1fr}.handoff-grid{grid-template-columns:1fr 1fr}}
     @media(max-width:760px){.showcase{width:calc(100% - 20px)}.role-heading{align-items:flex-start}.handoff-grid{grid-template-columns:1fr}.summary-grid{grid-template-columns:1fr}.report-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
   </style>
@@ -182,13 +207,9 @@
         }
       }
       if(table){
-        const tbody=table.querySelector('tbody');
-        if(tbody && ![...tbody.rows].some(row=>row.cells[0]?.textContent.trim()==='T-004')){
-          const row=document.createElement('tr');
-          row.style.background='#FFF4F6';
-          row.innerHTML='<td>T-004</td><td>2026-09-20</td><td>C-005 — Stark Enterprises</td><td>E-003 — Ana Cruz</td><td>$0.00</td><td><span class="status inactive">Inactive</span></td><td class="stamp">DELETED user2 2026-10-13 1:01 PM</td><td><button class="button small">Restore</button></td>';
-          tbody.append(row);
-        }
+        [...table.querySelectorAll('tbody tr')].forEach(row=>{
+          if(row.cells[0]?.textContent.trim()==='T-004') row.remove();
+        });
       }
     }
 
