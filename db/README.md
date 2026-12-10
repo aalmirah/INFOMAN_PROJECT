@@ -34,10 +34,15 @@ operating systems. No Docker is required.
 |   |-- scripts
 |   |   |-- migrate.js
 |   |   |-- seed.js
+|   |   |-- seed-customer-product-demo.js
 |   |   |-- verify.js
+|   |   |-- verify-customer-product-demo.js
 |   |   `-- verify-delete-checks.js
 |   `-- seeds
-|       `-- 001_default_roles_modules_rights.sql
+|       |-- 001_default_roles_modules_rights.sql
+|       `-- demo
+|           |-- 001_customer_product_demo.sql
+|           `-- README.md
 `-- node_modules/                 (local only; ignored by Git)
 ```
 
@@ -49,6 +54,10 @@ the runner deliberately rejects a database that contains migration history
 from the other stream. Keep the older `database/` SQL separate:
 `database/schema.sql` is a destructive bootstrap script, not part of either
 migration stream.
+
+The customer/product demo fixture is isolated in `db/seeds/demo/`; its
+development-only seed, soft-reset, and verification commands are documented
+in [seeds/demo/README.md](seeds/demo/README.md).
 
 Customer payment-term and product-unit lookup tables, input constraints,
 error codes, and verification are documented in
@@ -197,7 +206,37 @@ Seeding complete. Ran 1 seed file(s).
 
 Seeds are repeat-safe and run in filename order, each in its own transaction.
 
-### 8. Verify migrations, sample data, and server version
+### 8. Load and verify customer/product demo rows (optional)
+
+The demo requires the migration 007 lookup values and an active Admin or
+Superadmin. In a development database, create the optional Lisa/Alex demo
+accounts first, then load the customer/product rows. Both commands are
+restricted to `DB_ENV=development` and localhost or a host explicitly listed
+in `DB_ALLOWED_DEV_HOSTS`.
+
+```text
+npm run db:seed:demo
+npm run db:hope:seed:customers-products-demo
+npm run db:hope:seed:customers-products-demo
+npm run db:hope:verify:customers-products-demo
+```
+
+The second identical seed invocation demonstrates idempotence. Expected
+counts: CUSTOMER 25 (22 Active, 3 Inactive), PRODUCT 25 (22 Active, 3
+Inactive), PRICEHIST 48 (47 Active, 1 Inactive). The demo contributes exactly
+20 customers, 20 products, and 39 price rows, with no sale lines. Twenty-two
+Active products have a current price today; P-023's 2027-01-01 price is
+future-dated so its current price remains 445.00. The guide's four totals stay
+234.50, 140.00, 510.00, and 884.50.
+
+For a soft reset of only the demo code ranges, run
+`npm run db:hope:reset:customers-products-demo` and type the exact database
+name at the prompt. It marks demo rows/prices Inactive rather than using
+physical DELETE. Re-running the seed restores the intended demo statuses.
+The exact screenshot queries and screen checklist are in
+[seeds/demo/README.md](seeds/demo/README.md).
+
+### 9. Verify migrations, sample data, and server version
 
 ```text
 npm run db:hope:status
@@ -235,6 +274,9 @@ rejection, and the unchanged 884.50 active-sales total.
 | `npm run db:hope:seed` | Load repeat-safe HOPE role/module/right seed data |
 | `npm run db:hope:verify` | Verify HOPE fixtures, prices, totals, role filters, and constraints |
 | `npm run db:hope:verify:delete-checks` | Verify delete/restore rules and audit behavior; rollback test writes |
+| `npm run db:hope:seed:customers-products-demo` | Add the idempotent demo customer/product/price rows on a dev database |
+| `npm run db:hope:reset:customers-products-demo` | Soft-deactivate only the demo code ranges after database-name confirmation |
+| `npm run db:hope:verify:customers-products-demo` | Verify demo counts, statuses, future prices, and unchanged sales totals |
 | `npm run db:migrate` / `npm run db:status` | Backward-compatible aliases for the application stream |
 | `npm run db:seed` / `npm run db:verify` | Existing seed/verify aliases for the configured database |
 | `npm run db:seed:team` | Bootstrap teammate accounts from a local ignored CSV |
