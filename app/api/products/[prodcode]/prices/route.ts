@@ -147,8 +147,7 @@ export async function GET(
 
   try {
     const supabase = getSupabaseAdminClient();
-    const showAdminColumns = authorization.actor.role !== "user";
-    const activeOnly = !showAdminColumns;
+    const activeOnly = authorization.actor.role === "user";
     const { data: product, error: productError } = await supabase
       .from(activeOnly ? "v_active_products" : "product")
       .select(activeOnly ? "prodcode" : "prodcode, is_deleted")
@@ -164,17 +163,11 @@ export async function GET(
       return errorResponse("Product not found.", 404);
     }
 
-    let priceQuery = supabase
+    const { data: rows, error: priceError } = await supabase
       .from("pricehist")
-      .select(showAdminColumns
-        ? "prodcode, effdate, unitprice, is_deleted, stamp"
-        : "prodcode, effdate, unitprice")
+      .select("prodcode, effdate, unitprice, is_deleted, stamp")
       .eq("prodcode", prodcode)
       .order("effdate", { ascending: false });
-    if (!showAdminColumns) {
-      priceQuery = priceQuery.eq("is_deleted", false);
-    }
-    const { data: rows, error: priceError } = await priceQuery;
     if (priceError || !Array.isArray(rows)) {
       console.error("Price History list query failed.", {
         code: priceError?.code,
@@ -186,14 +179,14 @@ export async function GET(
     const prices: {
       effdate: string;
       unitprice: number;
-      is_deleted?: boolean;
-      stamp?: string | null;
+      is_deleted: boolean;
+      stamp: string | null;
     }[] = [];
     for (const row of rows) {
       if (
         !isRecord(row) ||
         typeof row.effdate !== "string" ||
-        (showAdminColumns && typeof row.is_deleted !== "boolean") ||
+        typeof row.is_deleted !== "boolean" ||
         (typeof row.unitprice !== "number" && typeof row.unitprice !== "string")
       ) {
         console.error("Price History list returned an invalid row.");
@@ -204,25 +197,18 @@ export async function GET(
         console.error("Price History list returned an invalid price.");
         return errorResponse("Could not load Price History. Please try again.", 502);
       }
-      const isDeleted = typeof row.is_deleted === "boolean" ? row.is_deleted : false;
-      prices.push(showAdminColumns
-        ? {
+      prices.push({
         effdate: row.effdate,
         unitprice,
-        is_deleted: isDeleted,
+        is_deleted: row.is_deleted,
         stamp: typeof row.stamp === "string" ? row.stamp : null,
-        }
-        : {
-          effdate: row.effdate,
-          unitprice,
-        });
+      });
     }
 
     return Response.json(
       {
         prices,
         permissions: {
-          showAdminColumns,
           canAdd: hasGrantedRight(authorization.rights, "products.price_add"),
           canEdit: hasGrantedRight(authorization.rights, "products.price_edit"),
           canDelete: hasGrantedRight(authorization.rights, "products.price_delete"),
