@@ -81,7 +81,7 @@ test("Price History UI lists records and completes add, edit, and soft-delete fl
     if (method === "GET") {
       return Response.json({
         prices: [...rows].sort((a, b) => b.effdate.localeCompare(a.effdate)),
-        permissions: { canAdd: true, canEdit: true, canDelete: true, canRestore: true },
+        permissions: { showAdminColumns: true, canAdd: true, canEdit: true, canDelete: true, canRestore: true },
       });
     }
     if (method === "POST") {
@@ -172,7 +172,7 @@ test("Price History UI only exposes granted actions", async (t) => {
       { effdate: "2010-07-12", unitprice: 454.54, is_deleted: false, stamp: "ADD system" },
       { effdate: "2010-05-15", unitprice: 499.99, is_deleted: true, stamp: "DELETE system" },
     ],
-    permissions: { canAdd: false, canEdit: false, canDelete: false, canRestore: false },
+    permissions: { showAdminColumns: true, canAdd: false, canEdit: false, canDelete: false, canRestore: false },
   }));
   assert.equal(document.querySelector('[aria-label="Edit price effective 2010-07-12"]'), null);
   assert.equal(document.querySelector('[aria-label="Delete price effective 2010-07-12"]'), null);
@@ -181,6 +181,57 @@ test("Price History UI only exposes granted actions", async (t) => {
     button.textContent.includes("Add Price"),
   ), false);
   assert.equal(document.querySelectorAll("tbody tr").length, 2);
+});
+
+test("Price History hides status and stamp from User but shows them for Admin and Superadmin", async (t) => {
+  for (const role of ["admin", "superadmin"]) {
+    await t.test(role, async (roleTest) => {
+      const document = await setup(roleTest, async () => Response.json({
+        prices: [
+          { effdate: "2010-07-12", unitprice: 454.54, is_deleted: false, stamp: "ADD system" },
+        ],
+        permissions: {
+          showAdminColumns: true,
+          canAdd: true,
+          canEdit: true,
+          canDelete: true,
+          canRestore: true,
+        },
+      }));
+      const headers = [...document.querySelectorAll("thead th")].map((header) =>
+        header.textContent,
+      );
+      assert.ok(headers.includes("Status"));
+      assert.ok(headers.includes("Stamp"));
+      assert.equal(document.querySelector(".price-history-status") !== null, true);
+      assert.equal(document.body.textContent.includes("ADD system"), true);
+    });
+  }
+
+  await t.test("user", async (roleTest) => {
+    const document = await setup(roleTest, async () => Response.json({
+      prices: [
+        { effdate: "2010-07-12", unitprice: 454.54 },
+      ],
+      permissions: {
+        showAdminColumns: false,
+        canAdd: true,
+        canEdit: true,
+        canDelete: true,
+        canRestore: false,
+      },
+    }));
+    const headers = [...document.querySelectorAll("thead th")].map((header) =>
+      header.textContent,
+    );
+    assert.deepEqual(headers, ["Effective Date", "Unit Price", "Actions"]);
+    assert.equal(document.querySelector(".price-history-status"), null);
+    assert.equal(document.querySelector(".price-history-filters"), null);
+    assert.equal(document.body.textContent.includes("Inactive"), false);
+    assert.equal(document.body.textContent.includes("Active"), false);
+    assert.equal(document.body.textContent.includes("Stamp"), false);
+    assert.equal(document.body.textContent.includes("ADD system"), false);
+  });
 });
 
 test("Price History restores an inactive record only after confirmation and refreshes", async (t) => {
@@ -197,7 +248,7 @@ test("Price History restores an inactive record only after confirmation and refr
     if (method === "GET") {
       return Response.json({
         prices: rows.map((row) => ({ ...row })),
-        permissions: { canAdd: true, canEdit: true, canDelete: true, canRestore: true },
+        permissions: { showAdminColumns: true, canAdd: true, canEdit: true, canDelete: true, canRestore: true },
       });
     }
 

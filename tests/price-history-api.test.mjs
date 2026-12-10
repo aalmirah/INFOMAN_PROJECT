@@ -238,11 +238,30 @@ test("Price History list returns active and soft-deleted rows with mapped rights
   assert.deepEqual(payload.prices.map((row) => row.effdate), ["2010-07-12", "2010-05-15"]);
   assert.deepEqual(payload.prices.map((row) => row.is_deleted), [false, true]);
   assert.deepEqual(payload.permissions, {
+    showAdminColumns: true,
     canAdd: true,
     canEdit: false,
     canDelete: true,
     canRestore: true,
   });
+});
+
+test("Price History list hides status and stamp columns and inactive rows from User", async () => {
+  const { GET } = setup({
+    role: "user",
+    grantedRights: ["PRICE_ADD", "PRICE_EDIT", "PRICE_DELETE"],
+  });
+  const response = await GET(request("GET"), context());
+  const payload = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(payload.permissions.showAdminColumns, false);
+  assert.equal(payload.permissions.canRestore, false);
+  assert.deepEqual(payload.prices, [
+    { effdate: "2010-07-12", unitprice: 454.54 },
+  ]);
+  assert.equal(Object.hasOwn(payload.prices[0], "is_deleted"), false);
+  assert.equal(Object.hasOwn(payload.prices[0], "stamp"), false);
 });
 
 test("Add, edit, and soft-delete use the verified actor and leave Sales Detail unchanged", async () => {
