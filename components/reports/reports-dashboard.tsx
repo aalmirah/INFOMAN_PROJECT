@@ -4,11 +4,37 @@ import { useEffect, useState } from "react";
 
 type ReportId =
   | "product-master"
+  | "top-customers"
+  | "top-products"
   | "active-employees"
   | "all-employees"
-  | "employee-job-history";
+  | "employee-job-history"
+  | "top-sales";
+type SalesReportId = "top-customers" | "top-products" | "top-sales";
+type SalesReportFilters = { fromDate: string; toDate: string; topN: number };
 
 type ReportOption = { id: ReportId; label: string };
+type TopCustomer = {
+  rank: number;
+  custno: string;
+  custname: string | null;
+  totalSales: number;
+};
+type TopProduct = {
+  rank: number;
+  prodcode: string;
+  description: string | null;
+  qtySold: number;
+  salesAmount: number;
+};
+type TopSale = {
+  rank: number;
+  transno: string;
+  salesdate: string;
+  customer: string | null;
+  employee: string | null;
+  total: number;
+};
 type ProductRow = {
   prodcode: string;
   description: string | null;
@@ -58,6 +84,9 @@ type JobHistoryReport = {
   showSalary: boolean;
 };
 type ProductReport = { products: ProductRow[] };
+type TopCustomersReport = { customers: TopCustomer[] };
+type TopProductsReport = { products: TopProduct[] };
+type TopSalesReport = { sales: TopSale[] };
 type ActiveEmployeesReport = { employees: EmployeeRow[]; showSalary: boolean };
 type AllEmployeesReport = {
   employees: EmployeeRow[];
@@ -72,16 +101,22 @@ type ReportTableData = {
 
 const REPORT_IDS: ReportId[] = [
   "product-master",
+  "top-customers",
+  "top-products",
   "active-employees",
   "all-employees",
   "employee-job-history",
+  "top-sales",
 ];
 
 const REPORT_HEADERS: Record<ReportId, string> = {
   "product-master": "Product Master List (Current Price)",
+  "top-customers": "Top Customers by Sales",
+  "top-products": "Top Products by Sales Amount",
   "active-employees": "Active Employees (Not Separated)",
   "all-employees": "All Employees (Including Separated)",
   "employee-job-history": "Employee Job History",
+  "top-sales": "Top Sales",
 };
 
 const REPORT_DESCRIPTIONS: Partial<Record<ReportId, string>> = {
@@ -102,6 +137,38 @@ function isNullableAmount(value: unknown): value is number | null {
 
 function isReportId(value: unknown): value is ReportId {
   return typeof value === "string" && REPORT_IDS.some((reportId) => reportId === value);
+}
+
+function isSalesReportId(report: ReportId): report is SalesReportId {
+  return report === "top-customers" ||
+    report === "top-products" ||
+    report === "top-sales";
+}
+
+function isValidISODate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value;
+}
+
+function getValidSalesFilters(
+  fromDate: string,
+  toDate: string,
+  topN: string,
+): SalesReportFilters | null {
+  const parsedTopN = Number(topN);
+  if (
+    (fromDate !== "" && !isValidISODate(fromDate)) ||
+    (toDate !== "" && !isValidISODate(toDate)) ||
+    (fromDate !== "" && toDate !== "" && fromDate > toDate) ||
+    !Number.isSafeInteger(parsedTopN) ||
+    parsedTopN < 1 ||
+    parsedTopN > 1000
+  ) {
+    return null;
+  }
+  return { fromDate, toDate, topN: parsedTopN };
 }
 
 function isReportOption(value: unknown): value is ReportOption {
@@ -171,6 +238,49 @@ function isProductReport(value: unknown): value is ProductReport {
     value.products.every(isProductRow);
 }
 
+function isTopCustomersReport(value: unknown): value is TopCustomersReport {
+  return isRecord(value) &&
+    Array.isArray(value.customers) &&
+    value.customers.every((customer) =>
+      isRecord(customer) &&
+      Number.isSafeInteger(customer.rank) &&
+      typeof customer.custno === "string" &&
+      isNullableText(customer.custname) &&
+      typeof customer.totalSales === "number" &&
+      Number.isFinite(customer.totalSales),
+    );
+}
+
+function isTopProductsReport(value: unknown): value is TopProductsReport {
+  return isRecord(value) &&
+    Array.isArray(value.products) &&
+    value.products.every((product) =>
+      isRecord(product) &&
+      Number.isSafeInteger(product.rank) &&
+      typeof product.prodcode === "string" &&
+      isNullableText(product.description) &&
+      typeof product.qtySold === "number" &&
+      Number.isFinite(product.qtySold) &&
+      typeof product.salesAmount === "number" &&
+      Number.isFinite(product.salesAmount),
+    );
+}
+
+function isTopSalesReport(value: unknown): value is TopSalesReport {
+  return isRecord(value) &&
+    Array.isArray(value.sales) &&
+    value.sales.every((sale) =>
+      isRecord(sale) &&
+      Number.isSafeInteger(sale.rank) &&
+      typeof sale.transno === "string" &&
+      typeof sale.salesdate === "string" &&
+      isNullableText(sale.customer) &&
+      isNullableText(sale.employee) &&
+      typeof sale.total === "number" &&
+      Number.isFinite(sale.total),
+    );
+}
+
 function isActiveEmployeesReport(value: unknown): value is ActiveEmployeesReport {
   return isRecord(value) &&
     typeof value.showSalary === "boolean" &&
@@ -198,6 +308,9 @@ function isJobHistoryReport(value: unknown): value is JobHistoryReport {
 
 function isReportPayload(report: ReportId, value: unknown): boolean {
   if (report === "product-master") return isProductReport(value);
+  if (report === "top-customers") return isTopCustomersReport(value);
+  if (report === "top-products") return isTopProductsReport(value);
+  if (report === "top-sales") return isTopSalesReport(value);
   if (report === "active-employees") return isActiveEmployeesReport(value);
   if (report === "all-employees") return isAllEmployeesReport(value);
   return isJobHistoryReport(value);
@@ -221,6 +334,12 @@ function formatCurrency(value: number | null | undefined): string {
     style: "currency",
     currency: "USD",
     minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function formatQuantity(value: number): string {
+  return new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 2,
   }).format(value);
 }
@@ -308,6 +427,51 @@ function renderReportTable(
       })),
     };
   }
+  if (report === "top-customers" && isTopCustomersReport(data)) {
+    return {
+      headers: ["Rank", "Cust No", "Customer Name", "Total Sales"],
+      rows: data.customers.map((customer) => ({
+        key: customer.custno,
+        cells: [
+          String(customer.rank),
+          customer.custno,
+          customer.custname ?? "-",
+          formatCurrency(customer.totalSales),
+        ],
+      })),
+    };
+  }
+  if (report === "top-products" && isTopProductsReport(data)) {
+    return {
+      headers: ["Rank", "Prod Code", "Description", "Qty Sold", "Sales Amount"],
+      rows: data.products.map((product) => ({
+        key: product.prodcode,
+        cells: [
+          String(product.rank),
+          product.prodcode,
+          product.description ?? "-",
+          formatQuantity(product.qtySold),
+          formatCurrency(product.salesAmount),
+        ],
+      })),
+    };
+  }
+  if (report === "top-sales" && isTopSalesReport(data)) {
+    return {
+      headers: ["Rank", "Trans No", "Date", "Customer", "Employee", "Total"],
+      rows: data.sales.map((sale) => ({
+        key: sale.transno,
+        cells: [
+          String(sale.rank),
+          sale.transno,
+          formatDate(sale.salesdate),
+          sale.customer ?? "-",
+          sale.employee ?? "-",
+          formatCurrency(sale.total),
+        ],
+      })),
+    };
+  }
   if (report === "active-employees" && isActiveEmployeesReport(data)) {
     const employees = data.employees;
     return {
@@ -389,6 +553,15 @@ export default function ReportsDashboard() {
   const [accessError, setAccessError] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<ReportId | null>(null);
   const [selectedEmployeeNo, setSelectedEmployeeNo] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [topN, setTopN] = useState("6");
+  const [appliedSalesFilters, setAppliedSalesFilters] =
+    useState<SalesReportFilters | null>(() => ({
+      fromDate: "",
+      toDate: "",
+      topN: 6,
+    }));
   const [reportData, setReportData] = useState<unknown>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
@@ -428,9 +601,15 @@ export default function ReportsDashboard() {
     return () => controller.abort();
   }, []);
 
+  const activeReportId = selectedReport ??
+    (reports.some((report) => report.id === "top-customers")
+      ? "top-customers"
+      : null);
+
   useEffect(() => {
-    if (selectedReport === null) return;
-    const report = selectedReport;
+    if (activeReportId === null) return;
+    const report = activeReportId;
+    if (isSalesReportId(report) && !appliedSalesFilters) return;
     const controller = new AbortController();
     async function loadReport(reportId: ReportId) {
       setIsLoadingReport(true);
@@ -438,6 +617,15 @@ export default function ReportsDashboard() {
       const params = new URLSearchParams({ report: reportId });
       if (reportId === "employee-job-history" && selectedEmployeeNo) {
         params.set("employeeNo", selectedEmployeeNo);
+      }
+      if (isSalesReportId(reportId) && appliedSalesFilters) {
+        if (appliedSalesFilters.fromDate) {
+          params.set("fromDate", appliedSalesFilters.fromDate);
+        }
+        if (appliedSalesFilters.toDate) {
+          params.set("toDate", appliedSalesFilters.toDate);
+        }
+        params.set("topN", String(appliedSalesFilters.topN));
       }
       try {
         const response = await fetch(`/api/reports?${params}`, {
@@ -463,28 +651,54 @@ export default function ReportsDashboard() {
     }
     void loadReport(report);
     return () => controller.abort();
-  }, [selectedReport, selectedEmployeeNo]);
+  }, [activeReportId, selectedEmployeeNo, appliedSalesFilters]);
 
-  const selectedOption = reports.find((report) => report.id === selectedReport);
+  const selectedOption = reports.find((report) => report.id === activeReportId);
   const historyData = isJobHistoryReport(reportData) ? reportData : null;
   const selectedHistoryEmployee = historyData?.selectedEmployee ?? null;
-  const hasReportData = selectedReport !== null && reportData !== null;
+  const hasReportData = activeReportId !== null && reportData !== null;
   const hasSelectedHistoryEmployee = Boolean(
     selectedEmployeeNo &&
     historyData?.selectedEmployee?.empno === selectedEmployeeNo,
   );
   const canRenderTable = hasReportData &&
-    (selectedReport !== "employee-job-history" || hasSelectedHistoryEmployee);
-  const showHistoryPrompt = selectedReport === "employee-job-history" &&
+    (activeReportId !== "employee-job-history" || hasSelectedHistoryEmployee);
+  const showHistoryPrompt = activeReportId === "employee-job-history" &&
     historyData !== null &&
     !hasSelectedHistoryEmployee &&
     !isLoadingReport;
-  const table = selectedReport && canRenderTable
-    ? renderReportTable(selectedReport, reportData)
+  const table = activeReportId && canRenderTable
+    ? renderReportTable(activeReportId, reportData)
     : null;
 
   function printReport() {
     window.print();
+  }
+
+  function updateSalesFilters(
+    nextFromDate: string,
+    nextToDate: string,
+    nextTopN: string,
+  ) {
+    setFromDate(nextFromDate);
+    setToDate(nextToDate);
+    setTopN(nextTopN);
+    const filters = getValidSalesFilters(nextFromDate, nextToDate, nextTopN);
+    if (!filters) {
+      if (
+        (nextFromDate !== "" && !isValidISODate(nextFromDate)) ||
+        (nextToDate !== "" && !isValidISODate(nextToDate)) ||
+        (nextFromDate !== "" && nextToDate !== "" && nextFromDate > nextToDate)
+      ) {
+        setReportError("Use valid dates and make sure From Date is on or before To Date.");
+      } else {
+        setReportError("Top N must be a whole number from 1 to 1000.");
+      }
+      return;
+    }
+    setReportError(null);
+    setReportData(null);
+    setAppliedSalesFilters(filters);
   }
 
   return (
@@ -497,14 +711,20 @@ export default function ReportsDashboard() {
         {reports.map((report) => (
           <button
             type="button"
-            className={`hr-section-tab reports-navigation-button${selectedReport === report.id ? " is-active" : ""}`}
-            aria-selected={selectedReport === report.id}
+            className={`hr-section-tab reports-navigation-button${activeReportId === report.id ? " is-active" : ""}`}
+            aria-selected={activeReportId === report.id}
             key={report.id}
             role="tab"
             onClick={() => {
               setSelectedEmployeeNo("");
               setReportData(null);
+              setIsLoadingReport(false);
               setReportError(null);
+              setAppliedSalesFilters(
+                isSalesReportId(report.id)
+                  ? getValidSalesFilters(fromDate, toDate, topN)
+                  : null,
+              );
               setSelectedReport(report.id);
             }}
           >
@@ -523,7 +743,8 @@ export default function ReportsDashboard() {
         <p className="form-help" aria-live="polite">Loading report...</p>
       )}
       {reportError && <p className="field-error" role="alert">{reportError}</p>}
-      {selectedReport && selectedOption && reportData !== null && (
+      {activeReportId && selectedOption &&
+        (reportData !== null || isSalesReportId(activeReportId)) && (
         <section
           className="reports-report-sheet is-printable"
           aria-labelledby="reports-sheet-title"
@@ -531,15 +752,26 @@ export default function ReportsDashboard() {
           <header className="reports-report-header">
             <div className="reports-report-title">
               <h2 id="reports-sheet-title">
-                {REPORT_HEADERS[selectedReport] ?? selectedOption.label}
+                {REPORT_HEADERS[activeReportId] ?? selectedOption.label}
               </h2>
-              {REPORT_DESCRIPTIONS[selectedReport] && (
-                <p>{REPORT_DESCRIPTIONS[selectedReport]}</p>
+              {REPORT_DESCRIPTIONS[activeReportId] && (
+                <p>{REPORT_DESCRIPTIONS[activeReportId]}</p>
               )}
               {selectedHistoryEmployee?.empno === selectedEmployeeNo && selectedHistoryEmployee && (
                 <p>
                   Employee: {selectedHistoryEmployee.empno} -{" "}
                   {formatEmployeeName(selectedHistoryEmployee)}
+                </p>
+              )}
+              {isSalesReportId(activeReportId) && appliedSalesFilters && (
+                <p className="reports-applied-filters">
+                  From Date: {appliedSalesFilters.fromDate
+                    ? formatDate(appliedSalesFilters.fromDate)
+                    : "Any"}{" "}
+                  | To Date: {appliedSalesFilters.toDate
+                    ? formatDate(appliedSalesFilters.toDate)
+                    : "Any"}{" "}
+                  | Top N: {appliedSalesFilters.topN}
                 </p>
               )}
             </div>
@@ -577,7 +809,48 @@ export default function ReportsDashboard() {
             )}
           </header>
 
-          {selectedReport === "employee-job-history" && historyData && (
+          {isSalesReportId(activeReportId) && (
+            <div
+              className="reports-sales-filters"
+            >
+              <div>
+                <label htmlFor="reports-from-date">From Date</label>
+                <input
+                  id="reports-from-date"
+                  type="date"
+                  value={fromDate}
+                  onChange={(event) =>
+                    updateSalesFilters(event.target.value, toDate, topN)}
+                />
+              </div>
+              <div>
+                <label htmlFor="reports-to-date">To Date</label>
+                <input
+                  id="reports-to-date"
+                  type="date"
+                  value={toDate}
+                  onChange={(event) =>
+                    updateSalesFilters(fromDate, event.target.value, topN)}
+                />
+              </div>
+              <div>
+                <label htmlFor="reports-top-n">Top N (max rows)</label>
+                <input
+                  id="reports-top-n"
+                  type="number"
+                  min="1"
+                  max="1000"
+                  step="1"
+                  required
+                  value={topN}
+                  onChange={(event) =>
+                    updateSalesFilters(fromDate, toDate, event.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
+          {activeReportId === "employee-job-history" && historyData && (
             <div className="reports-employee-filter">
               <label htmlFor="reports-employee">Employee</label>
               <select

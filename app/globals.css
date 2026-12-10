@@ -3908,6 +3908,35 @@
   font: inherit;
 }
 
+.reports-sales-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.reports-sales-filters > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.reports-sales-filters label {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.reports-sales-filters input {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
 .reports-table-scroll {
   width: 100%;
   overflow-x: auto;
@@ -3994,6 +4023,10 @@
   .reports-employee-filter select {
     width: 100%;
   }
+
+  .reports-sales-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @page reports-page {
@@ -4011,7 +4044,8 @@
   .app-shell:has(.reports-workspace) .app-header,
   .reports-navigation,
   .reports-actions,
-  .reports-employee-filter {
+  .reports-employee-filter,
+  .reports-sales-filters {
     display: none !important;
   }
 

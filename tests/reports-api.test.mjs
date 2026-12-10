@@ -21,6 +21,9 @@ const reportRights = {
   "reports.active_employees": "REPORT_ACTIVE_EMPLOYEES",
   "reports.all_employees": "REPORT_ALL_EMPLOYEES",
   "reports.employee_job_history": "REPORT_EMPLOYEE_JOBHISTORY",
+  "reports.top_customers": "REPORT_TOP_CUSTOMERS",
+  "reports.top_products": "REPORT_TOP_PRODUCTS",
+  "reports.top_sales": "REPORT_TOP_SALES",
   "hr.access": "HR_ACCESS",
   "hr.job_history_view": "JOBHISTORY_VIEW",
 };
@@ -89,6 +92,7 @@ function setup({
     filters: [],
     orFilters: [],
     lteFilters: [],
+    gteFilters: [],
     inFilters: [],
     orders: [],
     ranges: [],
@@ -106,6 +110,7 @@ function setup({
       filters: [],
       orFilters: [],
       lteFilters: [],
+      gteFilters: [],
       inFilters: [],
       orders: [],
       range: null,
@@ -124,6 +129,11 @@ function setup({
       lte(column, value) {
         state.lteFilters.push([column, value]);
         calls.lteFilters.push([table, column, value]);
+        return this;
+      },
+      gte(column, value) {
+        state.gteFilters.push([column, value]);
+        calls.gteFilters.push([table, column, value]);
         return this;
       },
       or(expression) {
@@ -156,6 +166,7 @@ function setup({
         let selected = (rowsByTable[table] ?? []).filter((row) =>
           state.filters.every(([column, value]) => row[column] === value) &&
           state.lteFilters.every(([column, value]) => row[column] <= value) &&
+          state.gteFilters.every(([column, value]) => row[column] >= value) &&
           state.inFilters.every(([column, values]) => values.includes(row[column])),
         );
         selected = selected.filter((row) =>
@@ -216,6 +227,237 @@ function freezeDate(t, isoDate) {
     now: new Date(isoDate),
   });
 }
+
+function salesReportTables() {
+  return {
+    customer: [
+      { custno: "C-001", custname: "Northwind" },
+      { custno: "C-002", custname: "Contoso" },
+      { custno: "C-003", custname: "Outside Date" },
+    ],
+    employee: [
+      { empno: "E-001", firstname: "Alex", lastname: "Rivera" },
+      { empno: "E-002", firstname: "Jamie", lastname: "Lee" },
+    ],
+    product: [
+      { prodcode: "P-001", description: "Widget One" },
+      { prodcode: "P-002", description: "Widget Two" },
+      { prodcode: "P-003", description: "Widget Three" },
+      { prodcode: "P-004", description: "Inactive detail line" },
+    ],
+    sales: [
+      { transno: "T-000", salesdate: "2026-02-28", custno: "C-003", empno: "E-001", is_deleted: false },
+      { transno: "T-001", salesdate: "2026-03-01", custno: "C-001", empno: "E-001", is_deleted: false },
+      { transno: "T-002", salesdate: "2026-03-10", custno: "C-002", empno: "E-002", is_deleted: false },
+      { transno: "T-003", salesdate: "2026-03-11", custno: "C-003", empno: "E-001", is_deleted: false },
+      { transno: "T-004", salesdate: "2026-03-10", custno: "C-002", empno: "E-002", is_deleted: false },
+      { transno: "T-005", salesdate: "2026-03-05", custno: "C-003", empno: "E-001", is_deleted: true },
+    ],
+    salesdetail: [
+      { transno: "T-001", prodcode: "P-001", quantity: "2.00", is_deleted: false },
+      { transno: "T-001", prodcode: "P-002", quantity: "1.00", is_deleted: false },
+      { transno: "T-001", prodcode: "P-003", quantity: "1.00", is_deleted: false },
+      { transno: "T-002", prodcode: "P-001", quantity: "3.00", is_deleted: false },
+      { transno: "T-002", prodcode: "P-002", quantity: "1.00", is_deleted: false },
+      { transno: "T-003", prodcode: "P-001", quantity: "100.00", is_deleted: false },
+      { transno: "T-004", prodcode: "P-001", quantity: "3.00", is_deleted: false },
+      { transno: "T-004", prodcode: "P-002", quantity: "1.00", is_deleted: false },
+      { transno: "T-001", prodcode: "P-004", quantity: "100.00", is_deleted: true },
+      { transno: "T-000", prodcode: "P-001", quantity: "100.00", is_deleted: false },
+      { transno: "T-005", prodcode: "P-001", quantity: "100.00", is_deleted: false },
+    ],
+    pricehist: [
+      { prodcode: "P-001", effdate: "2026-01-01", unitprice: "10.00", is_deleted: false },
+      { prodcode: "P-001", effdate: "2026-03-05", unitprice: "30.00", is_deleted: false },
+      { prodcode: "P-001", effdate: "2026-04-01", unitprice: "1000.00", is_deleted: false },
+      { prodcode: "P-002", effdate: "2026-01-01", unitprice: "20.00", is_deleted: false },
+      { prodcode: "P-002", effdate: "2026-03-05", unitprice: "40.00", is_deleted: true },
+      { prodcode: "P-003", effdate: "2026-01-01", unitprice: "5.00", is_deleted: false },
+    ],
+  };
+}
+
+function salesReportRequest(report, topN = 6) {
+  return request(
+    `/api/reports?report=${report}&fromDate=2026-03-01&toDate=2026-03-10&topN=${topN}`,
+  );
+}
+
+test("Top Customers aggregates active historical sale lines, filters dates, sorts descending, and limits", async () => {
+  const api = setup({
+    rights: [reportRights["reports.top_customers"]],
+    tables: salesReportTables(),
+  });
+  const response = await api.GET(salesReportRequest("top-customers", 1));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).customers, [{
+    rank: 1,
+    custno: "C-002",
+    custname: "Contoso",
+    totalSales: 220,
+  }]);
+  assert.ok(api.calls.gteFilters.some(([table, column, value]) =>
+    table === "sales" && column === "salesdate" && value === "2026-03-01",
+  ));
+  assert.ok(api.calls.lteFilters.some(([table, column, value]) =>
+    table === "sales" && column === "salesdate" && value === "2026-03-10",
+  ));
+  assert.ok(api.calls.filters.some(([table, column, value]) =>
+    table === "sales" && column === "is_deleted" && value === false,
+  ));
+  assert.ok(api.calls.filters.some(([table, column, value]) =>
+    table === "salesdetail" && column === "is_deleted" && value === false,
+  ));
+});
+
+test("Top Products aggregates quantities and sale-date prices, sorts by amount, and limits", async () => {
+  const api = setup({
+    rights: [reportRights["reports.top_products"]],
+    tables: salesReportTables(),
+  });
+  const response = await api.GET(salesReportRequest("top-products", 2));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).products, [
+    { rank: 1, prodcode: "P-001", description: "Widget One", qtySold: 8, salesAmount: 200 },
+    { rank: 2, prodcode: "P-002", description: "Widget Two", qtySold: 3, salesAmount: 60 },
+  ]);
+  assert.ok(api.calls.lteFilters.some(([table, column, value]) =>
+    table === "pricehist" && column === "effdate" && value === "2026-03-10",
+  ));
+  assert.ok(api.calls.filters.some(([table, column, value]) =>
+    table === "pricehist" && column === "is_deleted" && value === false,
+  ));
+});
+
+test("Top Sales totals detail lines, date-filters, ranks descending, tie-breaks, and limits", async () => {
+  const api = setup({
+    rights: [reportRights["reports.top_sales"]],
+    tables: salesReportTables(),
+  });
+  const response = await api.GET(salesReportRequest("top-sales", 2));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).sales, [
+    {
+      rank: 1,
+      transno: "T-002",
+      salesdate: "2026-03-10",
+      customer: "Contoso",
+      employee: "Jamie Lee",
+      total: 110,
+    },
+    {
+      rank: 2,
+      transno: "T-004",
+      salesdate: "2026-03-10",
+      customer: "Contoso",
+      employee: "Jamie Lee",
+      total: 110,
+    },
+  ]);
+});
+
+test("Sales reports allow optional inclusive date bounds and return only available rows", async () => {
+  const allDatesApi = setup({
+    rights: [reportRights["reports.top_sales"]],
+    tables: salesReportTables(),
+  });
+  const allDatesResponse = await allDatesApi.GET(request(
+    "/api/reports?report=top-sales&topN=6",
+  ));
+  assert.equal(allDatesResponse.status, 200);
+  const allDateRows = (await allDatesResponse.json()).sales;
+  assert.equal(allDateRows.length, 5);
+  assert.ok(allDateRows.every((row) => row.transno && Number.isFinite(row.total)));
+  assert.equal(
+    allDatesApi.calls.gteFilters.some(([table]) => table === "sales"),
+    false,
+  );
+  assert.equal(
+    allDatesApi.calls.lteFilters.some(([table]) => table === "sales"),
+    false,
+  );
+  assert.ok(allDatesApi.calls.lteFilters.some(([table, column, value]) =>
+    table === "pricehist" && column === "effdate" && value === "2026-03-11",
+  ));
+
+  const fromOnlyApi = setup({
+    rights: [reportRights["reports.top_sales"]],
+    tables: salesReportTables(),
+  });
+  const fromOnlyResponse = await fromOnlyApi.GET(request(
+    "/api/reports?report=top-sales&fromDate=2026-03-10&topN=6",
+  ));
+  assert.equal(fromOnlyResponse.status, 200);
+  assert.deepEqual(
+    (await fromOnlyResponse.json()).sales.map((row) => row.transno),
+    ["T-003", "T-002", "T-004"],
+  );
+  assert.ok(fromOnlyApi.calls.gteFilters.some(([table, column, value]) =>
+    table === "sales" && column === "salesdate" && value === "2026-03-10",
+  ));
+  assert.equal(
+    fromOnlyApi.calls.lteFilters.some(([table]) => table === "sales"),
+    false,
+  );
+
+  const toOnlyApi = setup({
+    rights: [reportRights["reports.top_sales"]],
+    tables: salesReportTables(),
+  });
+  const toOnlyResponse = await toOnlyApi.GET(request(
+    "/api/reports?report=top-sales&toDate=2026-03-01&topN=6",
+  ));
+  assert.equal(toOnlyResponse.status, 200);
+  assert.deepEqual(
+    (await toOnlyResponse.json()).sales.map((row) => row.transno),
+    ["T-000", "T-001"],
+  );
+  assert.ok(toOnlyApi.calls.lteFilters.some(([table, column, value]) =>
+    table === "sales" && column === "salesdate" && value === "2026-03-01",
+  ));
+  assert.equal(
+    toOnlyApi.calls.gteFilters.some(([table]) => table === "sales"),
+    false,
+  );
+});
+
+test("Sales reports fail explicitly when an active line has no historical price", async () => {
+  const tables = salesReportTables();
+  tables.pricehist = tables.pricehist.filter((price) => price.prodcode !== "P-001");
+  const api = setup({
+    rights: [reportRights["reports.top_sales"]],
+    tables,
+  });
+  const response = await api.GET(salesReportRequest("top-sales"));
+
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), {
+    error: "Could not load Top Sales report.",
+  });
+});
+
+test("Sales reports reject invalid ranges and Top N before querying data", async () => {
+  const invalidParameters = [
+    "fromDate=2026-02-30&toDate=2026-03-10&topN=10",
+    "fromDate=2026-02-30&topN=10",
+    "toDate=2026-02-30&topN=10",
+    "fromDate=2026-03-10&toDate=2026-03-01&topN=10",
+    "fromDate=2026-03-01&toDate=2026-03-10&topN=0",
+    "fromDate=2026-03-01&toDate=2026-03-10&topN=1001",
+    "fromDate=2026-03-01&toDate=2026-03-10&topN=1.5",
+  ];
+  for (const parameters of invalidParameters) {
+    const api = setup({ rights: [reportRights["reports.top_sales"]] });
+    const response = await api.GET(request(
+      `/api/reports?report=top-sales&${parameters}`,
+    ));
+    assert.equal(response.status, 400, parameters);
+    assert.deepEqual(api.calls.tables, []);
+  }
+});
 
 test("Product Master uses active products and the latest valid current price", async (t) => {
   freezeDate(t, "2026-03-15T12:00:00.000Z");
@@ -465,9 +707,12 @@ test("Reports hide unauthorized entries and enforce each report right on data re
 
   for (const [reportId, right] of Object.entries({
     "product-master": reportRights["reports.product_master"],
+    "top-customers": reportRights["reports.top_customers"],
+    "top-products": reportRights["reports.top_products"],
     "active-employees": reportRights["reports.active_employees"],
     "all-employees": reportRights["reports.all_employees"],
     "employee-job-history": reportRights["reports.employee_job_history"],
+    "top-sales": reportRights["reports.top_sales"],
   })) {
     const reportApi = setup({ rights: [reportRights["reports.product_master"]] });
     const response = await reportApi.GET(request(`/api/reports?report=${reportId}`));
@@ -477,6 +722,32 @@ test("Reports hide unauthorized entries and enforce each report right on data re
   const moduleDenied = setup({ authorized: false });
   assert.equal((await moduleDenied.GET(request("/api/reports"))).status, 403);
   assert.deepEqual(moduleDenied.calls.tables, []);
+});
+
+test("Top reports enforce their individual right for User, Admin, and Superadmin", async () => {
+  for (const [role, reportId, right] of [
+    ["user", "top-customers", reportRights["reports.top_customers"]],
+    ["admin", "top-products", reportRights["reports.top_products"]],
+    ["superadmin", "top-sales", reportRights["reports.top_sales"]],
+  ]) {
+    const api = setup({
+      role,
+      rights: [right],
+      tables: salesReportTables(),
+    });
+    const response = await api.GET(salesReportRequest(reportId));
+    assert.equal(response.status, 200, `${role} ${reportId}`);
+  }
+
+  for (const reportId of ["top-customers", "top-products", "top-sales"]) {
+    const api = setup({
+      rights: [reportRights["reports.product_master"]],
+      tables: salesReportTables(),
+    });
+    const response = await api.GET(salesReportRequest(reportId));
+    assert.equal(response.status, 403, reportId);
+    assert.deepEqual(api.calls.tables, []);
+  }
 });
 
 test("Invalid and out-of-scope employee requests are rejected", async () => {
