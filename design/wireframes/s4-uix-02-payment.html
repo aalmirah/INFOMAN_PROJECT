@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="S4-UIX-02 Payment wireframe for SUPERADMIN, ADMIN, and USER roles">
+  <title>S4-UIX-02 | Payment Wireframe</title>
+  <style>
+    :root {
+      --white: #FFFFFF;
+      --f7: #F7F7F7;
+      --f4: #F4F4F4;
+      --e6: #E6E6E6;
+      --d4: #D4D4D4;
+      --gray: #999999;
+      --dark-gray: #595959;
+      --ink: #222222;
+      --black: #111111;
+      --font: "Segoe UI", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      min-width: 320px;
+      background: var(--f4);
+      color: var(--ink);
+      font: 400 14px/1.45 var(--font);
+    }
+    button, input { font: inherit; }
+
+    .wireframe-stack {
+      display: grid;
+      width: min(1120px, calc(100% - 32px));
+      gap: 28px;
+      margin: 24px auto 64px;
+    }
+    .wireframe-frame {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--black);
+      background: var(--white);
+    }
+    .frame-label {
+      min-height: 36px;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--black);
+      background: var(--e6);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .04em;
+    }
+
+    .payment-card {
+      width: min(1040px, calc(100% - 48px));
+      margin: 28px auto;
+      border: 1px solid var(--d4);
+      background: var(--white);
+    }
+    .payment-header {
+      display: flex;
+      min-height: 76px;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 20px 22px;
+      border-bottom: 1px solid var(--d4);
+    }
+    .payment-header h2 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.2;
+    }
+    .close {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 34px;
+      place-items: center;
+      border: 1px solid var(--d4);
+      background: var(--white);
+      color: var(--ink);
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .payment-content { padding: 22px; }
+    .payment-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .payment-toolbar.super-admin { justify-content: space-between; }
+    .payment-toolbar.user { justify-content: flex-end; }
+    .filters {
+      display: flex;
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid var(--d4);
+      border-radius: 999px;
+      background: var(--e6);
+    }
+    .filter {
+      min-height: 34px;
+      padding: 0 13px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .filter.active {
+      border-color: var(--d4);
+      background: var(--white);
+    }
+    .button {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 14px;
+      border: 1px solid var(--d4);
+      border-radius: 4px;
+      background: var(--white);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .button.primary {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--white);
+    }
+
+    .section-title {
+      margin: 0 0 14px;
+      font-size: 16px;
+    }
+    .transaction-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .transaction-item { min-width: 0; }
+    .transaction-item dt {
+      margin: 0 0 3px;
+      color: var(--gray);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    .transaction-item dd {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 18px 0 22px;
+    }
+    .summary-box {
+      min-height: 82px;
+      padding: 14px 16px;
+      border: 1px solid var(--d4);
+      background: var(--f7);
+    }
+    .summary-box span {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--gray);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    .summary-box strong {
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .table-frame {
+      width: 100%;
+      overflow-x: hidden;
+      border: 1px solid var(--d4);
+      background: var(--white);
+    }
+    table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+    th {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--d4);
+      background: var(--e6);
+      color: var(--gray);
+      font-size: 10px;
+      text-align: left;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    td {
+      height: 64px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--d4);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    .status {
+      display: inline-flex;
+      min-height: 24px;
+      align-items: center;
+      padding: 2px 9px;
+      border: 1px solid var(--d4);
+      border-radius: 999px;
+      background: var(--e6);
+      color: var(--ink);
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .stamp {
+      color: var(--gray);
+      font-size: 10px;
+      line-height: 1.25;
+    }
+
+    .add-payment-card {
+      width: min(760px, calc(100% - 48px));
+      margin: 28px auto;
+      border: 1px solid var(--d4);
+      background: var(--white);
+    }
+    .add-payment-card .payment-header {
+      min-height: 72px;
+      align-items: center;
+      padding: 16px 18px;
+    }
+    .add-payment-card .payment-header h2 {
+      font-size: 20px;
+    }
+    .add-payment-card .payment-header p {
+      margin: 5px 0 0;
+      color: var(--gray);
+      font-size: 12px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      padding: 18px;
+    }
+    .form-grid label {
+      display: grid;
+      gap: 7px;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .form-grid input {
+      width: 100%;
+      min-height: 42px;
+      padding: 0 11px;
+      border: 1px solid var(--d4);
+      border-radius: 4px;
+      background: var(--white);
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 0 18px 18px;
+    }
+
+    .confirm-card {
+      width: min(520px, calc(100% - 48px));
+      margin: 28px auto;
+      border: 1px solid var(--d4);
+      background: var(--white);
+    }
+    .confirm-body {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+      padding: 20px;
+    }
+    .trash-box {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      place-items: center;
+      border: 1px solid #888888;
+      border-radius: 8px;
+      background: #E6E6E6;
+      color: #222222;
+    }
+    .confirm-copy h2 {
+      margin: 0 0 10px;
+      font-size: 20px;
+    }
+    .confirm-copy p {
+      margin: 0;
+      color: var(--dark-gray);
+      font-size: 13px;
+    }
+    .confirm-actions {
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 10px;
+      padding: 0 20px 20px 82px;
+    }
+
+    @media (max-width: 900px) {
+      .wireframe-stack { width: calc(100% - 20px); }
+      .payment-card, .add-payment-card, .confirm-card { width: calc(100% - 24px); }
+      .transaction-grid, .summary-grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .payment-toolbar { align-items: stretch; flex-direction: column; }
+      .filters { width: 100%; }
+      .filter { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+<main class="wireframe-stack">
+
+  <section class="wireframe-frame" aria-label="Screen 1 - Payment for SUPERADMIN and ADMIN">
+    <div class="frame-label">SCREEN 1 — Payment [SUPERADMIN &amp; ADMIN]</div>
+    <article class="payment-card">
+      <header class="payment-header">
+        <h2>Payment</h2>
+        <button class="close" type="button" aria-label="Close">×</button>
+      </header>
+      <div class="payment-content">
+        <div class="payment-toolbar super-admin">
+          <nav class="filters" aria-label="Payment status filters">
+            <button class="filter active" type="button">Active (1)</button>
+            <button class="filter" type="button">Inactive (0)</button>
+            <button class="filter" type="button">All (1)</button>
+          </nav>
+          <button class="button primary" type="button">+ Add Payment</button>
+        </div>
+
+        <h3 class="section-title">Transaction Information</h3>
+        <dl class="transaction-grid">
+          <div class="transaction-item"><dt>Transaction No.</dt><dd>TR000001</dd></div>
+          <div class="transaction-item"><dt>Customer Name</dt><dd>Globus Medical, Inc</dd></div>
+          <div class="transaction-item"><dt>Sales Date</dt><dd>Jun 27, 2010</dd></div>
+        </dl>
+
+        <div class="summary-grid">
+          <div class="summary-box"><span>Sales Total</span><strong>$3,284.70</strong></div>
+          <div class="summary-box"><span>Total Payments</span><strong>$3,284.70</strong></div>
+          <div class="summary-box"><span>Remaining Balance</span><strong>$0.00</strong></div>
+        </div>
+
+        <h3 class="section-title">Payment Records</h3>
+        <div class="table-frame">
+          <table aria-label="Payment records">
+            <colgroup><col style="width:15%"><col style="width:18%"><col style="width:13%"><col style="width:10%"><col style="width:24%"><col style="width:20%"></colgroup>
+            <thead><tr><th>OR No.</th><th>Payment Date</th><th>Amount</th><th>Status</th><th>Stamp</th><th>Actions</th></tr></thead>
+            <tbody>
+              <tr><td>OR000001</td><td>Jun 20, 2010</td><td>$3,284.70</td><td><span class="status">Active</span></td><td class="stamp">ADD system 2026-11-03 06:16 PM</td><td><button class="button" type="button">Delete</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <section class="wireframe-frame" aria-label="Screen 2 - Payment for USER">
+    <div class="frame-label">SCREEN 2 — Payment [USER]</div>
+    <article class="payment-card">
+      <header class="payment-header">
+        <h2>Payment</h2>
+        <button class="close" type="button" aria-label="Close">×</button>
+      </header>
+      <div class="payment-content">
+        <h3 class="section-title">Transaction Information</h3>
+        <dl class="transaction-grid">
+          <div class="transaction-item"><dt>Transaction No.</dt><dd>TR000001</dd></div>
+          <div class="transaction-item"><dt>Customer Name</dt><dd>Globus Medical, Inc</dd></div>
+          <div class="transaction-item"><dt>Sales Date</dt><dd>Jun 27, 2010</dd></div>
+        </dl>
+
+        <div class="summary-grid">
+          <div class="summary-box"><span>Sales Total</span><strong>$3,284.70</strong></div>
+          <div class="summary-box"><span>Total Payments</span><strong>$3,284.70</strong></div>
+          <div class="summary-box"><span>Remaining Balance</span><strong>$0.00</strong></div>
+        </div>
+
+        <h3 class="section-title">Payment Records</h3>
+        <div class="table-frame">
+          <table aria-label="Payment records for USER">
+            <colgroup><col style="width:27%"><col style="width:36%"><col style="width:37%"></colgroup>
+            <thead><tr><th>OR No.</th><th>Payment Date</th><th>Amount</th></tr></thead>
+            <tbody><tr><td>OR000001</td><td>Jun 20, 2010</td><td>$3,284.70</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <section class="wireframe-frame" aria-label="Screen 3 - Add Payment">
+    <div class="frame-label">SCREEN 3 — Add Payment [SUPERADMIN &amp; ADMIN]</div>
+    <article class="add-payment-card">
+      <header class="payment-header">
+        <div><h2>Add Payment</h2><p>Transaction No. TR000001</p></div>
+        <button class="close" type="button" aria-label="Close">×</button>
+      </header>
+      <form>
+        <div class="form-grid">
+          <label>Official Receipt Number (OR No.)<input type="text" placeholder=""></label>
+          <label>Payment Date<input type="date" aria-label="Payment Date"></label>
+          <label>Amount<input type="text" placeholder=""></label>
+        </div>
+        <footer class="form-actions">
+          <button class="button" type="button">Cancel</button>
+          <button class="button primary" type="button">Save Payment</button>
+        </footer>
+      </form>
+    </article>
+  </section>
+
+  <section class="wireframe-frame" aria-label="Screen 4 - Confirm Delete">
+    <div class="frame-label">SCREEN 4 — Confirm Delete [ALL ROLES]</div>
+    <article class="confirm-card">
+      <div class="confirm-body">
+        <div class="trash-box" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 6H21" stroke="#222222" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M8 6V4.8C8 3.8 8.8 3 9.8 3H14.2C15.2 3 16 3.8 16 4.8V6" stroke="#222222" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M19 6L18 21H6L5 6" stroke="#222222" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M10 10V17M14 10V17" stroke="#222222" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="confirm-copy">
+          <h2>Confirm Delete</h2>
+          <p>Are you sure you want to delete Sales transaction TR000002? It will be marked inactive.</p>
+        </div>
+      </div>
+      <footer class="confirm-actions">
+        <button class="button" type="button">Cancel</button>
+        <button class="button primary" type="button">Delete</button>
+      </footer>
+    </article>
+  </section>
+
+</main>
+</body>
+</html>
